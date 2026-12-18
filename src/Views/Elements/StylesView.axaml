@@ -1,0 +1,319 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.StylesView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:styles="using:ClassicDiagnostics.Avalonia.Inspection.Styles" x:DataType="styles:ElementStylesViewModel">
+
+  <ScrollViewer>
+    <StackPanel Spacing="0">
+      <!--  Element Identity & Source Header  -->
+      <Border Classes="dev-section-header">
+        <DockPanel>
+          <TextBlock
+            DockPanel.Dock="Left" FontWeight="SemiBold"
+            Foreground="{DynamicResource SyntaxTypeBrush}"
+            Text="{Binding ElementHeader}"/>
+          <TextBlock
+            Classes="muted" DockPanel.Dock="Right"
+            HorizontalAlignment="Right" FontSize="11"
+            IsVisible="{Binding HasSource}"
+            Text="{Binding SourceText}"/>
+        </DockPanel>
+      </Border>
+
+      <!--  Classes Section  -->
+      <Border
+        Classes="dev-section"
+        IsVisible="{Binding HasStyledElement}">
+        <StackPanel Spacing="6">
+          <TextBlock
+            Classes="dev-label" Text="Classes"/>
+
+          <ItemsControl ItemsSource="{Binding Classes}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="styles:StyleClassEntry">
+                <Border Classes="dev-tag">
+                  <StackPanel
+                    Orientation="Horizontal" Spacing="4">
+                    <TextBlock
+                      VerticalAlignment="Center"
+                      Foreground="{DynamicResource SyntaxClassBrush}"
+                      Text="{Binding DisplayName}"/>
+                    <Button
+                      Classes="dev-tag-close"
+                      Command="{Binding RemoveCommand}"
+                      ToolTip.Tip="Remove class">
+                      <controls:DevIcon
+                        Kind="Close" Size="10"/>
+                    </Button>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Grid
+            ColumnDefinitions="*,Auto" ColumnSpacing="4">
+            <TextBox
+              Classes="dev-inline-input" Grid.Column="0"
+              KeyDown="OnAddClassKeyDown" PlaceholderText="Add class (Enter to apply)"
+              Text="{Binding NewClassName, Mode=TwoWay}"/>
+            <Button
+              Classes="dev-small-btn" Grid.Column="1"
+              Command="{Binding AddClassCommand}"
+              Content="Add"/>
+          </Grid>
+
+          <TextBlock
+            FontSize="11"
+            Foreground="{DynamicResource DevWarnBrush}"
+            IsVisible="{Binding HasClassEditError}"
+            Text="{Binding ClassEditError}"/>
+        </StackPanel>
+      </Border>
+
+      <!--  Pseudo Classes (:hov) Section  -->
+      <Border
+        Classes="dev-section"
+        IsVisible="{Binding HasStyledElement}">
+        <StackPanel Spacing="6">
+          <TextBlock
+            Classes="dev-label" Text="Pseudo Classes (:hov)"/>
+
+          <ItemsControl ItemsSource="{Binding PseudoClasses}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="styles:PseudoClassItem">
+                <CheckBox
+                  Margin="0,0,10,4"
+                  Content="{Binding Name}"
+                  FontSize="11"
+                  IsChecked="{Binding IsActive, Mode=TwoWay}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Grid
+            ColumnDefinitions="*,Auto" ColumnSpacing="4">
+            <TextBox
+              Classes="dev-inline-input" Grid.Column="0"
+              KeyDown="OnAddPseudoClassKeyDown" PlaceholderText="Add pseudo class (Enter to apply)"
+              Text="{Binding NewPseudoClassName, Mode=TwoWay}"/>
+            <Button
+              Classes="dev-small-btn" Grid.Column="1"
+              Command="{Binding AddPseudoClassCommand}"
+              Content="Add"/>
+          </Grid>
+
+          <TextBlock
+            FontSize="11"
+            Foreground="{DynamicResource DevWarnBrush}"
+            IsVisible="{Binding HasPseudoClassEditError}"
+            Text="{Binding PseudoClassEditError}"/>
+        </StackPanel>
+      </Border>
+
+      <!--  Value Frames Section  -->
+      <Border
+        Classes="dev-section" BorderThickness="0"
+        IsVisible="{Binding HasStyledElement}">
+        <StackPanel Spacing="6">
+          <DockPanel LastChildFill="False">
+            <StackPanel
+              DockPanel.Dock="Left" VerticalAlignment="Center"
+              Orientation="Horizontal" Spacing="6">
+              <TextBlock
+                Classes="dev-label" VerticalAlignment="Center"
+                Text="Value Frames"/>
+              <TextBlock
+                Classes="muted" VerticalAlignment="Center"
+                FontSize="11"
+                Text="{Binding FramesStatus}"/>
+            </StackPanel>
+            <StackPanel
+              DockPanel.Dock="Right" VerticalAlignment="Center"
+              Orientation="Horizontal" Spacing="10">
+              <CheckBox
+                Content="Show inactive" FontSize="11"
+                IsChecked="{Binding ShowInactiveFrames, Mode=TwoWay}"/>
+              <CheckBox
+                Content="Freeze" FontSize="11"
+                IsChecked="{Binding FreezeFrames, Mode=TwoWay}"/>
+            </StackPanel>
+          </DockPanel>
+
+          <controls:FilterTextBox
+            KeyDown="OnSetterFilterKeyDown" PlaceholderText="Filter setters..."
+            Text="{Binding Filter.FilterText, Mode=TwoWay}"
+            UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
+            UseRegexFilter="{Binding Filter.UseRegex}"
+            UseWholeWordFilter="{Binding Filter.UseWholeWord}"/>
+
+          <ItemsControl ItemsSource="{Binding AppliedFrames}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="styles:ValueFrameItem">
+                <Border
+                  Padding="0,4"
+                  BorderBrush="{DynamicResource DevBorderBrush}"
+                  BorderThickness="0,0,0,1"
+                  IsVisible="{Binding IsVisible}">
+                  <Expander
+                    Padding="12,2,0,2" Background="Transparent"
+                    BorderThickness="0" IsExpanded="True">
+                    <Expander.Header>
+                      <TextBlock
+                        FontSize="11.5" FontWeight="SemiBold"
+                        Opacity="{Binding HeaderOpacity}"
+                        Text="{Binding Description}"/>
+                    </Expander.Header>
+
+                    <ItemsControl ItemsSource="{Binding Setters}">
+                      <ItemsControl.Styles>
+                        <Style Selector="TextBlock.inactive">
+                          <Setter Property="TextDecorations" Value="Strikethrough"/>
+                        </Style>
+                      </ItemsControl.Styles>
+                      <ItemsControl.DataTemplates>
+                        <DataTemplate DataType="styles:BindingSetterItem">
+                          <Panel
+                            Margin="0,1"
+                            IsVisible="{Binding IsVisible}"
+                            Opacity="{Binding RowOpacity}">
+                            <Panel.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem
+                                  Command="{Binding CopyNameCommand}"
+                                  Header="Copy property name"/>
+                                <MenuItem
+                                  Command="{Binding CopyValueCommand}"
+                                  Header="Copy binding path"/>
+                                <MenuItem
+                                  Command="{Binding NavigateToPropertyCommand}"
+                                  Header="Inspect in Properties"/>
+                              </ContextMenu>
+                            </Panel.ContextMenu>
+                            <StackPanel
+                              Orientation="Horizontal" Spacing="4">
+                              <Button
+                                Classes="dev-link"
+                                Command="{Binding NavigateToPropertyCommand}"
+                                Content="{Binding Name}"/>
+                              <TextBlock
+                                Classes="muted" Text=":"/>
+                              <TextBlock
+                                Classes="muted" Text="{}{"/>
+                              <Rectangle
+                                Width="8" Height="8"
+                                VerticalAlignment="Center"
+                                Fill="{Binding IndicatorBrush}"
+                                ToolTip.Tip="{Binding KindTooltip}"/>
+                              <TextBlock
+                                Classes.inactive="{Binding !IsActive}"
+                                Text="{Binding Path}"/>
+                              <TextBlock
+                                Classes="muted" Text="}"/>
+                            </StackPanel>
+                          </Panel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="styles:ResourceSetterItem">
+                          <Panel
+                            Margin="0,1"
+                            IsVisible="{Binding IsVisible}"
+                            Opacity="{Binding RowOpacity}">
+                            <Panel.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem
+                                  Command="{Binding CopyNameCommand}"
+                                  Header="Copy property name"/>
+                                <MenuItem
+                                  Command="{Binding CopyValueCommand}"
+                                  Header="Copy resolved value"/>
+                                <MenuItem
+                                  Command="{Binding CopyResourceKeyCommand}"
+                                  Header="Copy resource key"/>
+                                <MenuItem
+                                  Command="{Binding NavigateToPropertyCommand}"
+                                  Header="Inspect in Properties"/>
+                              </ContextMenu>
+                            </Panel.ContextMenu>
+                            <StackPanel
+                              Orientation="Horizontal" Spacing="4">
+                              <Button
+                                Classes="dev-link"
+                                Command="{Binding NavigateToPropertyCommand}"
+                                Content="{Binding Name}"/>
+                              <TextBlock
+                                Classes="muted" Text=":"/>
+                              <TextBlock
+                                Classes.inactive="{Binding !IsActive}"
+                                Text="{Binding ValueText}"/>
+                              <TextBlock
+                                Classes="muted" Text="("/>
+                              <Ellipse
+                                Width="8" Height="8"
+                                VerticalAlignment="Center"
+                                Fill="{Binding IndicatorBrush}"
+                                ToolTip.Tip="{Binding KindTooltip}"/>
+                              <TextBlock
+                                Classes.inactive="{Binding !IsActive}"
+                                FontStyle="Italic"
+                                Text="{Binding ResourceKeyText}"/>
+                              <TextBlock
+                                Classes="muted" Text=")"/>
+                            </StackPanel>
+                          </Panel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="styles:SetterItem">
+                          <Panel
+                            Margin="0,1"
+                            IsVisible="{Binding IsVisible}"
+                            Opacity="{Binding RowOpacity}">
+                            <Panel.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem
+                                  Command="{Binding CopyNameCommand}"
+                                  Header="Copy property name"/>
+                                <MenuItem
+                                  Command="{Binding CopyValueCommand}"
+                                  Header="Copy value"/>
+                                <MenuItem
+                                  Command="{Binding NavigateToPropertyCommand}"
+                                  Header="Inspect in Properties"/>
+                              </ContextMenu>
+                            </Panel.ContextMenu>
+                            <StackPanel
+                              Orientation="Horizontal" Spacing="4">
+                              <Button
+                                Classes="dev-link"
+                                Command="{Binding NavigateToPropertyCommand}"
+                                Content="{Binding Name}"/>
+                              <TextBlock
+                                Classes="muted" Text=":"/>
+                              <TextBlock
+                                Classes.inactive="{Binding !IsActive}"
+                                Text="{Binding ValueText}"/>
+                            </StackPanel>
+                          </Panel>
+                        </DataTemplate>
+                      </ItemsControl.DataTemplates>
+                    </ItemsControl>
+                  </Expander>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

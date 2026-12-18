@@ -1,28 +1,37 @@
-﻿namespace ClassicDiagnostics.Avalonia;
+namespace ClassicDiagnostics.Avalonia;
 
 /// <summary>
-///     Kinds of diagnostic views available in DevTools
+/// Specifies the top-level diagnostic views available in DevTools.
 /// </summary>
 public enum DevToolsViewKind
 {
     /// <summary>
-    ///     Elements diagnostic view
+    /// Elements tree, properties, and styles inspector.
     /// </summary>
     Elements,
+
     /// <summary>
-    ///     Events diagnostic view
+    /// Recorded edits and XAML source write-back view.
+    /// </summary>
+    Changes,
+
+    /// <summary>
+    /// Routed events tracer view.
     /// </summary>
     Events,
+
     /// <summary>
-    ///     Trace diagnostic view
+    /// Runtime diagnostics and log trace view.
     /// </summary>
     Trace,
+
     /// <summary>
-    ///     HotKeys diagnostic view
+    /// Configured keyboard shortcuts reference view.
     /// </summary>
     HotKeys,
+
     /// <summary>
-    ///     Settings diagnostic view
+    /// DevTools preferences and overlay toggles view.
     /// </summary>
     Settings,
 }

@@ -1,0 +1,272 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.ElementsView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:trees="using:ClassicDiagnostics.Avalonia.Inspection.Trees"
+  x:DataType="elements:ElementsViewModel" KeyDown="OnViewKeyDown">
+
+  <Grid ColumnDefinitions="*,Auto,*">
+    <!--  Left Pane: Live Tree + Search + Bottom Breadcrumbs  -->
+    <DockPanel Grid.Column="0">
+      <!--  28px Tree Header  -->
+      <Border
+        Classes="dev-pane-header" DockPanel.Dock="Top">
+        <DockPanel>
+          <TextBlock
+            DockPanel.Dock="Left" VerticalAlignment="Center"
+            FontSize="12" FontWeight="SemiBold"
+            Text="{Binding TreeTitle}"/>
+
+          <StackPanel
+            DockPanel.Dock="Right" HorizontalAlignment="Right"
+            Orientation="Horizontal" Spacing="2">
+            <ToggleButton
+              Classes="dev-icon-btn"
+              Command="{Binding SelectTreeModeCommand}"
+              CommandParameter="{x:Static trees:ElementsTreeMode.Logical}"
+              IsChecked="{Binding IsLogicalMode, Mode=OneWay}"
+              ToolTip.Tip="Logical Tree">
+              <controls:DevIcon
+                Kind="LogicalTree" Size="13"/>
+            </ToggleButton>
+            <ToggleButton
+              Classes="dev-icon-btn"
+              Command="{Binding SelectTreeModeCommand}"
+              CommandParameter="{x:Static trees:ElementsTreeMode.Visual}"
+              IsChecked="{Binding IsVisualMode, Mode=OneWay}"
+              ToolTip.Tip="Visual Tree">
+              <controls:DevIcon
+                Kind="VisualTree" Size="13"/>
+            </ToggleButton>
+            <ToggleButton
+              Classes="dev-icon-btn"
+              Command="{Binding SelectTreeModeCommand}"
+              CommandParameter="{x:Static trees:ElementsTreeMode.Hybrid}"
+              IsChecked="{Binding IsHybridMode, Mode=OneWay}"
+              ToolTip.Tip="Hybrid Tree (Logical + Template Parts)">
+              <controls:DevIcon
+                Kind="HybridTree" Size="13"/>
+            </ToggleButton>
+            <Border
+              Width="1" Margin="2,4"
+              Background="{DynamicResource DevBorderBrush}"/>
+            <ToggleButton
+              Classes="dev-icon-btn"
+              IsChecked="{Binding IsSearchOpen, Mode=TwoWay}"
+              ToolTip.Tip="Find in tree (Ctrl+F)">
+              <controls:DevIcon
+                Kind="Search" Size="13"/>
+            </ToggleButton>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!--  Collapsible Search Bar  -->
+      <Border
+        DockPanel.Dock="Top" Padding="6,4"
+        Background="{DynamicResource DevHeaderBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="0,0,0,1"
+        IsVisible="{Binding IsSearchOpen}">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+          <controls:FilterTextBox
+            x:Name="TreeSearchBox" Grid.Column="0"
+            KeyDown="OnTreeSearchBoxKeyDown" PlaceholderText="Find (#Name, .class, Type)..."
+            Text="{Binding TreeFilter.FilterText, Mode=TwoWay}"
+            UseCaseSensitiveFilter="{Binding TreeFilter.UseCaseSensitive}"
+            UseRegexFilter="{Binding TreeFilter.UseRegex}"
+            UseWholeWordFilter="{Binding TreeFilter.UseWholeWord}"/>
+          <TextBlock
+            Classes="muted" Grid.Column="1"
+            Margin="6,0" VerticalAlignment="Center"
+            FontSize="11"
+            IsVisible="{Binding HasFindStatus}"
+            Text="{Binding FindStatusText}"/>
+          <Button
+            Classes="dev-icon-btn" Grid.Column="2"
+            Command="{Binding FindPreviousCommand}"
+            ToolTip.Tip="Previous match (Shift+Enter)">
+            <controls:DevIcon
+              Kind="ChevronLeft" Size="12"/>
+          </Button>
+          <Button
+            Classes="dev-icon-btn" Grid.Column="3"
+            Command="{Binding FindNextCommand}"
+            ToolTip.Tip="Next match (Enter)">
+            <controls:DevIcon
+              Kind="ChevronRight" Size="12"/>
+          </Button>
+        </Grid>
+      </Border>
+
+      <!--  22px DOM Ancestor Breadcrumb Bar  -->
+      <Border
+        Classes="dev-breadcrumb-bar" DockPanel.Dock="Bottom">
+        <ScrollViewer
+          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding Breadcrumbs}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel
+                  Orientation="Horizontal" Spacing="0"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="elements:ElementsViewModel+BreadcrumbSegment">
+                <StackPanel
+                  VerticalAlignment="Center" Orientation="Horizontal">
+                  <TextBlock
+                    Classes="muted" Margin="3,0"
+                    VerticalAlignment="Center" FontSize="11"
+                    IsVisible="{Binding ShowSeparator}"
+                    Text="›"/>
+                  <Button
+                    Classes="dev-crumb"
+                    Classes.current="{Binding IsCurrent}"
+                    Command="{Binding SelectCommand}"
+                    Content="{Binding Label}"/>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Border>
+
+      <!--  Live Auto-Refreshing TreeView  -->
+      <TreeView
+        x:Name="ElementTree" Background="Transparent"
+        BorderThickness="0"
+        ItemsSource="{Binding RootNodes}"
+        PointerExited="OnTreePointerExited" PointerMoved="OnTreePointerMoved"
+        SelectedItem="{Binding SelectedNode, Mode=TwoWay}">
+        <TreeView.DataTemplates>
+          <TreeDataTemplate
+            DataType="trees:ElementTreeNode"
+            ItemsSource="{Binding Children}">
+            <StackPanel
+              Opacity="{Binding LabelOpacity}"
+              Orientation="Horizontal" Spacing="5">
+              <TextBlock
+                FontWeight="{Binding LabelFontWeight}"
+                Foreground="{DynamicResource SyntaxTypeBrush}"
+                Text="{Binding TypeName}"/>
+              <TextBlock
+                Foreground="{DynamicResource SyntaxNameBrush}"
+                IsVisible="{Binding HasElementName}"
+                Text="{Binding ElementNameDisplay}"/>
+              <TextBlock
+                Foreground="{DynamicResource SyntaxClassBrush}"
+                IsVisible="{Binding HasClasses}"
+                Text="{Binding ClassesText}"/>
+              <Border
+                Padding="4,0" VerticalAlignment="Center"
+                Background="{DynamicResource SyntaxBadgeBgBrush}"
+                CornerRadius="2"
+                IsVisible="{Binding HasBadge}">
+                <TextBlock
+                  Classes="muted" FontSize="10"
+                  Text="{Binding BadgeText}"/>
+              </Border>
+            </StackPanel>
+          </TreeDataTemplate>
+        </TreeView.DataTemplates>
+        <TreeView.Styles>
+          <Style
+            x:DataType="trees:ElementTreeNode" Selector="TreeViewItem">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+          </Style>
+        </TreeView.Styles>
+        <TreeView.ContextFlyout>
+          <MenuFlyout>
+            <MenuItem
+              Command="{Binding CopySelectorCommand}"
+              Header="Copy selector"/>
+            <MenuItem Header="-"/>
+            <MenuItem
+              Command="{Binding ExpandRecursivelyCommand}"
+              Header="Expand recursively"/>
+            <MenuItem
+              Command="{Binding CollapseChildrenCommand}"
+              Header="Collapse children"/>
+            <MenuItem Header="-"/>
+            <MenuItem
+              Command="{Binding CaptureNodeScreenshotCommand}"
+              Header="Capture node screenshot"/>
+            <MenuItem
+              Command="{Binding BringIntoViewCommand}"
+              Header="Bring into view"/>
+            <MenuItem
+              Command="{Binding FocusNodeCommand}"
+              Header="Focus"/>
+          </MenuFlyout>
+        </TreeView.ContextFlyout>
+      </TreeView>
+    </DockPanel>
+
+    <!--  1px Vertical Splitter  -->
+    <GridSplitter
+      Classes="dev-splitter" Grid.Column="1"
+      ResizeDirection="Columns"/>
+
+    <!--  Right Pane: Underlined Sub-Tabs (Styles | Properties | Layout)  -->
+    <DockPanel Grid.Column="2">
+      <Border
+        Classes="dev-pane-header" DockPanel.Dock="Top">
+        <StackPanel
+          Orientation="Horizontal" Spacing="2">
+          <Button
+            Classes="dev-subtab"
+            Classes.active="{Binding IsStylesTab}"
+            Command="{Binding SelectDetailsTabCommand}"
+            CommandParameter="{x:Static elements:ElementsDetailsTab.Styles}"
+            Content="Styles"/>
+          <Button
+            Classes="dev-subtab"
+            Classes.active="{Binding IsPropertiesTab}"
+            Command="{Binding SelectDetailsTabCommand}"
+            CommandParameter="{x:Static elements:ElementsDetailsTab.Properties}"
+            Content="Properties"/>
+          <Button
+            Classes="dev-subtab"
+            Classes.active="{Binding IsLayoutTab}"
+            Command="{Binding SelectDetailsTabCommand}"
+            CommandParameter="{x:Static elements:ElementsDetailsTab.Layout}"
+            Content="Layout"/>
+        </StackPanel>
+      </Border>
+
+      <Panel>
+        <TextBlock
+          Classes="muted" HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          IsVisible="{Binding !HasSelection}"
+          Text="No element selected"/>
+
+        <Panel IsVisible="{Binding HasSelection}">
+          <Panel IsVisible="{Binding IsStylesTab}">
+            <elements:StylesView DataContext="{Binding CurrentStyles}"/>
+          </Panel>
+
+          <Border
+            Padding="12"
+            IsVisible="{Binding IsPropertiesTab}">
+            <StackPanel Spacing="6">
+              <TextBlock
+                FontWeight="SemiBold"
+                Text="{Binding SelectedTypeSummary}"/>
+              <TextBlock
+                Classes="muted"
+                Text="{Binding SelectedSourceSummary}"/>
+              <TextBlock
+                Classes="muted" Margin="0,6,0,0"
+                Text="Full Properties explorer (Explorer path bar, Drill In / Columns modes, polymorphic Type Switcher, Brush/Transform editors, and List/Dictionary editing) is scheduled for Phase 2B." TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+
+          <Panel IsVisible="{Binding IsLayoutTab}">
+            <elements:LayoutView DataContext="{Binding CurrentLayout}"/>
+          </Panel>
+        </Panel>
+      </Panel>
+    </DockPanel>
+  </Grid>
+</UserControl>

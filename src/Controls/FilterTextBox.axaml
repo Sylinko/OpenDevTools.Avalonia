@@ -1,0 +1,103 @@
+<Styles
+  xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls" x:ClassModifier="internal"
+  x:DataType="controls:FilterTextBox">
+
+  <Style Selector="TextBox.filter-text-box">
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="6,2,3,2"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="InnerRightContent">
+      <Template>
+        <StackPanel
+          Margin="2,0,0,0" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="1">
+          <Button
+            Classes="filter-clear-btn"
+            Command="{Binding $parent[TextBox].Clear}"
+            Cursor="Hand" Focusable="False"
+            ToolTip.Tip="Clear">
+            <controls:DevIcon
+              Kind="Close" Size="11"/>
+          </Button>
+          <ToggleButton
+            Classes="filter-text-box-toggle"
+            IsChecked="{Binding $parent[controls:FilterTextBox].UseCaseSensitiveFilter}"
+            ToolTip.Tip="Match Case">
+            <controls:DevIcon
+              Kind="CaseSensitive" Size="12"/>
+          </ToggleButton>
+          <ToggleButton
+            Classes="filter-text-box-toggle"
+            IsChecked="{Binding $parent[controls:FilterTextBox].UseWholeWordFilter}"
+            ToolTip.Tip="Match Whole Word">
+            <controls:DevIcon
+              Kind="WholeWord" Size="12"/>
+          </ToggleButton>
+          <ToggleButton
+            Classes="filter-text-box-toggle"
+            IsChecked="{Binding $parent[controls:FilterTextBox].UseRegexFilter}"
+            ToolTip.Tip="Use Regular Expression">
+            <controls:DevIcon
+              Kind="Regex" Size="12"/>
+          </ToggleButton>
+        </StackPanel>
+      </Template>
+    </Setter>
+  </Style>
+
+  <Style Selector="TextBox.filter-text-box:pointerover /template/ Border#border">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+  </Style>
+  <Style Selector="TextBox.filter-text-box:focus /template/ Border#border">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+
+  <Style Selector="TextBox.filter-text-box Button.filter-clear-btn">
+    <Setter Property="Width" Value="17"/>
+    <Setter Property="Height" Value="17"/>
+    <Setter Property="Padding" Value="1"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="TextBox.filter-text-box[AcceptsReturn=False][IsReadOnly=False]:not(TextBox:empty) Button.filter-clear-btn">
+    <Setter Property="IsVisible" Value="True"/>
+  </Style>
+  <Style Selector="TextBox.filter-text-box Button.filter-clear-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.filter-text-box-toggle">
+    <Setter Property="Width" Value="18"/>
+    <Setter Property="Height" Value="17"/>
+    <Setter Property="Padding" Value="1"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="ToggleButton.filter-text-box-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+  <Style Selector="ToggleButton.filter-text-box-toggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+</Styles>

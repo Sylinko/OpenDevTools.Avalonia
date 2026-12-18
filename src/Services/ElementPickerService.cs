@@ -1,0 +1,505 @@
+using Avalonia.Controls.Primitives;
+using Avalonia.Input.Raw;
+using Avalonia.VisualTree;
+using ClassicDiagnostics.Avalonia.Common;
+using ClassicDiagnostics.Avalonia.Controls;
+using ClassicDiagnostics.Avalonia.Internals;
+using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+
+namespace ClassicDiagnostics.Avalonia.Services;
+
+internal sealed class ElementPickerService : ObservableObject, IDisposable
+{
+    private readonly DevToolsRootRegistry _rootRegistry;
+    private readonly ControllableClockService _clockService;
+    private readonly PopupFreezeService _popupFreezeService;
+    private readonly ISourceLocator _sourceLocator;
+    private readonly HotKeyConfiguration _hotKeys;
+    private readonly CompositeDisposable _subscriptions = new();
+
+    private IReadOnlyList<Visual> _currentHitStack = [];
+    private int _hitDepthIndex;
+    private TopLevel? _lastHostTopLevel;
+    private Point _lastHostClientPoint;
+    private PixelPoint? _lastHostScreenPoint;
+    private BoxModelAdorner? _hoverAdorner;
+    private bool _shouldSuppressNextLeftButtonUp;
+    private bool _isDisposed;
+
+    public ElementPickerService(
+        DevToolsRootRegistry rootRegistry,
+        ControllableClockService clockService,
+        PopupFreezeService popupFreezeService,
+        ISourceLocator sourceLocator,
+        HotKeyConfiguration hotKeys)
+    {
+        _rootRegistry = rootRegistry ?? throw new ArgumentNullException(nameof(rootRegistry));
+        _clockService = clockService ?? throw new ArgumentNullException(nameof(clockService));
+        _popupFreezeService = popupFreezeService ?? throw new ArgumentNullException(nameof(popupFreezeService));
+        _sourceLocator = sourceLocator ?? throw new ArgumentNullException(nameof(sourceLocator));
+        _hotKeys = hotKeys ?? throw new ArgumentNullException(nameof(hotKeys));
+
+        if (AvaloniaInternals.GetInputManager() is { } inputManager)
+        {
+            _subscriptions.Add(inputManager.PreProcess.Subscribe(OnInputPreProcess));
+            _subscriptions.Add(inputManager.Process.Subscribe(OnInputProcess));
+        }
+
+        if (AvaloniaInternals.GetKeyboardDevice() is { } keyboard)
+        {
+            keyboard.PropertyChanged += OnKeyboardPropertyChanged;
+            _subscriptions.Add(new ActionDisposable(() => keyboard.PropertyChanged -= OnKeyboardPropertyChanged));
+            UpdateFocusedElement();
+        }
+
+        _rootRegistry.RootsChanged += OnRootsChanged;
+        _subscriptions.Add(new ActionDisposable(() => _rootRegistry.RootsChanged -= OnRootsChanged));
+    }
+
+    public bool IsHotKeysActive { get; set; }
+
+    public bool IsPicking
+    {
+        get;
+        set
+        {
+            if (!SetProperty(ref field, value))
+            {
+                return;
+            }
+
+            if (!value)
+            {
+                ClearHover();
+            }
+        }
+    }
+
+    public Visual? HoveredVisual
+    {
+        get;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(HoveredSummary));
+            }
+        }
+    }
+
+    public Visual? SelectedVisual
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(SelectedSummary));
+            }
+        }
+    }
+
+    public IInputRoot? PointerOverRoot
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public IInputElement? PointerOverElement
+    {
+        get;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(PointerOverElementName));
+            }
+        }
+    }
+
+    public string PointerOverElementName => PointerOverElement?.GetType().Name ?? "(none)";
+
+    public IInputElement? FocusedElement
+    {
+        get;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(FocusedElementName));
+            }
+        }
+    }
+
+    public string FocusedElementName => FocusedElement?.GetType().Name ?? "(none)";
+
+    public string HoveredSummary => FormatVisualSummary(HoveredVisual);
+
+    public string SelectedSummary => FormatVisualSummary(SelectedVisual);
+
+    public event Action<Visual>? VisualSelected;
+
+    public event Action<bool>? ValueFramesFreezeRequested;
+
+    public event Action? ScreenshotRequested;
+
+    public void TogglePickMode()
+    {
+        IsPicking = !IsPicking;
+    }
+
+    public void SelectInitialFocusIfEmpty()
+    {
+        if (SelectedVisual is not null)
+        {
+            return;
+        }
+
+        if (FocusedElement is Visual focusedVisual && !AvaloniaInternals.DoesBelongToDevTools(focusedVisual))
+        {
+            SelectVisual(focusedVisual);
+        }
+    }
+
+    public void SelectVisual(Visual visual)
+    {
+        SelectedVisual = visual;
+        VisualSelected?.Invoke(visual);
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        ClearHover();
+        _subscriptions.Dispose();
+    }
+
+    private void OnInputPreProcess(RawInputEventArgs e)
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        if (e is RawPointerEventArgs pointerArgs)
+        {
+            TrackPointer(pointerArgs);
+            if (_shouldSuppressNextLeftButtonUp && pointerArgs.Type == RawPointerEventType.LeftButtonUp)
+            {
+                _shouldSuppressNextLeftButtonUp = false;
+                pointerArgs.Handled = true;
+                return;
+            }
+
+            if (IsPicking)
+            {
+                HandlePickPointerEvent(pointerArgs);
+            }
+
+            return;
+        }
+
+        if (IsPicking && e is RawKeyEventArgs { Type: RawKeyEventType.KeyDown, Key: Key.Escape } keyArgs)
+        {
+            IsPicking = false;
+            keyArgs.Handled = true;
+        }
+    }
+
+    private void OnInputProcess(RawInputEventArgs e)
+    {
+        if (_isDisposed || e.Handled)
+        {
+            return;
+        }
+
+        if (e is RawKeyEventArgs { Type: RawKeyEventType.KeyDown } keyArgs)
+        {
+            HandleGlobalHotKey(keyArgs);
+        }
+    }
+
+    private void TrackPointer(RawPointerEventArgs e)
+    {
+        PointerOverRoot = e.Root;
+        PointerOverElement = AvaloniaInternals.GetPointerOverElement(e.Root);
+
+        if (AvaloniaInternals.DoesBelongToDevTools(e.Root.FocusRoot))
+        {
+            return;
+        }
+
+        if (AvaloniaInternals.TryGetTopLevel(e.Root) is { } topLevel)
+        {
+            _lastHostTopLevel = topLevel;
+            _lastHostClientPoint = e.Position;
+            _lastHostScreenPoint = AvaloniaInternals.TryPointToScreen(topLevel, e.Position, out var screenPoint)
+                ? screenPoint
+                : null;
+        }
+    }
+
+    private void HandlePickPointerEvent(RawPointerEventArgs e)
+    {
+        // Allow interacting with DevTools' own Pick button and toolbar while pick mode is active.
+        if (AvaloniaInternals.DoesBelongToDevTools(e.Root.FocusRoot))
+        {
+            return;
+        }
+
+        if (AvaloniaInternals.TryGetTopLevel(e.Root) is not { } hostTopLevel)
+        {
+            return;
+        }
+
+        var screenPoint = AvaloniaInternals.TryPointToScreen(hostTopLevel, e.Position, out var sp)
+            ? sp
+            : (PixelPoint?)null;
+
+        switch (e)
+        {
+            case RawMouseWheelEventArgs wheelArgs:
+                if (_currentHitStack.Count == 0)
+                {
+                    UpdateHitStack(hostTopLevel, wheelArgs.Position, screenPoint);
+                }
+
+                if (_currentHitStack.Count > 1)
+                {
+                    var direction = wheelArgs.Delta.Y < 0 ? 1 : -1;
+                    _hitDepthIndex = Math.Clamp(_hitDepthIndex + direction, 0, _currentHitStack.Count - 1);
+                    ApplyHoveredVisual(_currentHitStack[_hitDepthIndex]);
+                }
+
+                wheelArgs.Handled = true;
+                break;
+
+            case { Type: RawPointerEventType.Move }:
+                UpdateHitStack(hostTopLevel, e.Position, screenPoint);
+                e.Handled = true;
+                break;
+
+            case { Type: RawPointerEventType.LeftButtonDown }:
+                if (HoveredVisual is null)
+                {
+                    UpdateHitStack(hostTopLevel, e.Position, screenPoint);
+                }
+
+                if (HoveredVisual is { } target)
+                {
+                    SelectVisual(target);
+                }
+
+                _shouldSuppressNextLeftButtonUp = true;
+                IsPicking = false;
+                e.Handled = true;
+                break;
+
+            case { Type: RawPointerEventType.RightButtonDown }:
+                IsPicking = false;
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void HandleGlobalHotKey(RawKeyEventArgs e)
+    {
+        if (!IsHotKeysActive)
+        {
+            return;
+        }
+
+        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.InspectHoveredControl, e.Key, e.Modifiers))
+        {
+            InspectHoveredAtLastPointer();
+            return;
+        }
+
+        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.TogglePopupFreeze, e.Key, e.Modifiers))
+        {
+            _popupFreezeService.ToggleFreeze();
+            e.Handled = true;
+            return;
+        }
+
+        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.ToggleTimeFreeze, e.Key, e.Modifiers))
+        {
+            _clockService.ToggleFreeze();
+            e.Handled = true;
+            return;
+        }
+
+        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.ValueFramesFreeze, e.Key, e.Modifiers))
+        {
+            ValueFramesFreezeRequested?.Invoke(true);
+            e.Handled = true;
+            return;
+        }
+
+        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.ValueFramesUnfreeze, e.Key, e.Modifiers))
+        {
+            ValueFramesFreezeRequested?.Invoke(false);
+            e.Handled = true;
+            return;
+        }
+
+        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.ScreenshotSelectedControl, e.Key, e.Modifiers))
+        {
+            ScreenshotRequested?.Invoke();
+            e.Handled = true;
+        }
+    }
+
+    private void InspectHoveredAtLastPointer()
+    {
+        if (_lastHostTopLevel is null)
+        {
+            return;
+        }
+
+        var hits = HitTestAt(_lastHostTopLevel, _lastHostClientPoint, _lastHostScreenPoint);
+        if (hits.Count > 0)
+        {
+            SelectVisual(hits[0]);
+        }
+    }
+
+    private void UpdateHitStack(TopLevel root, Point clientPoint, PixelPoint? screenPoint)
+    {
+        var previousTop = _currentHitStack.Count > 0 ? _currentHitStack[0] : null;
+        var nextStack = HitTestAt(root, clientPoint, screenPoint);
+
+        _currentHitStack = nextStack;
+        if (nextStack.Count == 0)
+        {
+            _hitDepthIndex = 0;
+            ApplyHoveredVisual(null);
+            return;
+        }
+
+        if (!ReferenceEquals(previousTop, nextStack[0]))
+        {
+            _hitDepthIndex = 0;
+        }
+        else
+        {
+            _hitDepthIndex = Math.Clamp(_hitDepthIndex, 0, nextStack.Count - 1);
+        }
+
+        ApplyHoveredVisual(_currentHitStack[_hitDepthIndex]);
+    }
+
+    private IReadOnlyList<Visual> HitTestAt(TopLevel root, Point clientPoint, PixelPoint? screenPoint)
+    {
+        if (screenPoint is { } sp)
+        {
+            var popupRoots = _rootRegistry.GetActivePopupRoots();
+            foreach (var popupRoot in popupRoots)
+            {
+                if (!AvaloniaInternals.TryPointToClient(popupRoot, sp, out var popupPoint))
+                {
+                    continue;
+                }
+
+                var popupHits = CollectHits(popupRoot, popupPoint);
+                if (popupHits.Count > 0)
+                {
+                    return popupHits;
+                }
+            }
+        }
+
+        return CollectHits(root, clientPoint);
+    }
+
+    private static List<Visual> CollectHits(Visual root, Point point)
+    {
+        return root.GetVisualsAt(point, IsInspectableHitVisual).ToList();
+    }
+
+    private static bool IsInspectableHitVisual(Visual visual)
+    {
+        if (!visual.IsVisible || visual is AdornerLayer or BoxModelAdorner)
+        {
+            return false;
+        }
+
+        if (AvaloniaInternals.DoesBelongToDevTools(visual))
+        {
+            return false;
+        }
+
+        return visual is not IInputElement inputElement || inputElement.IsHitTestVisible;
+    }
+
+    private void ApplyHoveredVisual(Visual? target)
+    {
+        HoveredVisual = target;
+
+        if (target is null)
+        {
+            DetachAdorner();
+            return;
+        }
+
+        _hoverAdorner ??= new BoxModelAdorner();
+        var location = _sourceLocator.Locate(target);
+        _hoverAdorner.Attach(target, location, _hitDepthIndex + 1, _currentHitStack.Count);
+    }
+
+    private void ClearHover()
+    {
+        _currentHitStack = [];
+        _hitDepthIndex = 0;
+        HoveredVisual = null;
+        DetachAdorner();
+    }
+
+    private void DetachAdorner()
+    {
+        _hoverAdorner?.Detach();
+    }
+
+    private void OnKeyboardPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(KeyboardDevice.FocusedElement))
+        {
+            UpdateFocusedElement();
+        }
+    }
+
+    private void OnRootsChanged(object? sender, EventArgs e)
+    {
+        if (_lastHostTopLevel is not null && !_rootRegistry.HostTopLevels.Contains(_lastHostTopLevel))
+        {
+            _lastHostTopLevel = null;
+            _lastHostScreenPoint = null;
+        }
+    }
+
+    private void UpdateFocusedElement()
+    {
+        var element = AvaloniaInternals.GetKeyboardDevice()?.FocusedElement;
+        if (!AvaloniaInternals.DoesBelongToDevTools(element))
+        {
+            FocusedElement = element;
+        }
+    }
+
+    private static string FormatVisualSummary(Visual? visual)
+    {
+        if (visual is null)
+        {
+            return "(none)";
+        }
+
+        var name = visual.Name;
+        var typeName = visual.GetType().Name;
+        return string.IsNullOrEmpty(name) ? typeName : $"{typeName}#{name}";
+    }
+}

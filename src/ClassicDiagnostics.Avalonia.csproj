@@ -17,7 +17,6 @@
   <ItemGroup>
     <PackageReference Include="Avalonia"/>
     <PackageReference Include="Avalonia.Controls.ColorPicker"/>
-    <PackageReference Include="Avalonia.Controls.DataGrid"/>
     <PackageReference Include="Avalonia.Themes.Simple"/>
     <PackageReference Include="IgnoresAccessChecksToGenerator">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -29,13 +28,6 @@
     <IgnoresAccessChecksTo Include="Avalonia"/>
     <IgnoresAccessChecksTo Include="Avalonia.Base"/>
     <IgnoresAccessChecksTo Include="Avalonia.Controls"/>
-  </ItemGroup>
-
-  <ItemGroup>
-    <AdditionalFiles Include="Views\Controls\BrushEditor.axaml" />
-    <AdditionalFiles Include="Views\Controls\FilterTextBox.axaml" />
-    <AdditionalFiles Include="Views\Controls\ThicknessEditor.axaml" />
-    <AdditionalFiles Include="Views\Elements\ElementsPage.axaml" />
   </ItemGroup>
 
 </Project>

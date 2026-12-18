@@ -1,43 +1,23 @@
-﻿using ClassicDiagnostics.Avalonia.Hosting;
-using Application = Avalonia.Application;
+using ClassicDiagnostics.Avalonia.Common;
+using ClassicDiagnostics.Avalonia.Services;
 
 namespace ClassicDiagnostics.Avalonia;
 
+/// <summary>
+/// Provides entry points for attaching ClassicDiagnostics DevTools to an Avalonia application.
+/// </summary>
 public static class DevTools
 {
     /// <summary>
-    ///     Attaches DevTools to an Application, to be opened with the specified options.
+    /// Attaches singleton DevTools to an <see cref="Application"/>, to be opened with the configured gesture.
     /// </summary>
-    /// <param name="application"></param>
-    /// <param name="options">Additional settings of DevTools.</param>
-    /// <remarks>
-    ///     Attach DevTools should only be called after application initialization is complete. A good point is
-    ///     <see cref="Application.OnFrameworkInitializationCompleted" />
-    /// </remarks>
-    /// <example>
-    ///     <code>
-    /// public class App : Application
-    /// {
-    ///    public override void OnFrameworkInitializationCompleted()
-    ///    {
-    ///       if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopLifetime)
-    ///       {
-    ///          desktopLifetime.MainWindow = new ShellWindow();
-    ///       }
-    ///       else if (ApplicationLifetime is ISingleViewApplicationLifetime singleViewLifetime)
-    ///          singleViewLifetime.MainView = new MainView();
-    ///
-    ///       base.OnFrameworkInitializationCompleted();
-    ///       this.AttachDevTools(new ClassicDiagnostics.Avalonia.DevToolsOptions()
-    ///           {
-    ///              StartupScreenIndex = 1,
-    ///           });
-    ///    }
-    /// }
-    /// </code>
-    /// </example>
+    /// <param name="application">The Avalonia application instance.</param>
+    /// <param name="options">Optional DevTools configuration.</param>
+    /// <returns>An <see cref="IDisposable"/> handle that detaches DevTools when disposed.</returns>
     public static IDisposable AttachDevTools(this Application application, DevToolsOptions? options = null)
     {
-        return Design.IsDesignMode ? Disposable.Empty : new DevToolsApplicationSession(application, options ?? new DevToolsOptions());
+        return Design.IsDesignMode
+            ? ActionDisposable.Empty
+            : new DevToolsSession(application, options ?? new DevToolsOptions());
     }
 }

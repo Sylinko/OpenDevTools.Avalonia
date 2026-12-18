@@ -1,0 +1,365 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Windows.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
+using ClassicDiagnostics.Avalonia.Common;
+
+namespace ClassicDiagnostics.Avalonia.Inspection.Styles;
+
+internal sealed class StyleClassEntry(string name, Action<string> removeAction)
+{
+    public string Name { get; } = name;
+
+    public string DisplayName => $".{Name}";
+
+    public ICommand RemoveCommand { get; } = new RelayCommand(() => removeAction(name));
+}
+
+internal sealed class PseudoClassItem : ObservableObject
+{
+    private readonly StyledElement _source;
+    private readonly IPseudoClasses _pseudoClasses;
+    private bool _isUpdating;
+
+    public PseudoClassItem(string name, StyledElement source)
+    {
+        Name = name;
+        _source = source;
+        _pseudoClasses = source.Classes;
+        SyncFromElement();
+    }
+
+    public string Name { get; }
+
+    public bool IsActive
+    {
+        get;
+        set
+        {
+            if (!SetProperty(ref field, value) || _isUpdating)
+            {
+                return;
+            }
+
+            try
+            {
+                _pseudoClasses.Set(Name, value);
+                Error = null;
+            }
+            catch (Exception ex)
+            {
+                Error = ex.Message;
+                SyncFromElement();
+            }
+        }
+    }
+
+    public string? Error
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public void SyncFromElement()
+    {
+        try
+        {
+            _isUpdating = true;
+            IsActive = _source.Classes.Contains(Name);
+        }
+        finally
+        {
+            _isUpdating = false;
+        }
+    }
+}
+
+internal class SetterItem : ObservableObject
+{
+    private readonly IClipboard? _clipboard;
+    private bool _isActive = true;
+
+    public SetterItem(
+        AvaloniaProperty property,
+        object? value,
+        IClipboard? clipboard,
+        Action<AvaloniaProperty> navigateToProperty)
+    {
+        Property = property;
+        Name = property.Name;
+        RawValue = value;
+        ValueText = value?.ToString() ?? "(null)";
+        _clipboard = clipboard;
+
+        CopyNameCommand = new RelayCommand(() => CopyText(Name));
+        CopyValueCommand = new RelayCommand(CopyValue);
+        NavigateToPropertyCommand = new RelayCommand(() => navigateToProperty(Property));
+    }
+
+    public AvaloniaProperty Property { get; }
+
+    public string Name { get; }
+
+    public object? RawValue { get; }
+
+    public virtual string ValueText { get; }
+
+    public bool IsActive
+    {
+        get => _isActive;
+        set
+        {
+            if (SetProperty(ref _isActive, value))
+            {
+                RaisePropertyChanged(nameof(RowOpacity));
+            }
+        }
+    }
+
+    public bool IsVisible
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
+
+    public double RowOpacity => _isActive ? 1.0 : 0.48;
+
+    public ICommand CopyNameCommand { get; }
+
+    public ICommand CopyValueCommand { get; }
+
+    public ICommand NavigateToPropertyCommand { get; }
+
+    protected virtual void CopyValue()
+    {
+        CopyText(ValueText);
+    }
+
+    protected void CopyText(string text)
+    {
+        if (_clipboard is not null && !string.IsNullOrEmpty(text))
+        {
+            _clipboard.SetTextAsync(text).Detach($"Failed to copy '{text}' to clipboard.");
+        }
+    }
+}
+
+internal sealed class BindingSetterItem : SetterItem
+{
+    private static readonly IBrush ReflectionBrush = new SolidColorBrush(Color.FromRgb(91, 164, 252));
+    private static readonly IBrush CompiledBrush = new SolidColorBrush(Color.FromRgb(74, 222, 128));
+    private static readonly IBrush TemplateBrush = new SolidColorBrush(Color.FromRgb(251, 146, 60));
+    private static readonly IBrush OtherBrush = Brushes.Gray;
+
+    public BindingSetterItem(
+        AvaloniaProperty property,
+        object? value,
+        IClipboard? clipboard,
+        Action<AvaloniaProperty> navigateToProperty)
+        : base(property, value, clipboard, navigateToProperty)
+    {
+        switch (value)
+        {
+            case Binding binding:
+                Path = binding.Path;
+                IndicatorBrush = ReflectionBrush;
+                KindTooltip = "Reflection Binding";
+                break;
+            case CompiledBindingExtension compiledExt:
+                Path = compiledExt.Path?.ToString() ?? "(compiled)";
+                IndicatorBrush = CompiledBrush;
+                KindTooltip = "Compiled Binding";
+                break;
+            case CompiledBinding compiled:
+                Path = compiled.Path?.ToString() ?? "(compiled)";
+                IndicatorBrush = CompiledBrush;
+                KindTooltip = "Compiled Binding";
+                break;
+            case TemplateBinding templateBinding:
+                Path = templateBinding.Property is { } prop ? $"{prop.OwnerType.Name}.{prop.Name}" : "Unassigned";
+                IndicatorBrush = TemplateBrush;
+                KindTooltip = "Template Binding";
+                break;
+            default:
+                Path = value?.ToString() ?? "(binding)";
+                IndicatorBrush = OtherBrush;
+                KindTooltip = "Binding";
+                break;
+        }
+    }
+
+    public string Path { get; }
+
+    public IBrush IndicatorBrush { get; }
+
+    public string KindTooltip { get; }
+
+    protected override void CopyValue()
+    {
+        CopyText(Path);
+    }
+}
+
+internal sealed class ResourceSetterItem : SetterItem
+{
+    private static readonly IBrush DynamicBrush = new SolidColorBrush(Color.FromRgb(251, 191, 36));
+    private static readonly IBrush StaticBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252));
+
+    public ResourceSetterItem(
+        AvaloniaProperty property,
+        object resourceKey,
+        object? resolvedValue,
+        bool isDynamic,
+        IClipboard? clipboard,
+        Action<AvaloniaProperty> navigateToProperty)
+        : base(property, resolvedValue, clipboard, navigateToProperty)
+    {
+        ResourceKey = resourceKey;
+        ResourceKeyText = resourceKey.ToString() ?? "(key)";
+        IndicatorBrush = isDynamic ? DynamicBrush : StaticBrush;
+        KindTooltip = isDynamic ? "DynamicResource" : "StaticResource";
+        CopyResourceKeyCommand = new RelayCommand(() => CopyText(ResourceKeyText));
+    }
+
+    public object ResourceKey { get; }
+
+    public string ResourceKeyText { get; }
+
+    public IBrush IndicatorBrush { get; }
+
+    public string KindTooltip { get; }
+
+    public ICommand CopyResourceKeyCommand { get; }
+}
+
+internal sealed class ValueFrameItem : ObservableObject
+{
+    private bool _isActive;
+
+    public ValueFrameItem(
+        StyledElement element,
+        IValueFrameDiagnostic frame,
+        IClipboard? clipboard,
+        Action<AvaloniaProperty> navigateToProperty)
+    {
+        Frame = frame;
+        Description = BuildDescription(frame);
+        IsActive = frame.IsActive;
+
+        var setters = new List<SetterItem>();
+        foreach (var (property, value) in frame.Values)
+        {
+            if (TryGetResourceInfo(value, out var key, out var isDynamic))
+            {
+                var resolved = element.FindResource(key);
+                setters.Add(new ResourceSetterItem(property, key, resolved, isDynamic, clipboard, navigateToProperty));
+            }
+            else if (value is BindingBase)
+            {
+                setters.Add(new BindingSetterItem(property, value, clipboard, navigateToProperty));
+            }
+            else
+            {
+                setters.Add(new SetterItem(property, value, clipboard, navigateToProperty));
+            }
+        }
+
+        Setters = setters;
+    }
+
+    public IValueFrameDiagnostic Frame { get; }
+
+    public string Description { get; }
+
+    public IReadOnlyList<SetterItem> Setters { get; }
+
+    public bool IsActive
+    {
+        get => _isActive;
+        private set
+        {
+            if (SetProperty(ref _isActive, value))
+            {
+                RaisePropertyChanged(nameof(HeaderOpacity));
+            }
+        }
+    }
+
+    public bool IsVisible
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
+
+    public double HeaderOpacity => _isActive ? 1.0 : 0.55;
+
+    public void SyncIsActive()
+    {
+        IsActive = Frame.IsActive;
+    }
+
+    private static bool TryGetResourceInfo(object? value, [NotNullWhen(true)] out object? key, out bool isDynamic)
+    {
+        switch (value)
+        {
+            case StaticResourceExtension { ResourceKey: { } staticKey }:
+                key = staticKey;
+                isDynamic = false;
+                return true;
+            case DynamicResourceExtension { ResourceKey: { } dynamicKey }:
+                key = dynamicKey;
+                isDynamic = true;
+                return true;
+            default:
+                key = null;
+                isDynamic = false;
+                return false;
+        }
+    }
+
+    private static string BuildDescription(IValueFrameDiagnostic frame)
+    {
+        var sourceText = SourceToString(frame.Source);
+        return (frame.Type, sourceText) switch
+        {
+            (IValueFrameDiagnostic.FrameType.Local, _) => $"Local Values {sourceText}".TrimEnd(),
+            (IValueFrameDiagnostic.FrameType.Template, _) => $"Template {sourceText}".TrimEnd(),
+            (IValueFrameDiagnostic.FrameType.Theme, _) => $"Theme {sourceText}".TrimEnd(),
+            (_, { Length: > 0 }) => sourceText,
+            _ => frame.Priority.ToString(),
+        };
+    }
+
+    private static string? SourceToString(object? source)
+    {
+        switch (source)
+        {
+            case Style style:
+            {
+                StyleBase? current = style;
+                var selectors = new Stack<string>();
+                while (current is not null)
+                {
+                    switch (current)
+                    {
+                        case Style { Selector: { } selector }:
+                            selectors.Push(selector.ToString());
+                            break;
+                        case ControlTheme theme:
+                            selectors.Push("Theme " + theme.TargetType?.Name);
+                            break;
+                    }
+
+                    current = current.Parent as StyleBase;
+                }
+
+                return string.Concat(selectors).Replace("^", string.Empty);
+            }
+            case ControlTheme controlTheme:
+                return controlTheme.TargetType?.Name;
+            default:
+                return source?.ToString();
+        }
+    }
+}

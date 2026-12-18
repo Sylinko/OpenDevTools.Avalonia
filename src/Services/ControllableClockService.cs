@@ -1,0 +1,231 @@
+using Avalonia.Animation;
+using ClassicDiagnostics.Avalonia.Common;
+using ClassicDiagnostics.Avalonia.Internals;
+
+namespace ClassicDiagnostics.Avalonia.Services;
+
+internal sealed class ControllableClockService : ObservableObject, IGlobalClock, IDisposable
+{
+    public const double MinSpeedScale = 0.0;
+    public const double MaxSpeedScale = 10.0;
+
+    private readonly List<IObserver<TimeSpan>> _observers = [];
+    private readonly RealClockObserver _realObserver;
+    private readonly bool _isRegisteredAsGlobal;
+    private IDisposable? _realSubscription;
+    private TimeSpan? _lastRealTime;
+    private TimeSpan _virtualTime;
+    private bool _isFrozen;
+    private double _speedScale = 1.0;
+    private PlayState _playState = PlayState.Run;
+    private bool _isDisposed;
+
+    public ControllableClockService(IGlobalClock realClock, bool registerAsGlobal = true)
+    {
+        RealClock = realClock ?? throw new ArgumentNullException(nameof(realClock));
+        _isRegisteredAsGlobal = registerAsGlobal;
+        _realObserver = new RealClockObserver(this);
+
+        if (_isRegisteredAsGlobal)
+        {
+            AvaloniaInternals.SetGlobalClock(this);
+        }
+    }
+
+    public IGlobalClock RealClock { get; }
+
+    public bool IsFrozen
+    {
+        get => _isFrozen;
+        set
+        {
+            if (SetProperty(ref _isFrozen, value))
+            {
+                RaisePropertyChanged(nameof(EffectiveScale));
+                RaisePropertyChanged(nameof(IsModified));
+                RaisePropertyChanged(nameof(StatusLabel));
+            }
+        }
+    }
+
+    public double SpeedScale
+    {
+        get => _speedScale;
+        set
+        {
+            var clamped = Math.Clamp(value, MinSpeedScale, MaxSpeedScale);
+            if (SetProperty(ref _speedScale, clamped))
+            {
+                RaisePropertyChanged(nameof(EffectiveScale));
+                RaisePropertyChanged(nameof(IsModified));
+                RaisePropertyChanged(nameof(StatusLabel));
+            }
+        }
+    }
+
+    public double EffectiveScale => _isFrozen ? 0.0 : _speedScale;
+
+    public bool IsModified => _isFrozen || Math.Abs(_speedScale - 1.0) > 0.001;
+
+    public TimeSpan VirtualTime
+    {
+        get => _virtualTime;
+        private set => SetProperty(ref _virtualTime, value);
+    }
+
+    public string StatusLabel => _isFrozen ? "Frozen" : $"{_speedScale:0.##}x";
+
+    PlayState IClock.PlayState
+    {
+        get => _playState;
+        set => _playState = value;
+    }
+
+    public void ToggleFreeze()
+    {
+        IsFrozen = !IsFrozen;
+    }
+
+    public void SetSpeedScale(double scale)
+    {
+        SpeedScale = scale;
+    }
+
+    public void Step(TimeSpan delta)
+    {
+        if (_isDisposed || delta <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        VirtualTime += delta;
+        PublishVirtualTime();
+    }
+
+    public void Reset()
+    {
+        IsFrozen = false;
+        SpeedScale = 1.0;
+    }
+
+    public IDisposable Subscribe(IObserver<TimeSpan> observer)
+    {
+        if (_isDisposed)
+        {
+            return ActionDisposable.Empty;
+        }
+
+        _observers.Add(observer);
+        EnsureSubscribedToRealClock();
+
+        return new ActionDisposable(() =>
+        {
+            _observers.Remove(observer);
+            if (_observers.Count == 0)
+            {
+                DetachFromRealClock();
+            }
+        });
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        DetachFromRealClock();
+        _observers.Clear();
+
+        if (_isRegisteredAsGlobal && ReferenceEquals(AvaloniaInternals.GetGlobalClock(), this))
+        {
+            AvaloniaInternals.SetGlobalClock(RealClock);
+        }
+    }
+
+    private void EnsureSubscribedToRealClock()
+    {
+        if (_realSubscription is not null || _isDisposed)
+        {
+            return;
+        }
+
+        _lastRealTime = null;
+        _realSubscription = RealClock.Subscribe(_realObserver);
+    }
+
+    private void DetachFromRealClock()
+    {
+        _realSubscription?.Dispose();
+        _realSubscription = null;
+        _lastRealTime = null;
+    }
+
+    private void OnRealTick(TimeSpan realTime)
+    {
+        if (_isDisposed || _observers.Count == 0)
+        {
+            return;
+        }
+
+        if (_lastRealTime is null)
+        {
+            _lastRealTime = realTime;
+            if (!IsFrozen && _playState == PlayState.Run)
+            {
+                PublishVirtualTime();
+            }
+
+            return;
+        }
+
+        var realDelta = realTime - _lastRealTime.Value;
+        _lastRealTime = realTime;
+
+        if (_playState != PlayState.Run || IsFrozen || EffectiveScale <= 0.0 || realDelta <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        var scaledTicks = (long)Math.Round(realDelta.Ticks * EffectiveScale);
+        if (scaledTicks <= 0)
+        {
+            return;
+        }
+
+        VirtualTime += TimeSpan.FromTicks(scaledTicks);
+        PublishVirtualTime();
+    }
+
+    private void PublishVirtualTime()
+    {
+        if (_observers.Count == 0)
+        {
+            return;
+        }
+
+        var snapshot = _observers.ToArray();
+        foreach (var observer in snapshot)
+        {
+            observer.OnNext(_virtualTime);
+        }
+    }
+
+    private sealed class RealClockObserver(ControllableClockService owner) : IObserver<TimeSpan>
+    {
+        public void OnCompleted()
+        {
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+
+        public void OnNext(TimeSpan value)
+        {
+            owner.OnRealTick(value);
+        }
+    }
+}

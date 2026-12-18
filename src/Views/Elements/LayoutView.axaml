@@ -1,0 +1,251 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.LayoutView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:layout="using:Avalonia.Layout" xmlns:styles="using:ClassicDiagnostics.Avalonia.Inspection.Styles"
+  x:DataType="styles:ElementLayoutViewModel">
+
+  <UserControl.Resources>
+    <SolidColorBrush
+      x:Key="MarginBoxBrush" Color="#D78965"/>
+    <SolidColorBrush
+      x:Key="MarginBoxHighlight" Color="#EA966F"/>
+    <SolidColorBrush
+      x:Key="BorderBoxBrush" Color="#E3C381"/>
+    <SolidColorBrush
+      x:Key="BorderBoxHighlight" Color="#EFCD88"/>
+    <SolidColorBrush
+      x:Key="PaddingBoxBrush" Color="#B8C47F"/>
+    <SolidColorBrush
+      x:Key="PaddingBoxHighlight" Color="#CEDA8E"/>
+    <SolidColorBrush
+      x:Key="ContentBoxBrush" Color="#88B2BD"/>
+    <SolidColorBrush
+      x:Key="BoxInkBrush" Color="#18181B"/>
+  </UserControl.Resources>
+
+  <ScrollViewer>
+    <StackPanel Spacing="0">
+      <!--  Interactive Box Model  -->
+      <Border Classes="dev-section">
+        <StackPanel Spacing="8">
+          <TextBlock
+            Classes="dev-label" Text="Box Model"/>
+
+          <Viewbox
+            MaxHeight="220" StretchDirection="DownOnly">
+            <Grid
+              Margin="4" ColumnDefinitions="Auto,Auto"
+              RowDefinitions="Auto,Auto">
+              <Grid.Styles>
+                <Style Selector="TextBlock.constraint">
+                  <Setter Property="TextDecorations" Value="Underline"/>
+                </Style>
+              </Grid.Styles>
+
+              <TextBlock
+                Grid.Row="0" Grid.Column="1"
+                Margin="6,0,0,0" VerticalAlignment="Center"
+                Classes.constraint="{Binding HasHeightConstraint}"
+                FontSize="11" FontWeight="Bold"
+                Text="{Binding HeightText}"
+                ToolTip.Tip="{Binding HeightConstraint}"/>
+
+              <TextBlock
+                Grid.Row="1" Grid.Column="0"
+                Margin="0,4,0,0" HorizontalAlignment="Center"
+                Classes.constraint="{Binding HasWidthConstraint}"
+                FontSize="11" FontWeight="Bold"
+                Text="{Binding WidthText}"
+                ToolTip.Tip="{Binding WidthConstraint}"/>
+
+              <controls:ThicknessEditor
+                Grid.Row="0" Grid.Column="0"
+                HorizontalAlignment="Center" VerticalAlignment="Top"
+                Background="{StaticResource MarginBoxBrush}"
+                Foreground="{StaticResource BoxInkBrush}"
+                Header="margin"
+                Highlight="{StaticResource MarginBoxHighlight}"
+                Thickness="{Binding MarginThickness, Mode=TwoWay}">
+                <controls:ThicknessEditor
+                  Background="{StaticResource BorderBoxBrush}"
+                  Header="border"
+                  Highlight="{StaticResource BorderBoxHighlight}"
+                  IsPresent="{Binding HasBorder}"
+                  Thickness="{Binding BorderThickness, Mode=TwoWay}">
+                  <controls:ThicknessEditor
+                    Background="{StaticResource PaddingBoxBrush}"
+                    Header="padding"
+                    Highlight="{StaticResource PaddingBoxHighlight}"
+                    IsPresent="{Binding HasPadding}"
+                    Thickness="{Binding PaddingThickness, Mode=TwoWay}">
+                    <Border
+                      MinWidth="96" MinHeight="24"
+                      Padding="6,2"
+                      Background="{StaticResource ContentBoxBrush}"
+                      BorderBrush="#52565E" BorderThickness="1">
+                      <StackPanel
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Orientation="Horizontal" Spacing="3">
+                        <TextBlock
+                          FontSize="11"
+                          Foreground="{StaticResource BoxInkBrush}"
+                          Text="{Binding WidthText}"/>
+                        <TextBlock
+                          FontSize="11"
+                          Foreground="{StaticResource BoxInkBrush}"
+                          Text="×"/>
+                        <TextBlock
+                          FontSize="11"
+                          Foreground="{StaticResource BoxInkBrush}"
+                          Text="{Binding HeightText}"/>
+                      </StackPanel>
+                    </Border>
+                  </controls:ThicknessEditor>
+                </controls:ThicknessEditor>
+              </controls:ThicknessEditor>
+            </Grid>
+          </Viewbox>
+        </StackPanel>
+      </Border>
+
+      <!--  Alignment Controls  -->
+      <Border Classes="dev-section">
+        <StackPanel Spacing="6">
+          <TextBlock
+            Classes="dev-label" Text="Alignment"/>
+
+          <DockPanel>
+            <TextBlock
+              Classes="muted" DockPanel.Dock="Left"
+              Width="120" VerticalAlignment="Center"
+              Text="Horizontal"/>
+            <StackPanel
+              Orientation="Horizontal" Spacing="2">
+              <ToggleButton
+                Classes="dev-seg"
+                Command="{Binding SetHorizontalAlignmentCommand}"
+                CommandParameter="{x:Static layout:HorizontalAlignment.Left}"
+                Content="Left"
+                IsChecked="{Binding IsHLeft, Mode=OneWay}"/>
+              <ToggleButton
+                Classes="dev-seg"
+                Command="{Binding SetHorizontalAlignmentCommand}"
+                CommandParameter="{x:Static layout:HorizontalAlignment.Center}"
+                Content="Center"
+                IsChecked="{Binding IsHCenter, Mode=OneWay}"/>
+              <ToggleButton
+                Classes="dev-seg"
+                Command="{Binding SetHorizontalAlignmentCommand}"
+                CommandParameter="{x:Static layout:HorizontalAlignment.Right}"
+                Content="Right"
+                IsChecked="{Binding IsHRight, Mode=OneWay}"/>
+              <ToggleButton
+                Classes="dev-seg"
+                Command="{Binding SetHorizontalAlignmentCommand}"
+                CommandParameter="{x:Static layout:HorizontalAlignment.Stretch}"
+                Content="Stretch"
+                IsChecked="{Binding IsHStretch, Mode=OneWay}"/>
+            </StackPanel>
+          </DockPanel>
+
+          <DockPanel>
+            <TextBlock
+              Classes="muted" DockPanel.Dock="Left"
+              Width="120" VerticalAlignment="Center"
+              Text="Vertical"/>
+            <StackPanel
+              Orientation="Horizontal" Spacing="2">
+              <ToggleButton
+                Classes="dev-seg"
+                Command="{Binding SetVerticalAlignmentCommand}"
+                CommandParameter="{x:Static layout:VerticalAlignment.Top}"
+                Content="Top"
+                IsChecked="{Binding IsVTop, Mode=OneWay}"/>
+              <ToggleButton
+                Classes="dev-seg"
+                Command="{Binding SetVerticalAlignmentCommand}"
+                CommandParameter="{x:Static layout:VerticalAlignment.Center}"
+                Content="Center"
+                IsChecked="{Binding IsVCenter, Mode=OneWay}"/>
+              <ToggleButton
+                Classes="dev-seg"
+                Command="{Binding SetVerticalAlignmentCommand}"
+                CommandParameter="{x:Static layout:VerticalAlignment.Bottom}"
+                Content="Bottom"
+                IsChecked="{Binding IsVBottom, Mode=OneWay}"/>
+              <ToggleButton
+                Classes="dev-seg"
+                Command="{Binding SetVerticalAlignmentCommand}"
+                CommandParameter="{x:Static layout:VerticalAlignment.Stretch}"
+                Content="Stretch"
+                IsChecked="{Binding IsVStretch, Mode=OneWay}"/>
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+
+      <!--  Computed Metrics  -->
+      <Border
+        Classes="dev-section" BorderThickness="0">
+        <StackPanel Spacing="6">
+          <TextBlock
+            Classes="dev-label" Text="Computed"/>
+
+          <Grid
+            ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+            RowSpacing="4">
+            <TextBlock
+              Classes="muted" Grid.Row="0"
+              Grid.Column="0" Text="Bounds"/>
+            <TextBlock
+              Grid.Row="0" Grid.Column="1"
+              Text="{Binding BoundsText}"/>
+
+            <TextBlock
+              Classes="muted" Grid.Row="1"
+              Grid.Column="0" Text="DesiredSize"/>
+            <TextBlock
+              Grid.Row="1" Grid.Column="1"
+              Text="{Binding DesiredSizeText}"/>
+
+            <TextBlock
+              Classes="muted" Grid.Row="2"
+              Grid.Column="0" Text="RenderTransform"/>
+            <TextBlock
+              Grid.Row="2" Grid.Column="1"
+              Text="{Binding RenderTransformText}"
+              TextWrapping="Wrap"/>
+
+            <TextBlock
+              Classes="muted" Grid.Row="3"
+              Grid.Column="0" Text="IsVisible"/>
+            <TextBlock
+              Grid.Row="3" Grid.Column="1"
+              Text="{Binding IsVisible}"/>
+
+            <TextBlock
+              Classes="muted" Grid.Row="4"
+              Grid.Column="0" Text="Opacity"/>
+            <TextBlock
+              Grid.Row="4" Grid.Column="1"
+              Text="{Binding OpacityText}"/>
+
+            <TextBlock
+              Classes="muted" Grid.Row="5"
+              Grid.Column="0" Text="ZIndex"/>
+            <TextBlock
+              Grid.Row="5" Grid.Column="1"
+              Text="{Binding ZIndex}"/>
+
+            <TextBlock
+              Classes="muted" Grid.Row="6"
+              Grid.Column="0" Text="ClipToBounds"/>
+            <TextBlock
+              Grid.Row="6" Grid.Column="1"
+              Text="{Binding ClipToBounds}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

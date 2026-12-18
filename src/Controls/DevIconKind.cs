@@ -1,0 +1,33 @@
+namespace ClassicDiagnostics.Avalonia.Controls;
+
+internal enum DevIconKind
+{
+    PickElement,
+    Elements,
+    Changes,
+    Events,
+    Trace,
+    HotKeys,
+    Settings,
+    LogicalTree,
+    VisualTree,
+    HybridTree,
+    Search,
+    ChevronLeft,
+    ChevronRight,
+    Close,
+    Plus,
+    Snowflake,
+    Clock,
+    Play,
+    Pause,
+    StepForward,
+    Reset,
+    Sun,
+    Moon,
+    CaseSensitive,
+    WholeWord,
+    Regex,
+    Camera,
+    Copy,
+}

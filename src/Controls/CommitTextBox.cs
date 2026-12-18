@@ -1,0 +1,124 @@
+using System.Globalization;
+
+namespace ClassicDiagnostics.Avalonia.Controls;
+
+internal sealed class CommitTextBox : TextBox
+{
+    public static readonly DirectProperty<CommitTextBox, string?> CommittedTextProperty =
+        AvaloniaProperty.RegisterDirect<CommitTextBox, string?>(
+            nameof(CommittedText),
+            o => o.CommittedText,
+            (o, v) => o.CommittedText = v);
+
+    public static readonly StyledProperty<bool> IsNumericStepEnabledProperty =
+        AvaloniaProperty.Register<CommitTextBox, bool>(nameof(IsNumericStepEnabled));
+
+    public string? CommittedText
+    {
+        get;
+        set => SetAndRaise(CommittedTextProperty, ref field, value);
+    }
+
+    public bool IsNumericStepEnabled
+    {
+        get => GetValue(IsNumericStepEnabledProperty);
+        set => SetValue(IsNumericStepEnabledProperty, value);
+    }
+
+    protected override Type StyleKeyOverride => typeof(TextBox);
+
+    public event EventHandler<CommitTextBoxCommitEventArgs>? CommitRequested;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (change.Property == CommittedTextProperty)
+        {
+            Text = CommittedText;
+        }
+    }
+
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        SelectAll();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter:
+                TryCommit();
+                SelectAll();
+                e.Handled = true;
+                return;
+            case Key.Escape:
+                Cancel();
+                e.Handled = true;
+                return;
+            case Key.Up or Key.Down when IsNumericStepEnabled:
+                if (TryStepNumeric(e.Key == Key.Up ? 1 : -1, e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                break;
+        }
+
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        TryCommit();
+    }
+
+    private bool TryStepNumeric(int direction, bool isLargeStep)
+    {
+        if (!double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var current))
+        {
+            return false;
+        }
+
+        var step = isLargeStep ? 10.0 : 1.0;
+        var next = current + direction * step;
+        Text = next.ToString("0.##", CultureInfo.InvariantCulture);
+        TryCommit();
+        SelectAll();
+        return true;
+    }
+
+    private void Cancel()
+    {
+        Text = CommittedText;
+        DataValidationErrors.ClearErrors(this);
+        SelectAll();
+    }
+
+    private void TryCommit()
+    {
+        var args = new CommitTextBoxCommitEventArgs(Text);
+        CommitRequested?.Invoke(this, args);
+
+        if (!args.IsCancelled && !DataValidationErrors.GetHasErrors(this))
+        {
+            CommittedText = Text;
+        }
+        else
+        {
+            Text = CommittedText;
+            DataValidationErrors.ClearErrors(this);
+        }
+    }
+}
+
+internal sealed class CommitTextBoxCommitEventArgs(string? text) : EventArgs
+{
+    public string? Text { get; } = text;
+
+    public bool IsCancelled { get; set; }
+}

@@ -1,11 +1,11 @@
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
-using ClassicDiagnostics.Avalonia.Views.Shell;
-using Lifetimes = Avalonia.Controls.ApplicationLifetimes;
+using ClassicDiagnostics.Avalonia.Internals;
 
 namespace ClassicDiagnostics.Avalonia.Screenshots;
 
 /// <summary>
-///     Show a FileSavePicker to select where save screenshot
+/// Prompts the user with a file save dialog to store a control screenshot as PNG.
 /// </summary>
 public sealed class FilePickerHandler : BaseRenderToStreamHandler
 {
@@ -13,40 +13,34 @@ public sealed class FilePickerHandler : BaseRenderToStreamHandler
     private readonly string _title;
 
     /// <summary>
-    ///     Instance FilePickerHandler
+    /// Initializes a new instance of the <see cref="FilePickerHandler"/> class.
     /// </summary>
-    public FilePickerHandler() : this(null) { }
+    public FilePickerHandler() : this(null)
+    {
+    }
 
     /// <summary>
-    ///     Instance FilePickerHandler with specificated parameter
+    /// Initializes a new instance of the <see cref="FilePickerHandler"/> class with a dialog title and optional folder.
     /// </summary>
-    /// <param name="title">SaveFilePicker Title</param>
-    /// <param name="screenshotRoot"></param>
+    /// <param name="title">The save file picker dialog title.</param>
+    /// <param name="screenshotRoot">An optional initial folder path.</param>
     public FilePickerHandler(string? title, string? screenshotRoot = null)
     {
         _title = title ?? "Save Screenshot to ...";
         _screenshotRoot = screenshotRoot;
     }
 
-    private static TopLevel GetTopLevel(Control control)
-    {
-        // If possible, use devtools main window.
-        TopLevel? devToolsTopLevel = null;
-        if (Application.Current?.ApplicationLifetime is Lifetimes.IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            devToolsTopLevel = desktop.Windows.FirstOrDefault(w => w is MainWindow);
-        }
-
-        return devToolsTopLevel ?? TopLevel.GetTopLevel(control)
-            ?? throw new InvalidOperationException("No TopLevel is available.");
-    }
-
-    protected async override Task<Stream?> GetStream(Control control)
+    /// <inheritdoc />
+    protected override async Task<Stream?> GetStream(Control control)
     {
         var storageProvider = GetTopLevel(control).StorageProvider;
 
         IStorageFolder? defaultFolder = null;
-        if (_screenshotRoot is not null) defaultFolder = await storageProvider.TryGetFolderFromPathAsync(_screenshotRoot);
+        if (!string.IsNullOrEmpty(_screenshotRoot))
+        {
+            defaultFolder = await storageProvider.TryGetFolderFromPathAsync(_screenshotRoot);
+        }
+
         defaultFolder ??= await storageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Pictures);
 
         var result = await storageProvider.SaveFilePickerAsync(
@@ -57,11 +51,20 @@ public sealed class FilePickerHandler : BaseRenderToStreamHandler
                 FileTypeChoices = [FilePickerFileTypes.ImagePng],
                 DefaultExtension = ".png",
             });
-        if (result is null)
+
+        return result is null ? null : await result.OpenWriteAsync();
+    }
+
+    private static TopLevel GetTopLevel(Control control)
+    {
+        TopLevel? devToolsTopLevel = null;
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            return null;
+            devToolsTopLevel = desktop.Windows.FirstOrDefault(window => window is IDevToolsRoot);
         }
 
-        return await result.OpenWriteAsync();
+        return devToolsTopLevel
+            ?? TopLevel.GetTopLevel(control)
+            ?? throw new InvalidOperationException("No TopLevel is available for screenshot saving.");
     }
 }

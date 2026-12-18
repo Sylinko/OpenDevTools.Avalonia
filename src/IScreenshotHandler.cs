@@ -1,13 +1,14 @@
-﻿namespace ClassicDiagnostics.Avalonia;
+namespace ClassicDiagnostics.Avalonia;
 
 /// <summary>
-///     Allowed to define custom handler for Screenshot, which can be used to save the screenshot to a file, or to copy it to the clipboard, etc.
+/// Defines a handler for capturing a screenshot of an inspected control.
 /// </summary>
 public interface IScreenshotHandler
 {
     /// <summary>
-    ///     Handle the Screenshot
+    /// Captures a screenshot of the specified control.
     /// </summary>
-    /// <returns></returns>
+    /// <param name="control">The control to capture.</param>
+    /// <returns>A task representing the asynchronous capture operation.</returns>
     Task Take(Control control);
 }

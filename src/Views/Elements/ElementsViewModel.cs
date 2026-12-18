@@ -1,0 +1,552 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using Avalonia.Input.Platform;
+using ClassicDiagnostics.Avalonia.Common;
+using ClassicDiagnostics.Avalonia.Controls;
+using ClassicDiagnostics.Avalonia.Inspection.Styles;
+using ClassicDiagnostics.Avalonia.Inspection.Trees;
+using ClassicDiagnostics.Avalonia.Services;
+
+namespace ClassicDiagnostics.Avalonia.Views.Elements;
+
+internal enum ElementsDetailsTab
+{
+    Styles,
+    Properties,
+    Layout,
+}
+
+internal sealed class ElementsViewModel : ObservableObject, IDisposable
+{
+    private readonly DevToolsSession _session;
+    private readonly CompositeDisposable _subscriptions = new();
+    private readonly BoxModelAdorner _treeHoverAdorner = new();
+    private readonly List<ElementTreeNode> _searchMatches = [];
+    private int _searchMatchIndex = -1;
+    private ElementsTreeMode _treeMode = ElementsTreeMode.Logical;
+    private ElementsDetailsTab _selectedDetailsTab = ElementsDetailsTab.Styles;
+    private ElementTreeNode? _rootNode;
+    private ElementTreeNode? _selectedNode;
+    private ElementLayoutViewModel? _currentLayout;
+    private string _findStatusText = string.Empty;
+    private bool _isSyncingSelection;
+    private bool _isDisposed;
+
+    public ElementsViewModel(DevToolsSession session)
+    {
+        _session = session ?? throw new ArgumentNullException(nameof(session));
+
+        TreeFilter = new FilterMatcher();
+        TreeFilter.FilterChanged += OnTreeFilterChanged;
+        _subscriptions.Add(new ActionDisposable(() => TreeFilter.FilterChanged -= OnTreeFilterChanged));
+
+        SelectTreeModeCommand = new RelayCommand<ElementsTreeMode>(SetTreeMode);
+        SelectDetailsTabCommand = new RelayCommand<ElementsDetailsTab>(tab => SelectedDetailsTab = tab);
+        ToggleSearchCommand = new RelayCommand(ToggleSearch);
+        FindNextCommand = new RelayCommand(() => StepSearchMatch(1), () => _searchMatches.Count > 0);
+        FindPreviousCommand = new RelayCommand(() => StepSearchMatch(-1), () => _searchMatches.Count > 0);
+        CopySelectorCommand = new RelayCommand(CopySelector, () => SelectedNode is not null);
+        ExpandRecursivelyCommand = new RelayCommand(() => SelectedNode?.ExpandRecursively(), () => SelectedNode is not null);
+        CollapseChildrenCommand = new RelayCommand(() => SelectedNode?.CollapseChildren(), () => SelectedNode is not null);
+        CaptureNodeScreenshotCommand = new RelayCommand(CaptureScreenshot, () => SelectedNode?.Target is Control);
+        BringIntoViewCommand = new RelayCommand(() => (SelectedNode?.Target as Control)?.BringIntoView(), () => SelectedNode?.Target is Control);
+        FocusNodeCommand = new RelayCommand(() => (SelectedNode?.Target as IInputElement)?.Focus(), () => SelectedNode?.Target is IInputElement);
+
+        _session.PickerService.VisualSelected += OnPickerVisualSelected;
+        _session.PickerService.ValueFramesFreezeRequested += OnValueFramesFreezeRequested;
+        _subscriptions.Add(new ActionDisposable(() => _session.PickerService.VisualSelected -= OnPickerVisualSelected));
+        _subscriptions.Add(new ActionDisposable(() => _session.PickerService.ValueFramesFreezeRequested -= OnValueFramesFreezeRequested));
+
+        RebuildTree();
+
+        if (_session.PickerService.SelectedVisual is { } existingVisual)
+        {
+            SelectTarget(existingVisual);
+        }
+        else if (_session.RootRegistry.HostTopLevels.Count > 0)
+        {
+            SelectTarget(_session.RootRegistry.HostTopLevels[0]);
+        }
+    }
+
+    public ObservableCollection<ElementTreeNode> RootNodes { get; } = [];
+
+    public ObservableCollection<BreadcrumbSegment> Breadcrumbs { get; } = [];
+
+    public FilterMatcher TreeFilter { get; }
+
+    public ElementsTreeMode TreeMode
+    {
+        get => _treeMode;
+        set => SetTreeMode(value);
+    }
+
+    public bool IsLogicalMode => _treeMode == ElementsTreeMode.Logical;
+
+    public bool IsVisualMode => _treeMode == ElementsTreeMode.Visual;
+
+    public bool IsHybridMode => _treeMode == ElementsTreeMode.Hybrid;
+
+    public string TreeTitle => _treeMode switch
+    {
+        ElementsTreeMode.Visual => "Visual Tree",
+        ElementsTreeMode.Hybrid => "Hybrid Tree",
+        _ => "Logical Tree",
+    };
+
+    public ElementsDetailsTab SelectedDetailsTab
+    {
+        get => _selectedDetailsTab;
+        set
+        {
+            if (SetProperty(ref _selectedDetailsTab, value))
+            {
+                RaisePropertyChanged(nameof(IsStylesTab));
+                RaisePropertyChanged(nameof(IsPropertiesTab));
+                RaisePropertyChanged(nameof(IsLayoutTab));
+            }
+        }
+    }
+
+    public bool IsStylesTab => _selectedDetailsTab == ElementsDetailsTab.Styles;
+
+    public bool IsPropertiesTab => _selectedDetailsTab == ElementsDetailsTab.Properties;
+
+    public bool IsLayoutTab => _selectedDetailsTab == ElementsDetailsTab.Layout;
+
+    public bool IsSearchOpen
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value) && !value)
+            {
+                TreeFilter.FilterText = string.Empty;
+            }
+        }
+    }
+
+    public string FindStatusText
+    {
+        get => _findStatusText;
+        private set
+        {
+            if (SetProperty(ref _findStatusText, value))
+            {
+                RaisePropertyChanged(nameof(HasFindStatus));
+            }
+        }
+    }
+
+    public bool HasFindStatus => !string.IsNullOrEmpty(_findStatusText);
+
+    public ElementTreeNode? SelectedNode
+    {
+        get => _selectedNode;
+        set
+        {
+            if (!SetProperty(ref _selectedNode, value))
+            {
+                return;
+            }
+
+            OnSelectedNodeChanged(value);
+        }
+    }
+
+    public bool HasSelection => _selectedNode is not null;
+
+    public ElementStylesViewModel? CurrentStyles
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public ElementLayoutViewModel? CurrentLayout
+    {
+        get => _currentLayout;
+        private set
+        {
+            if (SetProperty(ref _currentLayout, value))
+            {
+                RaisePropertyChanged(nameof(HasLayout));
+            }
+        }
+    }
+
+    public bool HasLayout => _currentLayout is not null;
+
+    public string SelectedTypeSummary => SelectedNode?.TypeName ?? "No element selected";
+
+    public string SelectedSourceSummary =>
+        SelectedNode is { } node ? _session.SourceLocator.Locate(node.Target)?.DisplayText ?? "No XamlSourceInfo" : "-";
+
+    public ICommand SelectTreeModeCommand { get; }
+
+    public ICommand SelectDetailsTabCommand { get; }
+
+    public ICommand ToggleSearchCommand { get; }
+
+    public RelayCommand FindNextCommand { get; }
+
+    public RelayCommand FindPreviousCommand { get; }
+
+    public RelayCommand CopySelectorCommand { get; }
+
+    public RelayCommand ExpandRecursivelyCommand { get; }
+
+    public RelayCommand CollapseChildrenCommand { get; }
+
+    public RelayCommand CaptureNodeScreenshotCommand { get; }
+
+    public RelayCommand BringIntoViewCommand { get; }
+
+    public RelayCommand FocusNodeCommand { get; }
+
+    public void SetTreeMode(ElementsTreeMode mode)
+    {
+        if (_treeMode == mode && _rootNode is not null)
+        {
+            return;
+        }
+
+        var previousTarget = SelectedNode?.Target;
+        _treeMode = mode;
+        RaisePropertyChanged(nameof(TreeMode));
+        RaisePropertyChanged(nameof(IsLogicalMode));
+        RaisePropertyChanged(nameof(IsVisualMode));
+        RaisePropertyChanged(nameof(IsHybridMode));
+        RaisePropertyChanged(nameof(TreeTitle));
+
+        RebuildTree();
+
+        if (previousTarget is not null)
+        {
+            SelectTarget(previousTarget);
+        }
+    }
+
+    public void SelectTarget(object target)
+    {
+        if (_rootNode is null)
+        {
+            return;
+        }
+
+        var node = _rootNode.FindOrExpandNodeForTarget(target);
+        if (node is null)
+        {
+            return;
+        }
+
+        _isSyncingSelection = true;
+        try
+        {
+            SelectedNode = node;
+        }
+        finally
+        {
+            _isSyncingSelection = false;
+        }
+    }
+
+    public void SetHoveredTreeNode(ElementTreeNode? node)
+    {
+        if (node?.Target is Visual visual)
+        {
+            var source = _session.SourceLocator.Locate(visual);
+            _treeHoverAdorner.Attach(visual, source, 0, 0);
+        }
+        else
+        {
+            _treeHoverAdorner.Detach();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        _treeHoverAdorner.Detach();
+        DisposeCurrentDetails();
+        _rootNode?.Dispose();
+        _rootNode = null;
+        RootNodes.Clear();
+        _subscriptions.Dispose();
+    }
+
+    private void RebuildTree()
+    {
+        _rootNode?.Dispose();
+        RootNodes.Clear();
+
+        _rootNode = new ElementTreeNode(_session.Application, null, _treeMode, _session.RootRegistry);
+        _rootNode.EnsureChildrenInitialized();
+        _rootNode.IsExpanded = true;
+        RootNodes.Add(_rootNode);
+
+        if (TreeFilter.HasActiveFilter)
+        {
+            RebuildSearchMatches();
+        }
+    }
+
+    private void OnSelectedNodeChanged(ElementTreeNode? node)
+    {
+        RaisePropertyChanged(nameof(HasSelection));
+        RaisePropertyChanged(nameof(SelectedTypeSummary));
+        RaisePropertyChanged(nameof(SelectedSourceSummary));
+
+        CopySelectorCommand.RaiseCanExecuteChanged();
+        ExpandRecursivelyCommand.RaiseCanExecuteChanged();
+        CollapseChildrenCommand.RaiseCanExecuteChanged();
+        CaptureNodeScreenshotCommand.RaiseCanExecuteChanged();
+        BringIntoViewCommand.RaiseCanExecuteChanged();
+        FocusNodeCommand.RaiseCanExecuteChanged();
+
+        RebuildBreadcrumbs(node);
+        DisposeCurrentDetails();
+
+        if (node?.Target is AvaloniaObject avaloniaObject)
+        {
+            var clipboard = GetClipboard(avaloniaObject);
+            CurrentStyles = new ElementStylesViewModel(
+                avaloniaObject,
+                _session.SourceLocator,
+                clipboard,
+                NavigateToProperty);
+
+            CurrentLayout = avaloniaObject is Visual visual ? new ElementLayoutViewModel(visual) : null;
+
+            if (!_isSyncingSelection && avaloniaObject is Visual selectedVisual)
+            {
+                _isSyncingSelection = true;
+                try
+                {
+                    _session.PickerService.SelectedVisual = selectedVisual;
+                }
+                finally
+                {
+                    _isSyncingSelection = false;
+                }
+            }
+        }
+    }
+
+    private void RebuildBreadcrumbs(ElementTreeNode? node)
+    {
+        Breadcrumbs.Clear();
+        if (node is null)
+        {
+            return;
+        }
+
+        var stack = new Stack<ElementTreeNode>();
+        var current = node;
+        while (current is not null)
+        {
+            stack.Push(current);
+            current = current.Parent;
+        }
+
+        var index = 0;
+        while (stack.Count > 0)
+        {
+            var item = stack.Pop();
+            var label = string.IsNullOrEmpty(item.ElementName) ? item.TypeName : $"{item.TypeName}#{item.ElementName}";
+            Breadcrumbs.Add(
+                new BreadcrumbSegment(
+                    label,
+                    index > 0,
+                    ReferenceEquals(item, node),
+                    new RelayCommand(() => SelectedNode = item)));
+            index++;
+        }
+    }
+
+    private void DisposeCurrentDetails()
+    {
+        CurrentStyles?.Dispose();
+        CurrentStyles = null;
+        CurrentLayout?.Dispose();
+        CurrentLayout = null;
+    }
+
+    private void NavigateToProperty(AvaloniaProperty _)
+    {
+        SelectedDetailsTab = ElementsDetailsTab.Properties;
+    }
+
+    private void ToggleSearch()
+    {
+        IsSearchOpen = !IsSearchOpen;
+    }
+
+    private void OnTreeFilterChanged(object? sender, EventArgs e)
+    {
+        RebuildSearchMatches();
+    }
+
+    private void RebuildSearchMatches()
+    {
+        _searchMatches.Clear();
+        _searchMatchIndex = -1;
+
+        if (!TreeFilter.HasActiveFilter || _rootNode is null)
+        {
+            FindStatusText = string.Empty;
+            FindNextCommand.RaiseCanExecuteChanged();
+            FindPreviousCommand.RaiseCanExecuteChanged();
+            return;
+        }
+
+        CollectMatches(_rootNode, maxDepth: 16);
+        FindNextCommand.RaiseCanExecuteChanged();
+        FindPreviousCommand.RaiseCanExecuteChanged();
+
+        if (_searchMatches.Count == 0)
+        {
+            FindStatusText = "0 matches";
+            return;
+        }
+
+        _searchMatchIndex = 0;
+        SelectMatch(_searchMatches[0]);
+    }
+
+    private void CollectMatches(ElementTreeNode node, int maxDepth)
+    {
+        if (MatchesNode(node))
+        {
+            _searchMatches.Add(node);
+        }
+
+        if (maxDepth <= 0)
+        {
+            return;
+        }
+
+        node.EnsureChildrenInitialized();
+        foreach (var child in node.Children)
+        {
+            CollectMatches(child, maxDepth - 1);
+        }
+    }
+
+    private bool MatchesNode(ElementTreeNode node)
+    {
+        var raw = TreeFilter.FilterText;
+        if (raw.StartsWith('#') && raw.Length > 1)
+        {
+            var term = raw[1..];
+            return !string.IsNullOrEmpty(node.ElementName) &&
+                node.ElementName.Contains(term, TreeFilter.UseCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (raw.StartsWith('.') && raw.Length > 1)
+        {
+            return !string.IsNullOrEmpty(node.ClassesText) &&
+                node.ClassesText.Contains(raw, TreeFilter.UseCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+        }
+
+        return TreeFilter.Matches(node.GetSearchText());
+    }
+
+    private void StepSearchMatch(int delta)
+    {
+        if (_searchMatches.Count == 0)
+        {
+            return;
+        }
+
+        _searchMatchIndex = (_searchMatchIndex + delta + _searchMatches.Count) % _searchMatches.Count;
+        SelectMatch(_searchMatches[_searchMatchIndex]);
+    }
+
+    private void SelectMatch(ElementTreeNode match)
+    {
+        var current = match.Parent;
+        while (current is not null)
+        {
+            current.IsExpanded = true;
+            current = current.Parent;
+        }
+
+        SelectedNode = match;
+        FindStatusText = $"{_searchMatchIndex + 1}/{_searchMatches.Count}";
+    }
+
+    private void CopySelector()
+    {
+        if (SelectedNode is null)
+        {
+            return;
+        }
+
+        var parts = new Stack<string>();
+        var current = SelectedNode;
+        while (current is not null && current.Target is not Application)
+        {
+            var segment = current.TypeName;
+            if (!string.IsNullOrEmpty(current.ElementName))
+            {
+                segment += $"#{current.ElementName}";
+            }
+            else if (!string.IsNullOrEmpty(current.ClassesText))
+            {
+                segment += current.ClassesText;
+            }
+
+            parts.Push(segment);
+            current = current.Parent;
+        }
+
+        var selector = string.Join(" > ", parts);
+        if (GetClipboard(SelectedNode.Target as AvaloniaObject) is { } clipboard && selector.Length > 0)
+        {
+            clipboard.SetTextAsync(selector).Detach("Failed to copy element selector.");
+        }
+    }
+
+    private void CaptureScreenshot()
+    {
+        if (SelectedNode?.Target is Control control)
+        {
+            _session.Options.ScreenshotHandler.Take(control).Detach("Failed to capture control screenshot.");
+        }
+    }
+
+    private void OnPickerVisualSelected(Visual visual)
+    {
+        if (_isSyncingSelection)
+        {
+            return;
+        }
+
+        SelectTarget(visual);
+    }
+
+    private void OnValueFramesFreezeRequested(bool freeze)
+    {
+        if (CurrentStyles is not null)
+        {
+            CurrentStyles.FreezeFrames = freeze;
+        }
+    }
+
+    private static IClipboard? GetClipboard(AvaloniaObject? target)
+    {
+        return target is Visual visual ? TopLevel.GetTopLevel(visual)?.Clipboard : null;
+    }
+
+    internal sealed record BreadcrumbSegment(
+        string Label,
+        bool ShowSeparator,
+        bool IsCurrent,
+        ICommand SelectCommand
+    );
+}
