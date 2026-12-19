@@ -17,21 +17,21 @@
             Command="{Binding GoBackCommand}"
             ToolTip.Tip="Back (Alt+Left)">
             <controls:DevIcon
-              Kind="ArrowLeft" Size="12"/>
+              Kind="ArrowLeft" Size="14"/>
           </Button>
           <Button
             Classes="dev-icon-btn"
             Command="{Binding GoForwardCommand}"
             ToolTip.Tip="Forward (Alt+Right)">
             <controls:DevIcon
-              Kind="ArrowRight" Size="12"/>
+              Kind="ArrowRight" Size="14"/>
           </Button>
           <Button
             Classes="dev-icon-btn"
             Command="{Binding GoUpCommand}"
             ToolTip.Tip="Up (Backspace)">
             <controls:DevIcon
-              Kind="ArrowUp" Size="12"/>
+              Kind="ArrowUp" Size="14"/>
           </Button>
         </StackPanel>
 
@@ -44,11 +44,11 @@
             <DockPanel IsVisible="{Binding !IsEditingAddress}">
               <Button
                 Classes="dev-icon-btn" DockPanel.Dock="Right"
-                Width="18" Height="18"
+                Width="20" Height="20"
                 Command="{Binding BeginEditAddressCommand}"
                 ToolTip.Tip="Edit path (Ctrl+L)">
                 <controls:DevIcon
-                  Kind="Edit" Size="11"/>
+                  Kind="Edit" Size="13"/>
               </Button>
               <ScrollViewer
                 Classes="dev-compact-scroll" HorizontalScrollBarVisibility="Auto"
@@ -104,7 +104,7 @@
             <StackPanel
               Orientation="Horizontal" Spacing="4">
               <controls:DevIcon
-                Kind="DrillIn" Size="11"/>
+                Kind="DrillIn" Size="13"/>
               <TextBlock
                 Classes="adaptive-label" VerticalAlignment="Center"
                 Text="Drill-In"/>
@@ -116,7 +116,7 @@
             <StackPanel
               Orientation="Horizontal" Spacing="4">
               <controls:DevIcon
-                Kind="Columns" Size="11"/>
+                Kind="Columns" Size="13"/>
               <TextBlock
                 Classes="adaptive-label" VerticalAlignment="Center"
                 Text="Columns"/>

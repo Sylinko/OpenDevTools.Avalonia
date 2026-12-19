@@ -107,6 +107,50 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         }
     } = PropertiesExplorerViewModel.DefaultNameColumnWidth;
 
+    public double PropertyValueColumnWidth
+    {
+        get;
+        set
+        {
+            var clamped = Math.Clamp(
+                double.IsFinite(value) ? value : PropertiesExplorerViewModel.DefaultValueColumnWidth,
+                PropertiesExplorerViewModel.MinValueColumnWidth,
+                PropertiesExplorerViewModel.MaxValueColumnWidth);
+            if (Math.Abs(field - clamped) < 0.01)
+            {
+                return;
+            }
+
+            field = clamped;
+            RaisePropertyChanged();
+            MarkSettingChanged();
+        }
+    } = PropertiesExplorerViewModel.DefaultValueColumnWidth;
+
+    public ExternalEditorKind ExternalEditor
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = ExternalEditorKind.AutoDetect;
+
+    public string CustomEditorCommand
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = string.Empty;
+
+    public string CustomEditorArguments
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = "{file}:{line}:{column}";
+
+    public string CustomEditorUrlTemplate
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = "vscode://file/{file}:{line}:{column}";
+
     public string? StorageWarning
     {
         get;
@@ -298,6 +342,11 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         PreferredTreeMode = ElementsTreeMode.Hybrid;
         PreferredPropertiesMode = PropertiesExplorerMode.DrillIn;
         PropertyNameColumnWidth = PropertiesExplorerViewModel.DefaultNameColumnWidth;
+        PropertyValueColumnWidth = PropertiesExplorerViewModel.DefaultValueColumnWidth;
+        ExternalEditor = ExternalEditorKind.AutoDetect;
+        CustomEditorCommand = string.Empty;
+        CustomEditorArguments = "{file}:{line}:{column}";
+        CustomEditorUrlTemplate = "vscode://file/{file}:{line}:{column}";
     }
 
     private void ApplyPersistedData(DevToolsSettingsData data)
@@ -335,6 +384,31 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         if (data.PropertyNameColumnWidth is { } colWidth)
         {
             PropertyNameColumnWidth = colWidth;
+        }
+
+        if (data.PropertyValueColumnWidth is { } valColWidth)
+        {
+            PropertyValueColumnWidth = valColWidth;
+        }
+
+        if (data.ExternalEditor is { } editor && Enum.IsDefined(editor))
+        {
+            ExternalEditor = editor;
+        }
+
+        if (data.CustomEditorCommand is { } customCommand)
+        {
+            CustomEditorCommand = customCommand;
+        }
+
+        if (data.CustomEditorArguments is { } customArgs)
+        {
+            CustomEditorArguments = customArgs;
+        }
+
+        if (data.CustomEditorUrlTemplate is { } customUrlTemplate)
+        {
+            CustomEditorUrlTemplate = customUrlTemplate;
         }
     }
 
@@ -417,6 +491,11 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                 PreferredTreeMode = PreferredTreeMode,
                 PreferredPropertiesMode = PreferredPropertiesMode,
                 PropertyNameColumnWidth = PropertyNameColumnWidth,
+                PropertyValueColumnWidth = PropertyValueColumnWidth,
+                ExternalEditor = ExternalEditor,
+                CustomEditorCommand = CustomEditorCommand,
+                CustomEditorArguments = CustomEditorArguments,
+                CustomEditorUrlTemplate = CustomEditorUrlTemplate,
             };
 
             var json = JsonSerializer.Serialize(data, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);

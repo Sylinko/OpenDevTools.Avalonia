@@ -18,8 +18,7 @@
         Height="30" VerticalAlignment="Center"
         Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
         BorderBrush="{DynamicResource DevBorderBrush}"
-        BorderThickness="1" ClipToBounds="True"
-        CornerRadius="5">
+        BorderThickness="1" CornerRadius="5">
         <Grid ColumnDefinitions="*,*">
           <Button
             Grid.Column="0" MinWidth="0"
@@ -28,11 +27,12 @@
             Background="{Binding OriginalBrush}"
             BorderThickness="0"
             Command="{Binding RevertCommand}"
-            CornerRadius="0" Cursor="Hand"
+            CornerRadius="4,0,0,4" Cursor="Hand"
             ToolTip.Tip="{Binding OriginalTooltip}"/>
           <Border
             Grid.Column="1"
-            Background="{Binding CurrentBrush}"/>
+            Background="{Binding CurrentBrush}"
+            CornerRadius="0,4,4,0"/>
         </Grid>
       </Border>
 
@@ -154,9 +154,10 @@
               Width="22" Height="18"
               Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
               BorderBrush="{DynamicResource DevBorderBrush}"
-              BorderThickness="1" ClipToBounds="True"
-              CornerRadius="3">
-              <Border Background="{Binding Brush}"/>
+              BorderThickness="1" CornerRadius="3">
+              <Border
+                Background="{Binding Brush}"
+                CornerRadius="2"/>
             </Border>
           </Button>
         </DataTemplate>

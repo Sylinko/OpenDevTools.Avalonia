@@ -24,6 +24,8 @@ public class SegmentedAndOverflowControlsTests
             set => SetProperty(ref field, value);
         }
 
+        public int BadgeCount => 0;
+
         public ICommand SelectCommand { get; } = new RelayCommand(() => { });
     }
 

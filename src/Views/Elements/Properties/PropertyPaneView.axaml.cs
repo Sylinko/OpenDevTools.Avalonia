@@ -10,11 +10,17 @@ namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
 internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 {
     private const double StickyHeaderHeight = 24.0;
+    private const double RowHorizontalMarginAndGap = 14.0;
+    private const double RowMinActionsWidth = 84.0;
+    private const double ValueActionsGap = 6.0;
 
     private ScrollViewer? _listScrollViewer;
     private bool _isDraggingResizer;
     private Point _resizerDragStart;
     private double _resizerStartWidth;
+    private bool _isDraggingValueResizer;
+    private Point _valueResizerDragStart;
+    private double _valueResizerStartWidth;
     private bool _isStickySyncQueued;
 
     public PropertyPaneView()
@@ -22,6 +28,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         InitializeComponent();
         PropertyList.Loaded += OnPropertyListLoaded;
         PropertyList.Unloaded += OnPropertyListUnloaded;
+        PropertyList.SizeChanged += OnPropertyListSizeChanged;
     }
 
     public void FocusFilterBox()
@@ -43,10 +50,15 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(PropertyPaneViewModel.NameColumnWidth))
+        if (e.PropertyName is nameof(PropertyPaneViewModel.NameColumnWidth) or nameof(PropertyPaneViewModel.ValueColumnWidth))
         {
             UpdateColumnResizerPosition();
         }
+    }
+
+    private void OnPropertyListSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        UpdateColumnResizerPosition();
     }
 
     private void OnPropertyListLoaded(object? sender, EventArgs e)
@@ -179,15 +191,45 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
     private void UpdateColumnResizerPosition()
     {
-        if (ColumnResizer is null)
-        {
-            return;
-        }
-
         var nameWidth = ViewModel?.NameColumnWidth ?? PropertiesExplorerViewModel.DefaultNameColumnWidth;
         var topMargin = StickyGroupHeader?.IsVisible is true ? GetStickyHeaderHeight() : 0.0;
-        // Align the 7px hit strip centered over the 6px gap between Name (x = 6 + nameWidth) and Value.
-        ColumnResizer.Margin = new Thickness(6.0 + nameWidth - 0.5, topMargin, 0, 0);
+
+        if (ColumnResizer is not null)
+        {
+            // Align the 7px hit strip centered over the 6px gap between Name (x = 6 + nameWidth) and Value.
+            ColumnResizer.Margin = new Thickness(6.0 + nameWidth - 0.5, topMargin, 0, 0);
+        }
+
+        if (ValueColumnResizer is not null)
+        {
+            var renderedValueWidth = GetRenderedValueColumnWidth(nameWidth);
+            // Align the 7px hit strip centered over the 6px gap between Value and Actions.
+            ValueColumnResizer.Margin = new Thickness(12.0 + nameWidth + renderedValueWidth - 0.5, topMargin, 0, 0);
+        }
+    }
+
+    private double GetRenderedValueColumnWidth(double nameWidth)
+    {
+        var valueWidth = ViewModel?.ValueColumnWidth ?? PropertiesExplorerViewModel.DefaultValueColumnWidth;
+        var viewportWidth = GetListViewportWidth();
+        if (viewportWidth <= 0)
+        {
+            return valueWidth;
+        }
+
+        var panelWidth = Math.Max(0.0, viewportWidth - nameWidth - RowHorizontalMarginAndGap);
+        return Math.Max(60.0, Math.Min(valueWidth, panelWidth - RowMinActionsWidth - ValueActionsGap));
+    }
+
+    private double GetListViewportWidth()
+    {
+        var scrollViewer = _listScrollViewer ?? PropertyList.FindDescendantOfType<ScrollViewer>();
+        if (scrollViewer is { Viewport.Width: > 0 })
+        {
+            return scrollViewer.Viewport.Width;
+        }
+
+        return PropertyList.Bounds.Width;
     }
 
     internal void ScrollToGroup(PropertyEntry targetEntry)
@@ -380,6 +422,78 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
         _isDraggingResizer = false;
         ColumnResizer.Classes.Remove("dragging");
+    }
+
+    private void OnValueColumnResizerPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { } pane || ValueColumnResizer is null)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(ValueColumnResizer).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (e.ClickCount == 2)
+        {
+            pane.ValueColumnWidth = PropertiesExplorerViewModel.DefaultValueColumnWidth;
+            e.Handled = true;
+            return;
+        }
+
+        _isDraggingValueResizer = true;
+        _valueResizerDragStart = e.GetPosition(this);
+        _valueResizerStartWidth = GetRenderedValueColumnWidth(pane.NameColumnWidth);
+        ValueColumnResizer.Classes.Add("dragging");
+        e.Pointer.Capture(ValueColumnResizer);
+        e.Handled = true;
+    }
+
+    private void OnValueColumnResizerPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_isDraggingValueResizer || ViewModel is not { } pane)
+        {
+            return;
+        }
+
+        var deltaX = e.GetPosition(this).X - _valueResizerDragStart.X;
+        var viewportWidth = GetListViewportWidth();
+        var maxLiveWidth = viewportWidth > 0
+            ? Math.Max(
+                PropertiesExplorerViewModel.MinValueColumnWidth,
+                Math.Min(
+                    PropertiesExplorerViewModel.MaxValueColumnWidth,
+                    viewportWidth - pane.NameColumnWidth - RowHorizontalMarginAndGap - RowMinActionsWidth - ValueActionsGap))
+            : PropertiesExplorerViewModel.MaxValueColumnWidth;
+
+        pane.ValueColumnWidth = Math.Clamp(_valueResizerStartWidth + deltaX, PropertiesExplorerViewModel.MinValueColumnWidth, maxLiveWidth);
+        e.Handled = true;
+    }
+
+    private void OnValueColumnResizerPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isDraggingValueResizer || ValueColumnResizer is null)
+        {
+            return;
+        }
+
+        _isDraggingValueResizer = false;
+        ValueColumnResizer.Classes.Remove("dragging");
+        e.Pointer.Capture(null);
+        e.Handled = true;
+    }
+
+    private void OnValueColumnResizerPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (!_isDraggingValueResizer || ValueColumnResizer is null)
+        {
+            return;
+        }
+
+        _isDraggingValueResizer = false;
+        ValueColumnResizer.Classes.Remove("dragging");
     }
 
     private void OnScrollToEntryRequested(object? sender, PropertyEntry entry)

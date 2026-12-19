@@ -222,6 +222,45 @@
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
   </Style>
 
+  <!--  Compact Tab Count Badge  -->
+  <Style Selector="Border.dev-tab-badge">
+    <Setter Property="MinWidth" Value="16"/>
+    <Setter Property="Height" Value="15"/>
+    <Setter Property="Padding" Value="4,0"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="TextBlock.dev-tab-badge-text">
+    <Setter Property="FontSize" Value="9.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+  </Style>
+
+  <!--  Subtle Source Navigation Link Button  -->
+  <Style Selector="Button.dev-link-btn">
+    <Setter Property="Padding" Value="4,1"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-link-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-link-btn:disabled">
+    <Setter Property="Cursor" Value="Arrow"/>
+    <Setter Property="Opacity" Value="0.75"/>
+  </Style>
+  <Style Selector="Button.dev-link-btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+
   <!--  Compact Toolbar Icon Buttons  -->
   <Style Selector="Button.dev-icon-btn, ToggleButton.dev-icon-btn">
     <Setter Property="Width" Value="24"/>
@@ -246,6 +285,33 @@
     <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+
+  <!--  Density-Aware Property Row Icon Buttons & Fixed Action Slots  -->
+  <Style Selector="Button.dev-row-icon-btn">
+    <Setter Property="Width" Value="22"/>
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="Button.dev-row-icon-btn controls|DevIcon">
+    <Setter Property="Size" Value="13"/>
+  </Style>
+  <Style Selector="Button.dev-row-icon-btn.dev-drill-btn controls|DevIcon">
+    <Setter Property="Size" Value="14"/>
+  </Style>
+  <Style Selector="Panel.dev-row-action-slot, ContentPresenter.dev-row-action-slot">
+    <Setter Property="Width" Value="22"/>
+    <Setter Property="Height" Value="22"/>
+  </Style>
+  <Style Selector="Button.dev-input-inline-btn">
+    <Setter Property="Width" Value="22"/>
+    <Setter Property="Height" Value="20"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="0,2,2,0"/>
+  </Style>
+  <Style Selector="Button.dev-input-inline-btn controls|DevIcon">
+    <Setter Property="Size" Value="13"/>
   </Style>
 
   <!--  Compact Status Chips (Popup Freeze / Animation Clock — borderless ghost at rest)  -->
@@ -342,10 +408,10 @@
   </Style>
 
   <!--  In-table full-height column resizer hairline  -->
-  <Style Selector="Border.dev-col-resizer Border#ColumnResizerLine">
+  <Style Selector="Border.dev-col-resizer Border.dev-col-resizer-line">
     <Setter Property="Opacity" Value="0"/>
   </Style>
-  <Style Selector="Border.dev-col-resizer:pointerover Border#ColumnResizerLine, Border.dev-col-resizer.dragging Border#ColumnResizerLine">
+  <Style Selector="Border.dev-col-resizer:pointerover Border.dev-col-resizer-line, Border.dev-col-resizer.dragging Border.dev-col-resizer-line">
     <Setter Property="Opacity" Value="0.75"/>
   </Style>
 
@@ -381,6 +447,12 @@
   </Style>
   <Style Selector="TextBox.dev-inline-input:focus /template/ Border#border">
     <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="TextBox.dev-inline-input.has-inner-btn">
+    <Setter Property="Padding" Value="6,0,0,0"/>
+  </Style>
+  <Style Selector="TextBox.dev-inline-input /template/ TextPresenter#PART_TextPresenter, AutoCompleteBox /template/ TextBox#PART_TextBox /template/ TextPresenter#PART_TextPresenter">
+    <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
 
   <Style Selector="Button.dev-crumb">
@@ -550,6 +622,27 @@
   <Style Selector="Window.comfortable Border.dev-prop-row">
     <Setter Property="Height" Value="30"/>
   </Style>
+  <Style Selector="Window.comfortable Button.dev-row-icon-btn">
+    <Setter Property="Width" Value="24"/>
+    <Setter Property="Height" Value="24"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-row-icon-btn controls|DevIcon">
+    <Setter Property="Size" Value="14"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-row-icon-btn.dev-drill-btn controls|DevIcon">
+    <Setter Property="Size" Value="15"/>
+  </Style>
+  <Style Selector="Window.comfortable Panel.dev-row-action-slot, Window.comfortable ContentPresenter.dev-row-action-slot">
+    <Setter Property="Width" Value="24"/>
+    <Setter Property="Height" Value="24"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-input-inline-btn">
+    <Setter Property="Width" Value="24"/>
+    <Setter Property="Height" Value="24"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-input-inline-btn controls|DevIcon">
+    <Setter Property="Size" Value="14"/>
+  </Style>
   <Style Selector="Window.comfortable Border.dev-prop-group">
     <Setter Property="Height" Value="24"/>
   </Style>
@@ -595,6 +688,27 @@
   </Style>
   <Style Selector="Window.large Border.dev-prop-row">
     <Setter Property="Height" Value="36"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-row-icon-btn">
+    <Setter Property="Width" Value="28"/>
+    <Setter Property="Height" Value="28"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-row-icon-btn controls|DevIcon">
+    <Setter Property="Size" Value="16"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-row-icon-btn.dev-drill-btn controls|DevIcon">
+    <Setter Property="Size" Value="17"/>
+  </Style>
+  <Style Selector="Window.large Panel.dev-row-action-slot, Window.large ContentPresenter.dev-row-action-slot">
+    <Setter Property="Width" Value="28"/>
+    <Setter Property="Height" Value="28"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-input-inline-btn">
+    <Setter Property="Width" Value="28"/>
+    <Setter Property="Height" Value="28"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-input-inline-btn controls|DevIcon">
+    <Setter Property="Size" Value="16"/>
   </Style>
   <Style Selector="Window.large Border.dev-prop-group">
     <Setter Property="Height" Value="28"/>
@@ -651,12 +765,28 @@
   </Style>
 
   <Style Selector="ToggleButton.dev-combo-toggle">
-    <Setter Property="Width" Value="18"/>
+    <Setter Property="Width" Value="22"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Window.comfortable ToggleButton.dev-combo-toggle">
+    <Setter Property="Width" Value="24"/>
+  </Style>
+  <Style Selector="Window.large ToggleButton.dev-combo-toggle">
+    <Setter Property="Width" Value="28"/>
+  </Style>
+  <Style Selector="Border.dev-picker-chevron-slot">
+    <Setter Property="Width" Value="22"/>
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-picker-chevron-slot">
+    <Setter Property="Width" Value="24"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-picker-chevron-slot">
+    <Setter Property="Width" Value="28"/>
   </Style>
   <Style Selector="ToggleButton.dev-combo-toggle /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>

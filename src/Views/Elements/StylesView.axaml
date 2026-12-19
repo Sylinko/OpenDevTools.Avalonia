@@ -12,11 +12,34 @@
             DockPanel.Dock="Left" FontWeight="SemiBold"
             Foreground="{DynamicResource SyntaxTypeBrush}"
             Text="{Binding ElementHeader}"/>
-          <TextBlock
-            Classes="muted" DockPanel.Dock="Right"
-            HorizontalAlignment="Right" FontSize="11"
+          <Button
+            Classes="dev-link-btn" DockPanel.Dock="Right"
+            HorizontalAlignment="Right" VerticalAlignment="Center"
+            Command="{Binding OpenSourceCommand}"
+            IsEnabled="{Binding CanOpenSource}"
             IsVisible="{Binding HasSource}"
-            Text="{Binding SourceText}"/>
+            ToolTip.Tip="{Binding SourceActionToolTip}">
+            <Button.ContextMenu>
+              <ContextMenu>
+                <MenuItem
+                  Command="{Binding OpenSourceCommand}"
+                  Header="Go to Source"
+                  IsEnabled="{Binding CanOpenSource}"/>
+                <MenuItem
+                  Command="{Binding CopySourcePathCommand}"
+                  Header="Copy source path"/>
+              </ContextMenu>
+            </Button.ContextMenu>
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                IsVisible="{Binding CanOpenSource}"
+                Kind="ExternalLink" Size="11"/>
+              <TextBlock
+                VerticalAlignment="Center" FontSize="11"
+                Text="{Binding SourceText}"/>
+            </StackPanel>
+          </Button>
         </DockPanel>
       </Border>
 
@@ -216,9 +239,9 @@
                                 Fill="{Binding IndicatorBrush}"
                                 ToolTip.Tip="{Binding KindTooltip}"/>
                               <TextBlock
+                                MaxWidth="340" controls:ToolTipAssist.ShowWhenTrimmed="True"
                                 Classes.inactive="{Binding !IsActive}"
-                                MaxWidth="340" MaxLines="1"
-                                controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                MaxLines="1"
                                 Text="{Binding Path}"
                                 TextTrimming="CharacterEllipsis"/>
                               <TextBlock
@@ -257,28 +280,29 @@
                               <TextBlock
                                 Classes="muted" Text=":"/>
                               <TextBlock
+                                MaxWidth="340" controls:ToolTipAssist.ShowWhenTrimmed="True"
                                 Classes.inactive="{Binding !IsActive}"
-                                MaxWidth="340" MaxLines="1"
-                                controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                MaxLines="1"
                                 Text="{Binding DisplayValueText}"
                                 TextTrimming="CharacterEllipsis"/>
                               <Button
-                                Classes="dev-icon-btn" Width="18"
-                                Height="16"
+                                Classes="dev-icon-btn" Width="20"
+                                Height="18"
                                 IsVisible="{Binding IsLongValue}"
                                 ToolTip.Tip="View full value">
-                                <controls:DevIcon Kind="Dots" Size="10"/>
+                                <controls:DevIcon
+                                  Kind="Dots" Size="13"/>
                                 <Button.Flyout>
                                   <Flyout Placement="BottomEdgeAlignedRight">
-                                    <StackPanel Width="380" Spacing="6">
+                                    <StackPanel
+                                      Width="380" Spacing="6">
                                       <TextBox
                                         MaxHeight="240" FontSize="11.5"
                                         IsReadOnly="True"
                                         Text="{Binding ValueText, Mode=OneWay}"
                                         TextWrapping="Wrap"/>
                                       <Button
-                                        Classes="dev-small-btn"
-                                        HorizontalAlignment="Right"
+                                        Classes="dev-small-btn" HorizontalAlignment="Right"
                                         Command="{Binding CopyValueCommand}"
                                         Content="Copy"/>
                                     </StackPanel>
@@ -329,28 +353,29 @@
                               <TextBlock
                                 Classes="muted" Text=":"/>
                               <TextBlock
+                                MaxWidth="340" controls:ToolTipAssist.ShowWhenTrimmed="True"
                                 Classes.inactive="{Binding !IsActive}"
-                                MaxWidth="340" MaxLines="1"
-                                controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                MaxLines="1"
                                 Text="{Binding DisplayValueText}"
                                 TextTrimming="CharacterEllipsis"/>
                               <Button
-                                Classes="dev-icon-btn" Width="18"
-                                Height="16"
+                                Classes="dev-icon-btn" Width="20"
+                                Height="18"
                                 IsVisible="{Binding IsLongValue}"
                                 ToolTip.Tip="View full value">
-                                <controls:DevIcon Kind="Dots" Size="10"/>
+                                <controls:DevIcon
+                                  Kind="Dots" Size="13"/>
                                 <Button.Flyout>
                                   <Flyout Placement="BottomEdgeAlignedRight">
-                                    <StackPanel Width="380" Spacing="6">
+                                    <StackPanel
+                                      Width="380" Spacing="6">
                                       <TextBox
                                         MaxHeight="240" FontSize="11.5"
                                         IsReadOnly="True"
                                         Text="{Binding ValueText, Mode=OneWay}"
                                         TextWrapping="Wrap"/>
                                       <Button
-                                        Classes="dev-small-btn"
-                                        HorizontalAlignment="Right"
+                                        Classes="dev-small-btn" HorizontalAlignment="Right"
                                         Command="{Binding CopyValueCommand}"
                                         Content="Copy"/>
                                     </StackPanel>

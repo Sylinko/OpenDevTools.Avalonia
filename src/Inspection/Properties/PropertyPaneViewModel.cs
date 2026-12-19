@@ -87,6 +87,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }));
 
         SubscribeToTarget(target);
+        _explorer.MutationRecorder.EntriesChanged += OnMutationEntriesChanged;
+        _subscriptions.Add(new ActionDisposable(() => _explorer.MutationRecorder.EntriesChanged -= OnMutationEntriesChanged));
         RebuildAllEntries();
     }
 
@@ -273,6 +275,17 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     public void NotifyNameColumnWidthChanged()
     {
         RaisePropertyChanged(nameof(NameColumnWidth));
+    }
+
+    public double ValueColumnWidth
+    {
+        get => _explorer.ValueColumnWidth;
+        set => _explorer.ValueColumnWidth = value;
+    }
+
+    public void NotifyValueColumnWidthChanged()
+    {
+        RaisePropertyChanged(nameof(ValueColumnWidth));
     }
 
     public void NotifyExplorerModeChanged()
@@ -650,7 +663,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     RequestOpenEntry,
                     _explorer.TogglePin,
                     copyTextRequested: CopyToClipboard,
-                    avaloniaProperty: prop);
+                    avaloniaProperty: prop,
+                    rootTarget: _explorer.RootTarget);
                 _allEntries.Add(entry);
             }
 
@@ -679,7 +693,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     RequestOpenEntry,
                     _explorer.TogglePin,
                     copyTextRequested: CopyToClipboard,
-                    avaloniaProperty: prop);
+                    avaloniaProperty: prop,
+                    rootTarget: _explorer.RootTarget);
                 _allEntries.Add(entry);
             }
         }
@@ -725,7 +740,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 RequestOpenEntry,
                 _explorer.TogglePin,
                 copyTextRequested: CopyToClipboard,
-                propertyInfo: propInfo);
+                propertyInfo: propInfo,
+                rootTarget: _explorer.RootTarget);
             _allEntries.Add(entry);
         }
 
@@ -758,7 +774,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 RequestOpenEntry,
                 _explorer.TogglePin,
                 copyTextRequested: CopyToClipboard,
-                fieldInfo: fieldInfo);
+                fieldInfo: fieldInfo,
+                rootTarget: _explorer.RootTarget);
             _allEntries.Add(entry);
         }
     }
@@ -789,7 +806,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     removeRequested: canMutate ? RemoveCollectionItem : null,
                     moveRequested: canMutate ? MoveCollectionItem : null,
                     copyTextRequested: CopyToClipboard,
-                    collectionIndex: i)
+                    collectionIndex: i,
+                    rootTarget: _explorer.RootTarget)
                 {
                     CanMoveUp = canMutate && i > 0,
                     CanMoveDown = canMutate && i < list.Count - 1,
@@ -885,7 +903,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             _explorer.TogglePin,
             removeRequested: canMutate ? RemoveDictionaryEntry : null,
             copyTextRequested: CopyToClipboard,
-            dictionaryKey: key);
+            dictionaryKey: key,
+            rootTarget: _explorer.RootTarget);
         _allEntries.Add(entry);
     }
 
@@ -1021,6 +1040,24 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnMutationEntriesChanged(object? sender, EventArgs e)
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        foreach (var entry in _allEntries)
+        {
+            var wasModified = entry.IsSessionModified;
+            entry.SyncSessionModifiedState();
+            if (wasModified || entry.IsSessionModified)
+            {
+                entry.RefreshValue();
+            }
+        }
+    }
+
     private void OnFilterChanged(object? sender, EventArgs e)
     {
         RebuildVisibleEntries();
@@ -1066,7 +1103,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     null,
                     null,
                     newItem,
-                    DateTimeOffset.Now));
+                    DateTimeOffset.Now,
+                    RootTarget: _explorer.RootTarget,
+                    EntryKind: PropertyEntryKind.CollectionItem,
+                    MutationKind: PropertyMutationKind.CollectionAdd));
 
             RebuildAllEntries();
         }
@@ -1102,7 +1142,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     null,
                     oldValue,
                     null,
-                    DateTimeOffset.Now));
+                    DateTimeOffset.Now,
+                    RootTarget: _explorer.RootTarget,
+                    EntryKind: PropertyEntryKind.CollectionItem,
+                    MutationKind: PropertyMutationKind.CollectionRemove));
 
             RebuildAllEntries();
         }
@@ -1140,7 +1183,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     null,
                     index,
                     nextIndex,
-                    DateTimeOffset.Now));
+                    DateTimeOffset.Now,
+                    RootTarget: _explorer.RootTarget,
+                    EntryKind: PropertyEntryKind.CollectionItem,
+                    MutationKind: PropertyMutationKind.CollectionMove));
 
             RebuildAllEntries(new PropertyEntryKey(PropertyEntryKind.CollectionItem, $"[{nextIndex}]"));
         }
@@ -1220,7 +1266,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     null,
                     null,
                     value,
-                    DateTimeOffset.Now));
+                    DateTimeOffset.Now,
+                    RootTarget: _explorer.RootTarget,
+                    EntryKind: PropertyEntryKind.DictionaryEntry,
+                    MutationKind: PropertyMutationKind.DictionaryAdd));
 
             RebuildAllEntries(new PropertyEntryKey(PropertyEntryKind.DictionaryEntry, key));
         }
@@ -1263,7 +1312,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     null,
                     oldValue,
                     null,
-                    DateTimeOffset.Now));
+                    DateTimeOffset.Now,
+                    RootTarget: _explorer.RootTarget,
+                    EntryKind: PropertyEntryKind.DictionaryEntry,
+                    MutationKind: PropertyMutationKind.DictionaryRemove));
 
             RebuildAllEntries();
         }

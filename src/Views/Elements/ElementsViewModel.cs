@@ -7,6 +7,7 @@ using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Inspection.Styles;
 using ClassicDiagnostics.Avalonia.Inspection.Trees;
 using ClassicDiagnostics.Avalonia.Services;
+using ClassicDiagnostics.Avalonia.Services.SourceMapping;
 
 namespace ClassicDiagnostics.Avalonia.Views.Elements;
 
@@ -24,17 +25,17 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     private readonly BoxModelAdorner _treeHoverAdorner = new();
     private readonly List<ElementTreeNode> _searchMatches = [];
     private int _searchMatchIndex = -1;
-    private ElementsTreeMode _treeMode = ElementsTreeMode.Hybrid;
-    private ElementsDetailsTab _selectedDetailsTab = ElementsDetailsTab.Styles;
-    private PropertiesExplorerMode _preferredPropertiesMode = PropertiesExplorerMode.DrillIn;
+    private ElementsTreeMode _treeMode;
+    private ElementsDetailsTab _selectedDetailsTab;
+    private PropertiesExplorerMode _preferredPropertiesMode;
     private ElementTreeNode? _rootNode;
     private ElementTreeNode? _selectedNode;
     private ElementLayoutViewModel? _currentLayout;
-    private PropertiesExplorerViewModel? _currentProperties;
     private string _findStatusText = string.Empty;
     private bool _isSyncingSelection;
     private bool _isSyncingSettings;
     private bool _isDisposed;
+    private SourceLocation? _selectedSourceLocation;
 
     public ElementsViewModel(DevToolsSession session)
     {
@@ -58,6 +59,8 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         CaptureNodeScreenshotCommand = new RelayCommand(CaptureScreenshot, () => SelectedNode?.Target is Control);
         BringIntoViewCommand = new RelayCommand(() => (SelectedNode?.Target as Control)?.BringIntoView(), () => SelectedNode?.Target is Control);
         FocusNodeCommand = new RelayCommand(() => (SelectedNode?.Target as IInputElement)?.Focus(), () => SelectedNode?.Target is IInputElement);
+        GoToSourceCommand = new RelayCommand(GoToSource, () => CanGoToSource);
+        CopySourcePathCommand = new RelayCommand(CopySourcePath, () => _selectedSourceLocation is not null);
 
         _session.PickerService.VisualSelected += OnPickerVisualSelected;
         _session.PickerService.ValueFramesFreezeRequested += OnValueFramesFreezeRequested;
@@ -186,14 +189,22 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
     public PropertiesExplorerViewModel? CurrentProperties
     {
-        get => _currentProperties;
-        private set => SetProperty(ref _currentProperties, value);
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     public string SelectedTypeSummary => SelectedNode?.TypeName ?? "No element selected";
 
     public string SelectedSourceSummary =>
-        SelectedNode is { } node ? _session.SourceLocator.Locate(node.Target)?.DisplayText ?? "No XamlSourceInfo" : "-";
+        _selectedSourceLocation?.DisplayText ?? "No XamlSourceInfo";
+
+    public bool CanGoToSource =>
+        _selectedSourceLocation is { } location && _session.SourceNavigationService.CanOpen(location);
+
+    public string GoToSourceHeader =>
+        _selectedSourceLocation is { } location
+            ? $"Go to Source ({location.DisplayText})"
+            : "Go to Source";
 
     public ICommand SelectTreeModeCommand { get; }
 
@@ -216,6 +227,10 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     public RelayCommand BringIntoViewCommand { get; }
 
     public RelayCommand FocusNodeCommand { get; }
+
+    public RelayCommand GoToSourceCommand { get; }
+
+    public RelayCommand CopySourcePathCommand { get; }
 
     public void SetTreeMode(ElementsTreeMode mode)
     {
@@ -329,9 +344,13 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
     private void OnSelectedNodeChanged(ElementTreeNode? node)
     {
+        _selectedSourceLocation = node is not null ? _session.SourceLocator.Locate(node.Target) : null;
+
         RaisePropertyChanged(nameof(HasSelection));
         RaisePropertyChanged(nameof(SelectedTypeSummary));
         RaisePropertyChanged(nameof(SelectedSourceSummary));
+        RaisePropertyChanged(nameof(CanGoToSource));
+        RaisePropertyChanged(nameof(GoToSourceHeader));
 
         CopySelectorCommand.RaiseCanExecuteChanged();
         ExpandRecursivelyCommand.RaiseCanExecuteChanged();
@@ -339,6 +358,8 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         CaptureNodeScreenshotCommand.RaiseCanExecuteChanged();
         BringIntoViewCommand.RaiseCanExecuteChanged();
         FocusNodeCommand.RaiseCanExecuteChanged();
+        GoToSourceCommand.RaiseCanExecuteChanged();
+        CopySourcePathCommand.RaiseCanExecuteChanged();
 
         RebuildBreadcrumbs(node);
         DisposeCurrentDetails();
@@ -359,9 +380,11 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 () => _session.Settings.ShowImplementedInterfaces,
                 _preferredPropertiesMode,
                 () => GetClipboard(clipboardTarget),
-                _session.Settings.PropertyNameColumnWidth);
+                _session.Settings.PropertyNameColumnWidth,
+                _session.Settings.PropertyValueColumnWidth);
             properties.ModeChanged += OnPropertiesModeChanged;
             properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
+            properties.ValueColumnWidthChanged += OnPropertiesValueColumnWidthChanged;
             CurrentProperties = properties;
         }
 
@@ -372,7 +395,9 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 avaloniaObject,
                 _session.SourceLocator,
                 clipboard,
-                NavigateToProperty);
+                NavigateToProperty,
+                _session.MutationRecorder,
+                _session.SourceNavigationService);
 
             CurrentLayout = avaloniaObject is Visual visual ? new ElementLayoutViewModel(visual) : null;
 
@@ -428,6 +453,7 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         {
             properties.ModeChanged -= OnPropertiesModeChanged;
             properties.NameColumnWidthChanged -= OnPropertiesNameColumnWidthChanged;
+            properties.ValueColumnWidthChanged -= OnPropertiesValueColumnWidthChanged;
             properties.Dispose();
             CurrentProperties = null;
         }
@@ -473,6 +499,24 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnPropertiesValueColumnWidthChanged(object? sender, double width)
+    {
+        if (_isSyncingSettings)
+        {
+            return;
+        }
+
+        _isSyncingSettings = true;
+        try
+        {
+            _session.Settings.PropertyValueColumnWidth = width;
+        }
+        finally
+        {
+            _isSyncingSettings = false;
+        }
+    }
+
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (_isSyncingSettings || _isDisposed)
@@ -504,6 +548,13 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                     if (CurrentProperties is { } currentProps)
                     {
                         currentProps.NameColumnWidth = _session.Settings.PropertyNameColumnWidth;
+                    }
+
+                    break;
+                case nameof(DevToolsSettingsService.PropertyValueColumnWidth):
+                    if (CurrentProperties is { } valueProps)
+                    {
+                        valueProps.ValueColumnWidth = _session.Settings.PropertyValueColumnWidth;
                     }
 
                     break;
@@ -658,6 +709,27 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         {
             _session.Options.ScreenshotHandler.Take(control).Detach("Failed to capture control screenshot.");
         }
+    }
+
+    private void GoToSource()
+    {
+        if (_selectedSourceLocation is { } location)
+        {
+            _session.SourceNavigationService.Open(location);
+        }
+    }
+
+    private void CopySourcePath()
+    {
+        if (_selectedSourceLocation is not { } location || GetClipboard(SelectedNode?.Target as AvaloniaObject) is not { } clipboard)
+        {
+            return;
+        }
+
+        var text = !string.IsNullOrEmpty(location.FilePath)
+            ? (location.LineNumber > 0 ? $"{location.FilePath}:{location.LineNumber}" : location.FilePath)
+            : location.DisplayText;
+        clipboard.SetTextAsync(text).Detach("Failed to copy source path.");
     }
 
     private void OnPickerVisualSelected(Visual visual)

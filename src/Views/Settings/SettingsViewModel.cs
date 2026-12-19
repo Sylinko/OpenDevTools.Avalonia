@@ -5,6 +5,7 @@ using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Inspection.Trees;
 using ClassicDiagnostics.Avalonia.Services;
+using ClassicDiagnostics.Avalonia.Services.SourceMapping;
 
 namespace ClassicDiagnostics.Avalonia.Views.Settings;
 
@@ -23,6 +24,34 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         CopySettingsPathCommand = new RelayCommand(CopySettingsPath, () => !string.IsNullOrEmpty(SettingsFilePath));
         RetryStorageCommand = new RelayCommand(() => Settings.RetryStorage());
         ResetToDefaultsCommand = new RelayCommand(() => Settings.ResetToDefaults());
+
+        ExternalEditorOptions =
+        [
+            new ExternalEditorOption(ExternalEditorKind.AutoDetect, "Auto-detect"),
+            new ExternalEditorOption(ExternalEditorKind.Rider, "JetBrains Rider"),
+            new ExternalEditorOption(ExternalEditorKind.VisualStudioCode, "VS Code"),
+            new ExternalEditorOption(ExternalEditorKind.Cursor, "Cursor"),
+            new ExternalEditorOption(ExternalEditorKind.VisualStudio, "Visual Studio"),
+            new ExternalEditorOption(ExternalEditorKind.SystemDefault, "System Default"),
+            new ExternalEditorOption(ExternalEditorKind.Custom, "Custom Command"),
+            new ExternalEditorOption(ExternalEditorKind.CustomUrl, "Custom URL"),
+        ];
+
+        CustomUrlPresets =
+        [
+            new UrlTemplatePreset("VS Code", "vscode://file/{file}:{line}:{column}"),
+            new UrlTemplatePreset("Cursor", "cursor://file/{file}:{line}:{column}"),
+            new UrlTemplatePreset("Windsurf", "windsurf://file/{file}:{line}:{column}"),
+            new UrlTemplatePreset("Zed", "zed://file/{file}:{line}:{column}"),
+        ];
+
+        ApplyUrlTemplatePresetCommand = new RelayCommand<string>(template =>
+        {
+            if (!string.IsNullOrWhiteSpace(template))
+            {
+                CustomEditorUrlTemplate = template;
+            }
+        });
 
         _subscriptions.SubscribePropertyChanged(Settings, OnSettingsPropertyChanged);
     }
@@ -89,6 +118,52 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         set => SetDebugOverlay(RendererDebugOverlays.RenderTimeGraph, value);
     }
 
+    public IReadOnlyList<ExternalEditorOption> ExternalEditorOptions { get; }
+
+    public IReadOnlyList<UrlTemplatePreset> CustomUrlPresets { get; }
+
+    public ICommand ApplyUrlTemplatePresetCommand { get; }
+
+    public ExternalEditorOption? SelectedExternalEditor
+    {
+        get => ExternalEditorOptions.FirstOrDefault(option => option.Kind == Settings.ExternalEditor);
+        set
+        {
+            if (value is not null && Settings.ExternalEditor != value.Kind)
+            {
+                Settings.ExternalEditor = value.Kind;
+            }
+        }
+    }
+
+    public bool IsCustomEditorSelected => Settings.ExternalEditor == ExternalEditorKind.Custom;
+
+    public bool IsCustomUrlSelected => Settings.ExternalEditor == ExternalEditorKind.CustomUrl;
+
+    public bool HasCustomEditorDetails => IsCustomEditorSelected || IsCustomUrlSelected;
+
+    public string CustomEditorCommand
+    {
+        get => Settings.CustomEditorCommand;
+        set => Settings.CustomEditorCommand = value;
+    }
+
+    public string CustomEditorArguments
+    {
+        get => Settings.CustomEditorArguments;
+        set => Settings.CustomEditorArguments = value;
+    }
+
+    public string CustomEditorUrlTemplate
+    {
+        get => Settings.CustomEditorUrlTemplate;
+        set => Settings.CustomEditorUrlTemplate = value;
+    }
+
+    public bool HasCustomUrlWarning => IsCustomUrlSelected && !SourceNavigationService.IsValidUrlTemplate(CustomEditorUrlTemplate);
+
+    public string DetectedEditorHint => $"Detected: {_session.SourceNavigationService.DetectedEditorDisplayName}";
+
     public string ProfileDisplayName => Settings.ProfileDisplayName;
 
     public bool IsPersistenceEnabled => Settings.IsPersistenceEnabled;
@@ -154,5 +229,22 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         {
             RaisePropertyChanged(e.PropertyName);
         }
+
+        if (e.PropertyName == nameof(DevToolsSettingsService.ExternalEditor))
+        {
+            RaisePropertyChanged(nameof(SelectedExternalEditor));
+            RaisePropertyChanged(nameof(IsCustomEditorSelected));
+            RaisePropertyChanged(nameof(IsCustomUrlSelected));
+            RaisePropertyChanged(nameof(HasCustomEditorDetails));
+            RaisePropertyChanged(nameof(HasCustomUrlWarning));
+        }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.CustomEditorUrlTemplate))
+        {
+            RaisePropertyChanged(nameof(HasCustomUrlWarning));
+        }
     }
+
+    internal sealed record ExternalEditorOption(ExternalEditorKind Kind, string DisplayName);
+
+    internal sealed record UrlTemplatePreset(string Label, string Template);
 }

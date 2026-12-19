@@ -71,7 +71,7 @@ public class EditorReversibilityTests
                 () => { },
                 v => (widthEntry.TrySetValue(v, out var err), err));
             var provider = explorer.EditorRegistry.Resolve(widthEntry);
-            var box = (CommitTextBox)provider.CreateInlineEditor(context).ValueControl;
+            var box = (CommitTextBox)provider.CreateInlineEditor(context);
 
             var commitCount = 0;
             box.CommitRequested += (_, _) => commitCount++;
@@ -127,10 +127,10 @@ public class EditorReversibilityTests
             using (explorer)
             {
                 var provider = new StringAndUriPropertyEditorProvider();
-                var inline = provider.CreateInlineEditor(context);
-                var box = (CommitTextBox)inline.ValueControl;
-                var expandBtn = inline.ActionControl as Button;
+                var box = (CommitTextBox)provider.CreateInlineEditor(context);
+                var expandBtn = box.InnerRightContent as Button;
                 Assert.That(expandBtn, Is.Not.Null);
+                Assert.That((expandBtn?.Content as DevIcon)?.Kind, Is.EqualTo(DevIconKind.Edit));
 
                 Assert.That(box.IsReadOnly, Is.True);
                 Assert.That(expandBtn?.IsVisible, Is.True);
@@ -161,23 +161,23 @@ public class EditorReversibilityTests
                 window.Show();
                 try
                 {
-                    // null object -> PolymorphicTypeSwitcher (ValueControl is StackPanel, ActionControl is Edit Button)
-                    Assert.That(host.Child, Is.InstanceOf<StackPanel>());
-                    Assert.That(host.ActionControl, Is.InstanceOf<Button>());
+                    // null object -> PolymorphicTypeSwitcher (DockPanel containing Edit Button)
+                    Assert.That(host.Child, Is.InstanceOf<DockPanel>());
+                    Assert.That((host.Child as DockPanel)?.Children.OfType<Button>().Any(b => b.Content is DevIcon { Kind: DevIconKind.Edit }), Is.True);
 
-                    // object -> string -> StringAndUri editor (ValueControl is CommitTextBox, ActionControl is expand Button)
+                    // object -> string -> StringAndUri editor (CommitTextBox with InnerRightContent Edit Button)
                     Assert.That(entry.TrySetValue("Hello", out _), Is.True);
                     Assert.That(host.Child, Is.InstanceOf<CommitTextBox>());
-                    Assert.That(host.ActionControl, Is.InstanceOf<Button>());
+                    Assert.That(((host.Child as CommitTextBox)?.InnerRightContent as Button)?.Content, Is.InstanceOf<DevIcon>());
 
                     // string -> Border -> PolymorphicTypeSwitcher again
                     Assert.That(entry.TrySetValue(new Border(), out _), Is.True);
-                    Assert.That(host.Child, Is.InstanceOf<StackPanel>());
-                    Assert.That(host.ActionControl, Is.InstanceOf<Button>());
+                    Assert.That(host.Child, Is.InstanceOf<DockPanel>());
+                    Assert.That((host.Child as DockPanel)?.Children.OfType<Button>().Any(b => b.Content is DevIcon { Kind: DevIconKind.Edit }), Is.True);
 
                     // Border -> null
                     Assert.That(entry.TrySetValue(null, out _), Is.True);
-                    Assert.That(host.Child, Is.InstanceOf<StackPanel>());
+                    Assert.That(host.Child, Is.InstanceOf<DockPanel>());
                 }
                 finally
                 {
@@ -335,7 +335,7 @@ public class EditorReversibilityTests
                 return new PropertyEditorContext(e, explorer, () => { }, v => (e.TrySetValue(v, out var err), err));
             }
 
-            var cursorCombo = (ComboBox)new CursorPropertyEditorProvider().CreateInlineEditor(Ctx(nameof(Border.Cursor))).ValueControl;
+            var cursorCombo = (ComboBox)new CursorPropertyEditorProvider().CreateInlineEditor(Ctx(nameof(Border.Cursor)));
 
             var recycledCursorBorder = cursorCombo.ItemTemplate?.Build(null) as Border;
             var recycledCursorText = (recycledCursorBorder?.Child as DockPanel)?.Children.OfType<TextBlock>().SingleOrDefault();
@@ -356,7 +356,7 @@ public class EditorReversibilityTests
             var noneTexts = (noneRow?.Child as DockPanel)?.Children.OfType<TextBlock>().Select(t => t.Text).ToList();
             Assert.That(noneTexts, Does.Contain("(hidden)"));
 
-            var enumCombo = (ComboBox)new EnumPropertyEditorProvider().CreateInlineEditor(Ctx(nameof(Border.HorizontalAlignment))).ValueControl;
+            var enumCombo = (ComboBox)new EnumPropertyEditorProvider().CreateInlineEditor(Ctx(nameof(Border.HorizontalAlignment)));
             var recycledEnum = enumCombo.ItemTemplate?.Build(null) as TextBlock;
             Assert.That(recycledEnum?.Text, Is.EqualTo(string.Empty));
 

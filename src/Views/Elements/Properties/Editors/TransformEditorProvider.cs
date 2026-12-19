@@ -19,7 +19,7 @@ internal sealed class TransformEditorProvider : IPropertyEditorProvider
         return typeof(ITransform).IsAssignableFrom(entry.DeclaredType);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var editor = SpecializedEditorHelpers.CreateInlineSwatchRow(

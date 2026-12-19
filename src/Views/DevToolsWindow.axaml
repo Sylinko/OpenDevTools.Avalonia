@@ -42,7 +42,7 @@
             IsChecked="{Binding Picker.IsPicking, Mode=TwoWay}"
             ToolTip.Tip="Select an element in the host window to inspect it (Wheel to cycle layers, Esc to cancel)">
             <controls:DevIcon
-              Kind="PickElement" Size="14"/>
+              Kind="PickElement" Size="15"/>
           </ToggleButton>
 
           <Border
@@ -156,7 +156,7 @@
             ToolTip.Tip="Toggle DevTools Dark / Light theme">
             <controls:DevIcon
               Kind="{Binding ThemeIconKind}"
-              Size="13"/>
+              Size="14"/>
           </Button>
         </StackPanel>
 

@@ -130,9 +130,10 @@
             Width="18" Height="18"
             Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
             BorderBrush="{DynamicResource DevBorderBrush}"
-            BorderThickness="1" ClipToBounds="True"
-            CornerRadius="3">
-            <Border Background="{Binding ShadowColorBrush}"/>
+            BorderThickness="1" CornerRadius="3">
+            <Border
+              Background="{Binding ShadowColorBrush}"
+              CornerRadius="2"/>
           </Border>
         </Button>
         <controls:CommitTextBox

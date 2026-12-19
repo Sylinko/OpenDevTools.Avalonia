@@ -73,12 +73,12 @@ internal sealed class DefaultObjectSummaryEditorProvider : IPropertyEditorProvid
 
     public bool CanEdit(PropertyEntry entry) => true;
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
-        var panel = new StackPanel
+        var panel = new DockPanel
         {
-            Orientation = Orientation.Horizontal,
+            LastChildFill = true,
             VerticalAlignment = VerticalAlignment.Center,
         };
 
@@ -94,6 +94,7 @@ internal sealed class DefaultObjectSummaryEditorProvider : IPropertyEditorProvid
             Background = entry.ColorPreviewBrush,
         };
         swatch[!Border.BorderBrushProperty] = swatch.GetResourceObservable("DevBorderHoverBrush").ToBinding();
+        DockPanel.SetDock(swatch, Dock.Left);
 
         var text = new TextBlock
         {
@@ -135,7 +136,7 @@ internal sealed class BoolPropertyEditorProvider : IPropertyEditorProvider
         return effective == typeof(bool) && entry.Kind != PropertyEntryKind.InterfaceInfo;
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var isNullable = Nullable.GetUnderlyingType(entry.DeclaredType) is not null;
@@ -204,7 +205,7 @@ internal sealed class EnumPropertyEditorProvider : IPropertyEditorProvider
         return effective.IsEnum && !effective.IsDefined(typeof(FlagsAttribute), inherit: false);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var underlying = Nullable.GetUnderlyingType(entry.DeclaredType);
@@ -309,7 +310,7 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
         return effective.IsEnum && effective.IsDefined(typeof(FlagsAttribute), inherit: false);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var underlying = Nullable.GetUnderlyingType(entry.DeclaredType);
@@ -332,14 +333,20 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
             [!Shape.FillProperty] = new DynamicResourceExtension("DevChevronBrush"),
         };
 
+        var chevronSlot = new Border
+        {
+            Classes = { "dev-picker-chevron-slot" },
+            Child = chevron,
+        };
+
         var contentGrid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,18"),
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
         };
         Grid.SetColumn(label, 0);
-        Grid.SetColumn(chevron, 1);
+        Grid.SetColumn(chevronSlot, 1);
         contentGrid.Children.Add(label);
-        contentGrid.Children.Add(chevron);
+        contentGrid.Children.Add(chevronSlot);
 
         var button = new Button
         {

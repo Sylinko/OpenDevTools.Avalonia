@@ -1,8 +1,8 @@
 using System.Globalization;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
 
 namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors;
 
@@ -30,7 +30,7 @@ internal static class SpecializedEditorHelpers
         };
     }
 
-    public static PropertyInlineEditor CreateInlineSwatchRow(
+    public static Control CreateInlineSwatchRow(
         Control? previewControl,
         string summary,
         bool isUnset,
@@ -54,7 +54,7 @@ internal static class SpecializedEditorHelpers
             out lifecycleHost);
     }
 
-    public static PropertyInlineEditor CreateInlineSwatchRow(
+    public static Control CreateInlineSwatchRow(
         Control? previewControl,
         string summary,
         bool isUnset,
@@ -82,11 +82,10 @@ internal static class SpecializedEditorHelpers
 
         var editBtn = new Button
         {
-            Classes = { "dev-icon-btn" },
-            Width = 20,
-            Height = 20,
+            Classes = { "dev-icon-btn", "dev-row-icon-btn" },
+            Margin = new Thickness(4, 0, 1, 0),
             IsEnabled = !isReadOnly,
-            Content = new DevIcon { Kind = DevIconKind.Sliders, Size = 11 },
+            Content = new DevIcon { Kind = DevIconKind.Edit },
         };
         ToolTip.SetTip(editBtn, flyoutTooltip);
         triggerButton = editBtn;
@@ -108,11 +107,20 @@ internal static class SpecializedEditorHelpers
 
         editBtn.Click += (_, _) => OpenFlyout(editBtn);
 
+        var panel = new DockPanel
+        {
+            LastChildFill = true,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        DockPanel.SetDock(editBtn, Dock.Right);
+        panel.Children.Add(editBtn);
+
         if (previewControl is not null)
         {
             var previewBtn = new Button
             {
                 Padding = new Thickness(0),
+                Margin = new Thickness(0, 0, 6, 0),
                 MinWidth = 0,
                 MinHeight = 0,
                 Background = Brushes.Transparent,
@@ -122,22 +130,18 @@ internal static class SpecializedEditorHelpers
                 Content = previewControl,
             };
             previewBtn.Click += (_, _) => OpenFlyout(previewBtn);
-
-            var panel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                VerticalAlignment = VerticalAlignment.Center,
-                Children = { previewBtn, text },
-            };
+            DockPanel.SetDock(previewBtn, Dock.Left);
+            panel.Children.Add(previewBtn);
             previewButton = previewBtn;
-            lifecycleHost = panel;
-            return new PropertyInlineEditor(panel, editBtn);
+        }
+        else
+        {
+            previewButton = null;
         }
 
-        previewButton = null;
-        lifecycleHost = text;
-        return new PropertyInlineEditor(text, editBtn);
+        panel.Children.Add(text);
+        lifecycleHost = panel;
+        return panel;
     }
 
     public static Grid CreateSliderRow(
@@ -184,7 +188,7 @@ internal static class SpecializedEditorHelpers
         var isSyncing = false;
         sl.PropertyChanged += (_, e) =>
         {
-            if (isSyncing || e.Property != global::Avalonia.Controls.Primitives.RangeBase.ValueProperty)
+            if (isSyncing || e.Property != RangeBase.ValueProperty)
             {
                 return;
             }
@@ -299,12 +303,12 @@ internal static class SpecializedEditorHelpers
             Width = width,
             Height = height,
             CornerRadius = new CornerRadius(cornerRadius),
-            ClipToBounds = true,
             Background = CreateCheckerboardBrush(),
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128)),
             Child = new Border
             {
+                CornerRadius = new CornerRadius(Math.Max(0, cornerRadius - 1)),
                 Background = previewBrush ?? Brushes.Transparent,
             },
         };

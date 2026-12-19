@@ -72,6 +72,12 @@ internal sealed class DevIcon : Control
             [DevIconKind.Dots] = "M5 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M19 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
             [DevIconKind.AlertTriangle] = "M12 9v4 M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z M12 16h.01",
             [DevIconKind.Pointer] = "M7.904 17.563a1.2 1.2 0 0 0 2.228 .308l2.09 -3.093l4.907 4.907a1.067 1.067 0 0 0 1.509 0l1.047 -1.047a1.067 1.067 0 0 0 0 -1.509l-4.907 -4.907l3.113 -2.09a1.2 1.2 0 0 0 -.309 -2.228l-13.582 -3.904l3.904 13.563z",
+            [DevIconKind.ExternalLink] = "M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6 M11 13l9 -9 M15 4h5v5",
+            [DevIconKind.Undo] = "M9 14l-4 -4l4 -4 M5 10h11a4 4 0 1 1 0 8h-1",
+            [DevIconKind.Check] = "M5 12l5 5l10 -10",
+            [DevIconKind.Checks] = "M7 12l5 5l10 -10 M2 12l5 5m5 -5l5 -5",
+            [DevIconKind.FileCode] = "M14 3v4a1 1 0 0 0 1 1h4 M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z M10 13l-1 2l1 2 M14 13l1 2l-1 2",
+            [DevIconKind.Brush] = "M3 21v-4a4 4 0 1 1 4 4h-4 M21 3a16 16 0 0 0 -12.8 10.2 M21 3a16 16 0 0 1 -10.2 12.8 M10.6 9a9 9 0 0 1 4.4 4.4",
         };
 
     static DevIcon()

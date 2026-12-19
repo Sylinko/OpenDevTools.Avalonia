@@ -25,15 +25,21 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         Elements = new ElementsViewModel(session);
         Settings = new SettingsViewModel(session, () => window.Clipboard);
 
+        var changesTab = new NavTabItem(DevToolsViewKind.Changes, "Changes", DevIconKind.Changes, SelectView);
+        changesTab.BadgeCount = _session.ChangeLedger.PendingCount;
+
         Tabs =
         [
             new NavTabItem(DevToolsViewKind.Elements, "Elements", DevIconKind.Elements, SelectView),
-            new NavTabItem(DevToolsViewKind.Changes, "Changes", DevIconKind.Changes, SelectView),
+            changesTab,
             new NavTabItem(DevToolsViewKind.Events, "Events", DevIconKind.Events, SelectView),
             new NavTabItem(DevToolsViewKind.Trace, "Trace", DevIconKind.Trace, SelectView),
             new NavTabItem(DevToolsViewKind.HotKeys, "HotKeys", DevIconKind.HotKeys, SelectView),
             new NavTabItem(DevToolsViewKind.Settings, "Settings", DevIconKind.Settings, SelectView),
         ];
+
+        _session.ChangeLedger.EntriesChanged += OnChangeLedgerEntriesChanged;
+        _subscriptions.Add(new ActionDisposable(() => _session.ChangeLedger.EntriesChanged -= OnChangeLedgerEntriesChanged));
 
         SpeedPresets =
         [
@@ -272,6 +278,15 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnChangeLedgerEntriesChanged(object? sender, EventArgs e)
+    {
+        var changesTab = Tabs.FirstOrDefault(static tab => tab.Kind == DevToolsViewKind.Changes);
+        if (changesTab is not null)
+        {
+            changesTab.BadgeCount = _session.ChangeLedger.PendingCount;
+        }
+    }
+
     private void OnWindowActualThemeChanged(object? sender, EventArgs e)
     {
         _isDarkTheme = Window.ActualThemeVariant == ThemeVariant.Dark;
@@ -302,6 +317,12 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
             set => SetProperty(ref field, value);
         }
 
+        public int BadgeCount
+        {
+            get;
+            set => SetProperty(ref field, value);
+        }
+
         public ICommand SelectCommand { get; }
     }
 
@@ -319,6 +340,12 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         public string Label { get; }
 
         public bool IsSelected
+        {
+            get;
+            set => SetProperty(ref field, value);
+        }
+
+        public int BadgeCount
         {
             get;
             set => SetProperty(ref field, value);

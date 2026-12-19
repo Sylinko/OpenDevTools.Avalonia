@@ -5,6 +5,7 @@ using Avalonia.Controls.Metadata;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using ClassicDiagnostics.Avalonia.Common;
+using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Internals;
 using ClassicDiagnostics.Avalonia.Services.SourceMapping;
 
@@ -14,6 +15,9 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 {
     private readonly AvaloniaObject _target;
     private readonly StyledElement? _styledElement;
+    private readonly IPropertyMutationRecorder _mutationRecorder;
+    private readonly ISourceNavigationService? _sourceNavigator;
+    private readonly IClipboard? _clipboard;
     private readonly CompositeDisposable _subscriptions = new();
     private string? _classEditError;
     private string? _pseudoClassEditError;
@@ -23,17 +27,27 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         AvaloniaObject target,
         ISourceLocator sourceLocator,
         IClipboard? clipboard,
-        Action<AvaloniaProperty> navigateToProperty)
+        Action<AvaloniaProperty> navigateToProperty,
+        IPropertyMutationRecorder? mutationRecorder = null,
+        ISourceNavigationService? sourceNavigator = null)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         _styledElement = target as StyledElement;
+        _clipboard = clipboard;
+        _mutationRecorder = mutationRecorder ?? NullPropertyMutationRecorder.Instance;
+        _sourceNavigator = sourceNavigator;
 
         var typeName = target.GetType().Name;
         var elementName = _styledElement?.Name;
         ElementHeader = string.IsNullOrEmpty(elementName) ? typeName : $"{typeName}#{elementName}";
 
         var source = sourceLocator.Locate(target);
+        SourceLocation = source;
         SourceText = source?.DisplayText;
+        CanOpenSource = source is not null && sourceNavigator?.CanOpen(source) is true;
+        SourceActionToolTip = source is not null
+            ? (CanOpenSource && sourceNavigator is not null ? sourceNavigator.GetOpenActionLabel(source) : source.FilePath ?? source.DisplayText)
+            : null;
 
         Filter = new FilterMatcher();
         Filter.FilterChanged += OnFilterChanged;
@@ -41,6 +55,8 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 
         AddClassCommand = new RelayCommand(AddClass);
         AddPseudoClassCommand = new RelayCommand(AddPseudoClass);
+        OpenSourceCommand = new RelayCommand(OpenSource, () => CanOpenSource);
+        CopySourcePathCommand = new RelayCommand(CopySourcePath, () => SourceLocation is not null);
 
         if (_styledElement is not null)
         {
@@ -57,9 +73,15 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 
     public string ElementHeader { get; }
 
+    public SourceLocation? SourceLocation { get; }
+
     public string? SourceText { get; }
 
     public bool HasSource => !string.IsNullOrEmpty(SourceText);
+
+    public bool CanOpenSource { get; }
+
+    public string? SourceActionToolTip { get; }
 
     public bool HasStyledElement => _styledElement is not null;
 
@@ -157,6 +179,10 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 
     public ICommand AddPseudoClassCommand { get; }
 
+    public RelayCommand OpenSourceCommand { get; }
+
+    public RelayCommand CopySourcePathCommand { get; }
+
     public void AddClass()
     {
         if (_styledElement is null)
@@ -189,6 +215,19 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         }
 
         _styledElement.Classes.Add(normalized);
+        _mutationRecorder.RecordMutation(
+            new PropertyMutationRecord(
+                _styledElement,
+                $"{ElementHeader}.Classes.{normalized}",
+                normalized,
+                null,
+                OldValue: false,
+                NewValue: true,
+                DateTimeOffset.Now,
+                RootTarget: _styledElement,
+                EntryKind: PropertyEntryKind.ClrProperty,
+                MutationKind: PropertyMutationKind.StyleClassAdd));
+
         NewClassName = string.Empty;
         ClassEditError = null;
         RefreshClasses();
@@ -201,9 +240,49 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var hadClass = _styledElement.Classes.Contains(className);
         _styledElement.Classes.Remove(className);
+        if (hadClass)
+        {
+            _mutationRecorder.RecordMutation(
+                new PropertyMutationRecord(
+                    _styledElement,
+                    $"{ElementHeader}.Classes.{className}",
+                    className,
+                    null,
+                    OldValue: true,
+                    NewValue: false,
+                    DateTimeOffset.Now,
+                    RootTarget: _styledElement,
+                    EntryKind: PropertyEntryKind.ClrProperty,
+                    MutationKind: PropertyMutationKind.StyleClassRemove));
+        }
+
         ClassEditError = null;
         RefreshClasses();
+    }
+
+    private void OpenSource()
+    {
+        if (SourceLocation is not { } location || _sourceNavigator is null)
+        {
+            return;
+        }
+
+        _sourceNavigator.Open(location);
+    }
+
+    private void CopySourcePath()
+    {
+        if (SourceLocation is not { } location || _clipboard is null)
+        {
+            return;
+        }
+
+        var text = !string.IsNullOrEmpty(location.FilePath)
+            ? (location.LineNumber > 0 ? $"{location.FilePath}:{location.LineNumber}" : location.FilePath)
+            : location.DisplayText;
+        _clipboard.SetTextAsync(text).Detach("Failed to copy source path to clipboard.");
     }
 
     public void AddPseudoClass()

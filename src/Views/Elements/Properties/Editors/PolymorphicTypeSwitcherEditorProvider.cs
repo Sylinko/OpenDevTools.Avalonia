@@ -25,14 +25,32 @@ internal sealed class PolymorphicTypeSwitcherEditorProvider : IPropertyEditorPro
         return TypeInstantiationCatalog.GetOptionsFor(entry.DeclaredType).Count > 0;
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
-        var panel = new StackPanel
+        var panel = new DockPanel
         {
-            Orientation = Orientation.Horizontal,
+            LastChildFill = true,
             VerticalAlignment = VerticalAlignment.Center,
         };
+
+        var switchBtn = new Button
+        {
+            Classes = { "dev-icon-btn", "dev-row-icon-btn" },
+            Margin = new Thickness(4, 0, 1, 0),
+            Content = new DevIcon { Kind = DevIconKind.Edit },
+        };
+        ToolTip.SetTip(switchBtn, "Change instance type / instantiate");
+        switchBtn.Click += (_, _) =>
+        {
+            var flyout = new Flyout
+            {
+                Placement = PlacementMode.BottomEdgeAlignedRight,
+            };
+            flyout.Content = BuildSwitcherContent(context, flyout.Hide);
+            flyout.ShowAt(switchBtn);
+        };
+        DockPanel.SetDock(switchBtn, Dock.Right);
 
         var swatch = new Border
         {
@@ -46,6 +64,7 @@ internal sealed class PolymorphicTypeSwitcherEditorProvider : IPropertyEditorPro
             Background = entry.ColorPreviewBrush,
         };
         swatch.Bind(Border.BorderBrushProperty, swatch.GetResourceObservable("DevBorderHoverBrush"));
+        DockPanel.SetDock(swatch, Dock.Left);
 
         var text = new TextBlock
         {
@@ -59,24 +78,7 @@ internal sealed class PolymorphicTypeSwitcherEditorProvider : IPropertyEditorPro
         ToolTipAssist.SetShowWhenTrimmed(text, true);
         ToolTipAssist.SetTrimmedTip(text, entry.ValueToolTip);
 
-        var switchBtn = new Button
-        {
-            Classes = { "dev-icon-btn" },
-            Width = 18,
-            Height = 18,
-            Content = new DevIcon { Kind = DevIconKind.Edit, Size = 10 },
-        };
-        ToolTip.SetTip(switchBtn, "Change instance type / instantiate");
-        switchBtn.Click += (_, _) =>
-        {
-            var flyout = new Flyout
-            {
-                Placement = PlacementMode.BottomEdgeAlignedRight,
-            };
-            flyout.Content = BuildSwitcherContent(context, flyout.Hide);
-            flyout.ShowAt(switchBtn);
-        };
-
+        panel.Children.Add(switchBtn);
         panel.Children.Add(swatch);
         panel.Children.Add(text);
 
@@ -90,7 +92,7 @@ internal sealed class PolymorphicTypeSwitcherEditorProvider : IPropertyEditorPro
             ToolTipAssist.SetTrimmedTip(text, entry.ValueToolTip);
         });
 
-        return new PropertyInlineEditor(panel, switchBtn);
+        return panel;
     }
 
     public Control CreateFlyoutEditor(PropertyEditorContext context)

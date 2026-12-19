@@ -153,7 +153,7 @@ internal sealed class EasingEditorProvider : IPropertyEditorProvider
         return typeof(IEasing).IsAssignableFrom(entry.DeclaredType);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var thumb = new EasingCurvePlot

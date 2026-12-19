@@ -20,7 +20,7 @@ internal sealed class BrushEditorProvider : IPropertyEditorProvider
         return effective == typeof(Color) || typeof(IBrush).IsAssignableFrom(effective);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var previewBrush = ResolvePreviewBrush(entry.Value);

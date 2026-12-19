@@ -11,6 +11,8 @@ internal interface IOverflowTabItem : INotifyPropertyChanged
 
     bool IsSelected { get; }
 
+    int BadgeCount { get; }
+
     ICommand SelectCommand { get; }
 }
 
@@ -84,6 +86,7 @@ internal sealed class OverflowTabBar : Panel
             slot.Item.PropertyChanged -= OnItemPropertyChanged;
             slot.Item.PropertyChanged += OnItemPropertyChanged;
             slot.SyncSelected();
+            slot.SyncBadge();
         }
     }
 
@@ -195,6 +198,17 @@ internal sealed class OverflowTabBar : Panel
         {
             foreach (var item in items)
             {
+                var badgeText = new TextBlock
+                {
+                    Classes = { "dev-tab-badge-text" },
+                    VerticalAlignment = VerticalAlignment.Center,
+                };
+                var badge = new Border
+                {
+                    Classes = { "dev-tab-badge" },
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = badgeText,
+                };
                 var content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -203,6 +217,7 @@ internal sealed class OverflowTabBar : Panel
                     {
                         new DevIcon { Kind = item.IconKind, Size = 13 },
                         new TextBlock { VerticalAlignment = VerticalAlignment.Center, Text = item.Title },
+                        badge,
                     },
                 };
 
@@ -214,8 +229,9 @@ internal sealed class OverflowTabBar : Panel
                 };
                 ToolTip.SetTip(button, item.Title);
 
-                var slot = new TabSlot(item, button);
+                var slot = new TabSlot(item, button, badge, badgeText);
                 slot.SyncSelected();
+                slot.SyncBadge();
                 item.PropertyChanged += OnItemPropertyChanged;
 
                 _slots.Add(slot);
@@ -228,6 +244,20 @@ internal sealed class OverflowTabBar : Panel
 
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(IOverflowTabItem.BadgeCount))
+        {
+            foreach (var slot in _slots)
+            {
+                if (ReferenceEquals(slot.Item, sender))
+                {
+                    slot.SyncBadge();
+                }
+            }
+
+            InvalidateMeasure();
+            return;
+        }
+
         if (e.PropertyName != nameof(IOverflowTabItem.IsSelected))
         {
             return;
@@ -259,7 +289,7 @@ internal sealed class OverflowTabBar : Panel
         {
             var menuItem = new MenuItem
             {
-                Header = item.Title,
+                Header = item.BadgeCount > 0 ? $"{item.Title} ({item.BadgeCount})" : item.Title,
                 Command = item.SelectCommand,
                 Icon = new DevIcon { Kind = item.IconKind, Size = 13 },
                 FontWeight = item.IsSelected ? global::Avalonia.Media.FontWeight.SemiBold : global::Avalonia.Media.FontWeight.Normal,
@@ -270,11 +300,18 @@ internal sealed class OverflowTabBar : Panel
         menu.ShowAt(_overflowButton);
     }
 
-    private sealed record TabSlot(IOverflowTabItem Item, Button Button)
+    private sealed record TabSlot(IOverflowTabItem Item, Button Button, Border Badge, TextBlock BadgeText)
     {
         public void SyncSelected()
         {
             Button.Classes.Set("active", Item.IsSelected);
+        }
+
+        public void SyncBadge()
+        {
+            var count = Item.BadgeCount;
+            Badge.IsVisible = count > 0;
+            BadgeText.Text = count > 99 ? "99+" : count.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
     }
 }

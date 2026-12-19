@@ -21,6 +21,16 @@ internal sealed class DevToolsSettingsData
     public PropertiesExplorerMode? PreferredPropertiesMode { get; set; }
 
     public double? PropertyNameColumnWidth { get; set; }
+
+    public double? PropertyValueColumnWidth { get; set; }
+
+    public ExternalEditorKind? ExternalEditor { get; set; }
+
+    public string? CustomEditorCommand { get; set; }
+
+    public string? CustomEditorArguments { get; set; }
+
+    public string? CustomEditorUrlTemplate { get; set; }
 }
 
 [JsonSourceGenerationOptions(

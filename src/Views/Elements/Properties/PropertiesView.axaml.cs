@@ -28,7 +28,7 @@ internal partial class PropertiesView : DevUserControl<PropertiesExplorerViewMod
         }
     }
 
-    private void OnViewKeyDown(object? sender, KeyEventArgs e)
+    protected override void OnKeyDown(KeyEventArgs e)
     {
         if (ViewModel is not { } vm)
         {
@@ -65,20 +65,20 @@ internal partial class PropertiesView : DevUserControl<PropertiesExplorerViewMod
             return;
         }
 
-        if (e.Key == Key.Back && vm.CanGoUp)
+        switch (e.Key)
         {
-            vm.NavigateUp();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Left && e.KeyModifiers.HasFlag(KeyModifiers.Alt) && vm.CanGoBack)
-        {
-            vm.NavigateBack();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Right && e.KeyModifiers.HasFlag(KeyModifiers.Alt) && vm.CanGoForward)
-        {
-            vm.NavigateForward();
-            e.Handled = true;
+            case Key.Back when vm.CanGoUp:
+                vm.NavigateUp();
+                e.Handled = true;
+                break;
+            case Key.Left when e.KeyModifiers.HasFlag(KeyModifiers.Alt) && vm.CanGoBack:
+                vm.NavigateBack();
+                e.Handled = true;
+                break;
+            case Key.Right when e.KeyModifiers.HasFlag(KeyModifiers.Alt) && vm.CanGoForward:
+                vm.NavigateForward();
+                e.Handled = true;
+                break;
         }
     }
 }

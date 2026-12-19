@@ -2,8 +2,7 @@
   x:Class="ClassicDiagnostics.Avalonia.Views.Elements.ElementsView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
   xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:properties="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties"
-  xmlns:trees="using:ClassicDiagnostics.Avalonia.Inspection.Trees"
-  x:DataType="elements:ElementsViewModel" KeyDown="OnViewKeyDown">
+  xmlns:trees="using:ClassicDiagnostics.Avalonia.Inspection.Trees" x:DataType="elements:ElementsViewModel">
 
   <Grid ColumnDefinitions="*,Auto,*">
     <!--  Left Pane: Live Tree + Search + Bottom Breadcrumbs  -->
@@ -21,40 +20,50 @@
           <StackPanel
             DockPanel.Dock="Right" HorizontalAlignment="Right"
             Orientation="Horizontal" Spacing="4">
-            <controls:SegmentedControl
-              SelectedOption="{Binding TreeMode, Mode=TwoWay}">
+            <controls:SegmentedControl SelectedOption="{Binding TreeMode, Mode=TwoWay}">
               <controls:SegmentedControlItem
                 ToolTip.Tip="Hybrid Tree (Logical + Template Parts)"
                 Value="{x:Static trees:ElementsTreeMode.Hybrid}">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <controls:DevIcon Kind="HybridTree" Size="12"/>
-                  <TextBlock Classes="adaptive-label" VerticalAlignment="Center" Text="Hybrid"/>
+                <StackPanel
+                  Orientation="Horizontal" Spacing="4">
+                  <controls:DevIcon
+                    Kind="HybridTree" Size="12"/>
+                  <TextBlock
+                    Classes="adaptive-label" VerticalAlignment="Center"
+                    Text="Hybrid"/>
                 </StackPanel>
               </controls:SegmentedControlItem>
               <controls:SegmentedControlItem
                 ToolTip.Tip="Visual Tree"
                 Value="{x:Static trees:ElementsTreeMode.Visual}">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <controls:DevIcon Kind="VisualTree" Size="12"/>
-                  <TextBlock Classes="adaptive-label" VerticalAlignment="Center" Text="Visual"/>
+                <StackPanel
+                  Orientation="Horizontal" Spacing="4">
+                  <controls:DevIcon
+                    Kind="VisualTree" Size="12"/>
+                  <TextBlock
+                    Classes="adaptive-label" VerticalAlignment="Center"
+                    Text="Visual"/>
                 </StackPanel>
               </controls:SegmentedControlItem>
               <controls:SegmentedControlItem
                 ToolTip.Tip="Logical Tree"
                 Value="{x:Static trees:ElementsTreeMode.Logical}">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <controls:DevIcon Kind="LogicalTree" Size="12"/>
-                  <TextBlock Classes="adaptive-label" VerticalAlignment="Center" Text="Logical"/>
+                <StackPanel
+                  Orientation="Horizontal" Spacing="4">
+                  <controls:DevIcon
+                    Kind="LogicalTree" Size="12"/>
+                  <TextBlock
+                    Classes="adaptive-label" VerticalAlignment="Center"
+                    Text="Logical"/>
                 </StackPanel>
               </controls:SegmentedControlItem>
             </controls:SegmentedControl>
             <ToggleButton
-              Classes="dev-icon-btn"
-              Focusable="False"
+              Classes="dev-icon-btn" Focusable="False"
               IsChecked="{Binding IsSearchOpen, Mode=TwoWay}"
               ToolTip.Tip="Find in tree (Ctrl+F)">
               <controls:DevIcon
-                Kind="Search" Size="13"/>
+                Kind="Search" Size="14"/>
             </ToggleButton>
           </StackPanel>
         </DockPanel>
@@ -86,14 +95,14 @@
             Command="{Binding FindPreviousCommand}"
             ToolTip.Tip="Previous match (Shift+Enter)">
             <controls:DevIcon
-              Kind="ChevronLeft" Size="12"/>
+              Kind="ChevronLeft" Size="14"/>
           </Button>
           <Button
             Classes="dev-icon-btn" Grid.Column="3"
             Command="{Binding FindNextCommand}"
             ToolTip.Tip="Next match (Enter)">
             <controls:DevIcon
-              Kind="ChevronRight" Size="12"/>
+              Kind="ChevronRight" Size="14"/>
           </Button>
         </Grid>
       </Border>
@@ -102,8 +111,8 @@
       <Border
         Classes="dev-breadcrumb-bar" DockPanel.Dock="Bottom">
         <ScrollViewer
-          Classes="dev-compact-scroll"
-          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+          Classes="dev-compact-scroll" HorizontalScrollBarVisibility="Auto"
+          VerticalScrollBarVisibility="Disabled">
           <ItemsControl ItemsSource="{Binding Breadcrumbs}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate>
@@ -178,6 +187,14 @@
         </TreeView.Styles>
         <TreeView.ContextFlyout>
           <MenuFlyout>
+            <MenuItem
+              Command="{Binding GoToSourceCommand}"
+              Header="{Binding GoToSourceHeader}"
+              IsEnabled="{Binding CanGoToSource}"/>
+            <MenuItem
+              Command="{Binding CopySourcePathCommand}"
+              Header="Copy source path"/>
+            <MenuItem Header="-"/>
             <MenuItem
               Command="{Binding CopySelectorCommand}"
               Header="Copy selector"/>

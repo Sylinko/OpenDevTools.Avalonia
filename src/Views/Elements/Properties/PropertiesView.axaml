@@ -1,8 +1,7 @@
 <UserControl
   x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertiesView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties"
-  xmlns:views="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties" x:DataType="props:PropertiesExplorerViewModel"
-  KeyDown="OnViewKeyDown">
+  xmlns:views="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties" x:DataType="props:PropertiesExplorerViewModel">
 
   <DockPanel>
     <!--  Windows Explorer-Style Address Bar  -->

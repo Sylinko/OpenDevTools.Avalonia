@@ -58,9 +58,10 @@
         Height="24"
         Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
         BorderBrush="{DynamicResource DevBorderBrush}"
-        BorderThickness="1" ClipToBounds="True"
-        CornerRadius="4">
-        <Border Background="{Binding PreviewBrush}"/>
+        BorderThickness="1" CornerRadius="4">
+        <Border
+          Background="{Binding PreviewBrush}"
+          CornerRadius="3"/>
       </Border>
 
       <Grid
@@ -237,9 +238,10 @@
                     Width="18" Height="18"
                     Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
                     BorderBrush="{DynamicResource DevBorderBrush}"
-                    BorderThickness="1" ClipToBounds="True"
-                    CornerRadius="3">
-                    <Border Background="{Binding SwatchBrush}"/>
+                    BorderThickness="1" CornerRadius="3">
+                    <Border
+                      Background="{Binding SwatchBrush}"
+                      CornerRadius="2"/>
                   </Border>
                 </Button>
                 <controls:CommitTextBox
@@ -274,9 +276,10 @@
         Height="28"
         Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
         BorderBrush="{DynamicResource DevBorderBrush}"
-        BorderThickness="1" ClipToBounds="True"
-        CornerRadius="4">
-        <Border Background="{Binding PreviewBrush}"/>
+        BorderThickness="1" CornerRadius="4">
+        <Border
+          Background="{Binding PreviewBrush}"
+          CornerRadius="3"/>
       </Border>
       <TextBlock
         Classes="muted" FontSize="11.5"

@@ -40,7 +40,7 @@ internal sealed class NumericPropertyEditorProvider : IPropertyEditorProvider
         return NumericTypes.Contains(effective);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var underlying = Nullable.GetUnderlyingType(entry.DeclaredType);
@@ -218,14 +218,14 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
             (entry.DeclaredType == typeof(object) && entry.Value is string or Uri);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var isUri = entry.DeclaredType == typeof(Uri) || entry.Value is Uri;
 
         var box = new CommitTextBox
         {
-            Classes = { "dev-inline-input" },
+            Classes = { "dev-inline-input", "has-inner-btn" },
             IsReadOnly = entry.IsReadOnly,
             PlaceholderText = "(null)",
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -233,12 +233,12 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
 
         var expandBtn = new Button
         {
-            Classes = { "dev-icon-btn" },
-            Width = 20,
-            Height = 20,
-            Content = new DevIcon { Kind = DevIconKind.Dots, Size = 11 },
+            Classes = { "dev-icon-btn", "dev-input-inline-btn" },
+            Focusable = false,
+            Content = new DevIcon { Kind = DevIconKind.Edit },
         };
-        ToolTip.SetTip(expandBtn, "Inspect / edit full text");
+        ToolTip.SetTip(expandBtn, "Edit full text");
+        box.InnerRightContent = expandBtn;
 
         void Sync()
         {
@@ -452,7 +452,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
         };
 
         InlineEditorLifecycle.AttachEntrySync(box, entry, Sync);
-        return new PropertyInlineEditor(box, expandBtn);
+        return box;
     }
 }
 
@@ -485,7 +485,7 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
         return SupportedTypes.Contains(effective);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var underlying = Nullable.GetUnderlyingType(entry.DeclaredType);
@@ -541,16 +541,17 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
 
         var flyoutBtn = new Button
         {
-            Classes = { "dev-icon-btn" },
-            Width = 20,
-            Height = 20,
+            Classes = { "dev-icon-btn", "dev-input-inline-btn" },
+            Focusable = false,
             IsEnabled = !entry.IsReadOnly,
-            Content = new DevIcon { Kind = DevIconKind.Sliders, Size = 11 },
+            Content = new DevIcon { Kind = DevIconKind.Edit },
         };
         ToolTip.SetTip(flyoutBtn, effectiveType == typeof(Thickness) ? "Edit Left/Top/Right/Bottom" : "Edit corner radii");
         flyoutBtn.Click += (_, _) => ShowFourFieldFlyout(flyoutBtn, effectiveType, context);
 
-        return new PropertyInlineEditor(box, flyoutBtn);
+        box.Classes.Add("has-inner-btn");
+        box.InnerRightContent = flyoutBtn;
+        return box;
     }
 
     private static void ShowFourFieldFlyout(Control anchor, Type effectiveType, PropertyEditorContext context)
@@ -745,7 +746,7 @@ internal sealed class FontFamilyPropertyEditorProvider : IPropertyEditorProvider
         return effective == typeof(FontFamily);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var isNullable = Nullable.GetUnderlyingType(entry.DeclaredType) is not null;
@@ -818,7 +819,7 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
         return effective == typeof(Cursor);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var items = new List<object> { DefaultSentinel };

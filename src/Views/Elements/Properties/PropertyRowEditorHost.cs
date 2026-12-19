@@ -11,10 +11,10 @@ internal sealed class PropertyRowEditorHost : Decorator
     public static readonly StyledProperty<PropertiesExplorerViewModel?> ExplorerProperty =
         AvaloniaProperty.Register<PropertyRowEditorHost, PropertiesExplorerViewModel?>(nameof(Explorer));
 
-    public static readonly DirectProperty<PropertyRowEditorHost, Control?> ActionControlProperty =
-        AvaloniaProperty.RegisterDirect<PropertyRowEditorHost, Control?>(
-            nameof(ActionControl),
-            o => o.ActionControl);
+    public PropertyRowEditorHost()
+    {
+        ClipToBounds = true;
+    }
 
     public PropertyEntry? Entry
     {
@@ -26,12 +26,6 @@ internal sealed class PropertyRowEditorHost : Decorator
     {
         get => GetValue(ExplorerProperty);
         set => SetValue(ExplorerProperty, value);
-    }
-
-    public Control? ActionControl
-    {
-        get;
-        private set => SetAndRaise(ActionControlProperty, ref field, value);
     }
 
     private IPropertyEditorProvider? _currentProvider;
@@ -64,7 +58,6 @@ internal sealed class PropertyRowEditorHost : Decorator
         DetachEntrySubscription();
         _currentProvider = null;
         Child = null;
-        ActionControl = null;
     }
 
     private void UpdateEntrySubscription()
@@ -123,7 +116,6 @@ internal sealed class PropertyRowEditorHost : Decorator
         {
             _currentProvider = null;
             Child = null;
-            ActionControl = null;
             return;
         }
 
@@ -145,8 +137,6 @@ internal sealed class PropertyRowEditorHost : Decorator
                 return (success, error);
             });
 
-        var editor = provider.CreateInlineEditor(context);
-        Child = editor.ValueControl;
-        ActionControl = editor.ActionControl;
+        Child = provider.CreateInlineEditor(context);
     }
 }

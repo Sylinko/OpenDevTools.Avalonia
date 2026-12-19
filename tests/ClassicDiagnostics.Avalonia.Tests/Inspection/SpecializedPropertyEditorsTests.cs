@@ -75,7 +75,7 @@ public class SpecializedPropertyEditorsTests
                     v => (entry.TrySetValue(v, out var err), err));
 
                 var inlineEditor = provider.CreateInlineEditor(context);
-                Assert.That(inlineEditor.ValueControl, Is.Not.Null, $"Inline view null for {name}");
+                Assert.That(inlineEditor, Is.Not.Null, $"Inline view null for {name}");
                 Assert.That(provider.CreateFlyoutEditor(context), Is.Not.Null, $"Flyout editor null for {name}");
             }
         });

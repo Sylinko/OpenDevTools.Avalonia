@@ -6,7 +6,13 @@ internal interface IPropertyMutationRecorder
 
     event EventHandler<PropertyMutationRecord>? MutationRecorded;
 
+    event EventHandler? EntriesChanged;
+
     void RecordMutation(PropertyMutationRecord record);
+
+    bool IsModified(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name);
+
+    bool RevertProperty(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name);
 }
 
 internal sealed class InMemoryPropertyMutationRecorder : IPropertyMutationRecorder
@@ -27,6 +33,12 @@ internal sealed class InMemoryPropertyMutationRecorder : IPropertyMutationRecord
 
     public event EventHandler<PropertyMutationRecord>? MutationRecorded;
 
+    public event EventHandler? EntriesChanged
+    {
+        add { }
+        remove { }
+    }
+
     public void RecordMutation(PropertyMutationRecord record)
     {
         lock (_sync)
@@ -36,6 +48,10 @@ internal sealed class InMemoryPropertyMutationRecorder : IPropertyMutationRecord
 
         MutationRecorded?.Invoke(this, record);
     }
+
+    public bool IsModified(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name) => false;
+
+    public bool RevertProperty(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name) => false;
 }
 
 internal sealed class NullPropertyMutationRecorder : IPropertyMutationRecorder
@@ -50,7 +66,17 @@ internal sealed class NullPropertyMutationRecorder : IPropertyMutationRecorder
         remove { }
     }
 
+    public event EventHandler? EntriesChanged
+    {
+        add { }
+        remove { }
+    }
+
     public void RecordMutation(PropertyMutationRecord record)
     {
     }
+
+    public bool IsModified(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name) => false;
+
+    public bool RevertProperty(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name) => false;
 }

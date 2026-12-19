@@ -52,6 +52,13 @@ public class DevToolsOptions
     public IScreenshotHandler ScreenshotHandler { get; set; } = new FilePickerHandler();
 
     /// <summary>
+    /// Gets or sets an optional callback invoked when DevTools navigates to a source file location.
+    /// Receives <c>(filePath, lineNumber, linePosition)</c>. Return <c>true</c> to mark navigation handled
+    /// and skip launching an external editor.
+    /// </summary>
+    public Func<string, int, int, bool>? OpenSourceHandler { get; set; }
+
+    /// <summary>
     /// Gets or sets the initial theme variant for the DevTools window.
     /// </summary>
     public ThemeVariant? ThemeVariant { get; set; }

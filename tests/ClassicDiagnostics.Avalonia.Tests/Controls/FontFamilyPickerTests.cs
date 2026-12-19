@@ -80,7 +80,7 @@ public class FontFamilyPickerTests
                 explorer,
                 () => { },
                 v => (fontEntry.TrySetValue(v, out var err), err));
-            var picker = (FontFamilyPicker)new FontFamilyPropertyEditorProvider().CreateInlineEditor(context).ValueControl;
+            var picker = (FontFamilyPicker)new FontFamilyPropertyEditorProvider().CreateInlineEditor(context);
 
             using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
             var window = new DevToolsWindow(session)

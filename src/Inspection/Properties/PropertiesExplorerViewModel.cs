@@ -16,6 +16,9 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public const double DefaultNameColumnWidth = 160.0;
     public const double MinNameColumnWidth = 90.0;
     public const double MaxNameColumnWidth = 360.0;
+    public const double DefaultValueColumnWidth = 340.0;
+    public const double MinValueColumnWidth = 100.0;
+    public const double MaxValueColumnWidth = 800.0;
 
     private readonly Stack<string> _backStack = new();
     private readonly Stack<string> _forwardStack = new();
@@ -37,7 +40,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         Func<bool> showImplementedInterfacesProvider,
         PropertiesExplorerMode initialMode = PropertiesExplorerMode.DrillIn,
         Func<IClipboard?>? clipboardProvider = null,
-        double initialNameColumnWidth = DefaultNameColumnWidth)
+        double initialNameColumnWidth = DefaultNameColumnWidth,
+        double initialValueColumnWidth = DefaultValueColumnWidth)
     {
         RootTarget = rootTarget ?? throw new ArgumentNullException(nameof(rootTarget));
         RootLabel = string.IsNullOrWhiteSpace(rootLabel) ? rootTarget.GetType().Name : rootLabel;
@@ -48,6 +52,7 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         _mode = initialMode;
         ClipboardProvider = clipboardProvider;
         NameColumnWidth = initialNameColumnWidth;
+        ValueColumnWidth = initialValueColumnWidth;
 
         SetModeCommand = new RelayCommand<PropertiesExplorerMode>(m => Mode = m);
         GoBackCommand = new RelayCommand(NavigateBack, () => CanGoBack);
@@ -129,7 +134,29 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
             NameColumnWidthChanged?.Invoke(this, clamped);
         }
-    } = DefaultNameColumnWidth;
+    }
+
+    public double ValueColumnWidth
+    {
+        get;
+        set
+        {
+            var clamped = Math.Clamp(value, MinValueColumnWidth, MaxValueColumnWidth);
+            if (Math.Abs(field - clamped) < 0.01)
+            {
+                return;
+            }
+
+            field = clamped;
+            RaisePropertyChanged();
+            foreach (var frame in NavigationFrames)
+            {
+                frame.NotifyValueColumnWidthChanged();
+            }
+
+            ValueColumnWidthChanged?.Invoke(this, clamped);
+        }
+    }
 
     public string AddressText { get; private set; } = string.Empty;
 
@@ -182,6 +209,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public event EventHandler<PropertiesExplorerMode>? ModeChanged;
 
     public event EventHandler<double>? NameColumnWidthChanged;
+
+    public event EventHandler<double>? ValueColumnWidthChanged;
 
     public bool IsPinned(PropertyEntryKey key)
     {

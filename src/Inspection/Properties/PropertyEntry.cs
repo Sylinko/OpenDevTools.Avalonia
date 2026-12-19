@@ -34,6 +34,7 @@ internal sealed class PropertyEntry : ObservableObject
     ];
 
     private readonly object _owner;
+    private readonly object _rootTarget;
     private readonly Func<PropertyEntry, string> _pathBuilder;
     private readonly IPropertyMutationRecorder _mutationRecorder;
     private readonly Action<PropertyEntry>? _removeRequested;
@@ -47,6 +48,7 @@ internal sealed class PropertyEntry : ObservableObject
     private bool _isFirstInGroup;
     private string _groupHeaderText = string.Empty;
     private bool _isActiveDrillIn;
+    private bool _isSessionModified;
     private string? _errorMessage;
     private bool _canMoveUp;
     private bool _canMoveDown;
@@ -73,9 +75,11 @@ internal sealed class PropertyEntry : ObservableObject
         FieldInfo? fieldInfo = null,
         int? collectionIndex = null,
         object? dictionaryKey = null,
-        string? staticInterfaceName = null)
+        string? staticInterfaceName = null,
+        object? rootTarget = null)
     {
         _owner = owner;
+        _rootTarget = rootTarget ?? owner;
         _pathBuilder = pathBuilder;
         _mutationRecorder = mutationRecorder;
         _removeRequested = removeRequested;
@@ -99,6 +103,7 @@ internal sealed class PropertyEntry : ObservableObject
         OpenEntryCommand = new RelayCommand(() => openRequested(this), () => CanDrillIn);
         TogglePinCommand = new RelayCommand(() => togglePinRequested(this));
         ClearValueCommand = new RelayCommand(ClearValue, () => CanClearValue);
+        RevertSessionChangeCommand = new RelayCommand(RevertSessionChange, () => IsSessionModified);
         CopyNameCommand = new RelayCommand(() => copyTextRequested?.Invoke(Name));
         CopyValueCommand = new RelayCommand(() => copyTextRequested?.Invoke(SummaryText));
         CopyPathCommand = new RelayCommand(() => copyTextRequested?.Invoke(GetCanonicalPath()));
@@ -107,6 +112,7 @@ internal sealed class PropertyEntry : ObservableObject
         MoveDownCommand = new RelayCommand(() => _moveRequested?.Invoke(this, 1), () => CanMoveDown);
 
         RefreshValue();
+        SyncSessionModifiedState();
     }
 
     public PropertyEntryKey Key { get; }
@@ -216,6 +222,18 @@ internal sealed class PropertyEntry : ObservableObject
     public bool IsUnset => AvaloniaProperty is { IsDirect: false } && _priority == BindingPriority.Unset;
 
     public bool IsLocalValue => _priority == BindingPriority.LocalValue;
+
+    public bool IsSessionModified
+    {
+        get => _isSessionModified;
+        private set
+        {
+            if (SetProperty(ref _isSessionModified, value))
+            {
+                RevertSessionChangeCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
 
     public double LabelOpacity => IsUnset ? 0.65 : 1.0;
 
@@ -368,6 +386,8 @@ internal sealed class PropertyEntry : ObservableObject
 
     public RelayCommand ClearValueCommand { get; }
 
+    public RelayCommand RevertSessionChangeCommand { get; }
+
     public ICommand CopyNameCommand { get; }
 
     public ICommand CopyValueCommand { get; }
@@ -499,6 +519,8 @@ internal sealed class PropertyEntry : ObservableObject
         }
 
         var oldValue = _value;
+        var oldPriority = _priority;
+        var hadLocalValue = AvaloniaProperty is { IsDirect: false } && _priority == BindingPriority.LocalValue;
         try
         {
             if (AvaloniaProperty is { } ap && _owner is AvaloniaObject ao)
@@ -554,8 +576,17 @@ internal sealed class PropertyEntry : ObservableObject
                     AvaloniaProperty,
                     oldValue,
                     _value,
-                    DateTimeOffset.Now));
+                    DateTimeOffset.Now,
+                    RootTarget: _rootTarget,
+                    EntryKind: Kind,
+                    MutationKind: PropertyMutationKind.SetValue,
+                    OldPriority: oldPriority,
+                    HadLocalValue: hadLocalValue,
+                    ClrProperty: PropertyInfo,
+                    ClrField: FieldInfo,
+                    IsAttached: IsAttached));
 
+            SyncSessionModifiedState();
             return true;
         }
         catch (Exception ex)
@@ -574,6 +605,8 @@ internal sealed class PropertyEntry : ObservableObject
         }
 
         var oldValue = _value;
+        var oldPriority = _priority;
+        var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
         try
         {
             ao.ClearValue(ap);
@@ -588,12 +621,36 @@ internal sealed class PropertyEntry : ObservableObject
                     ap,
                     oldValue,
                     _value,
-                    DateTimeOffset.Now));
+                    DateTimeOffset.Now,
+                    RootTarget: _rootTarget,
+                    EntryKind: Kind,
+                    MutationKind: PropertyMutationKind.ClearValue,
+                    OldPriority: oldPriority,
+                    HadLocalValue: hadLocalValue,
+                    IsAttached: IsAttached));
+
+            SyncSessionModifiedState();
         }
         catch (Exception ex)
         {
             ErrorMessage = (ex.InnerException ?? ex).Message;
         }
+    }
+
+    public void RevertSessionChange()
+    {
+        if (_mutationRecorder.RevertProperty(_owner, AvaloniaProperty, Kind, Name))
+        {
+            ErrorMessage = null;
+            RefreshValue();
+        }
+
+        SyncSessionModifiedState();
+    }
+
+    internal void SyncSessionModifiedState()
+    {
+        IsSessionModified = _mutationRecorder.IsModified(_owner, AvaloniaProperty, Kind, Name);
     }
 
     public static bool IsLeafValueType(Type type)

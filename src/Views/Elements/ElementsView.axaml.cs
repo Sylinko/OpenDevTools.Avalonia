@@ -56,7 +56,7 @@ internal partial class ElementsView : DevUserControl<ElementsViewModel>
             DispatcherPriority.Loaded);
     }
 
-    private void OnViewKeyDown(object? sender, KeyEventArgs e)
+    protected override void OnKeyDown(KeyEventArgs e)
     {
         if (ViewModel is null)
         {

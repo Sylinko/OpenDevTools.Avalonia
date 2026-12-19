@@ -8,33 +8,21 @@ internal sealed record PropertyEditorContext(
     Action OpenDrillIn,
     Func<object?, (bool Success, string? Error)> CommitValue);
 
-internal readonly record struct PropertyInlineEditor(
-    Control ValueControl,
-    Control? ActionControl = null)
-{
-    public static implicit operator PropertyInlineEditor(Control valueControl) => new(valueControl);
-}
-
 internal interface IPropertyEditorProvider
 {
     int Priority { get; }
 
     bool CanEdit(PropertyEntry entry);
 
-    PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context);
+    Control CreateInlineEditor(PropertyEditorContext context);
 
     Control? CreateFlyoutEditor(PropertyEditorContext context) => null;
 }
 
-internal sealed class PropertyEditorRegistry
+internal sealed class PropertyEditorRegistry(IPropertyEditorProvider? fallback = null)
 {
     private readonly List<IPropertyEditorProvider> _providers = [];
-    private readonly IPropertyEditorProvider _fallback;
-
-    public PropertyEditorRegistry(IPropertyEditorProvider? fallback = null)
-    {
-        _fallback = fallback ?? new DefaultObjectSummaryEditorProvider();
-    }
+    private readonly IPropertyEditorProvider _fallback = fallback ?? new DefaultObjectSummaryEditorProvider();
 
     public static PropertyEditorRegistry CreateDefault()
     {

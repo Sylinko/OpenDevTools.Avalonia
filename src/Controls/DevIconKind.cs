@@ -49,4 +49,10 @@ internal enum DevIconKind
     Dots,
     AlertTriangle,
     Pointer,
+    ExternalLink,
+    Undo,
+    Check,
+    Checks,
+    FileCode,
+    Brush,
 }

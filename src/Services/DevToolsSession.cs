@@ -3,6 +3,7 @@ using Avalonia.Input.Raw;
 using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Internals;
+using ClassicDiagnostics.Avalonia.Services.Changes;
 using ClassicDiagnostics.Avalonia.Services.SourceMapping;
 using ClassicDiagnostics.Avalonia.Views;
 
@@ -27,12 +28,9 @@ internal sealed class DevToolsSession : IDisposable
         RootRegistry = new DevToolsRootRegistry(Application);
         PopupFreezeService = new PopupFreezeService(RootRegistry);
         SourceLocator = new CompositeSourceLocator([new XamlSourceInfoLocator()]);
-        PickerService = new ElementPickerService(
-            RootRegistry,
-            ClockService,
-            PopupFreezeService,
-            SourceLocator,
-            Options.HotKeys);
+        ChangeLedger = new DevToolsChangeLedger(SourceLocator);
+        SourceNavigationService = new SourceNavigationService(Options, Settings);
+        PickerService = new ElementPickerService(RootRegistry, ClockService, PopupFreezeService, SourceLocator, Options.HotKeys);
 
         _disposables.Add(PickerService);
         _disposables.Add(PopupFreezeService);
@@ -69,7 +67,11 @@ internal sealed class DevToolsSession : IDisposable
 
     public ISourceLocator SourceLocator { get; }
 
-    public IPropertyMutationRecorder MutationRecorder { get; } = new InMemoryPropertyMutationRecorder();
+    public ISourceNavigationService SourceNavigationService { get; }
+
+    public DevToolsChangeLedger ChangeLedger { get; }
+
+    public IPropertyMutationRecorder MutationRecorder => ChangeLedger;
 
     public PropertyEditorRegistry EditorRegistry { get; } = PropertyEditorRegistry.CreateDefault();
 

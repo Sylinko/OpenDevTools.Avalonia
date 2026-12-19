@@ -20,7 +20,7 @@ internal sealed class BoxShadowsEditorProvider : IPropertyEditorProvider
         return effective == typeof(BoxShadows);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var badge = new Border
@@ -80,7 +80,7 @@ internal sealed class EffectEditorProvider : IPropertyEditorProvider
         return typeof(IEffect).IsAssignableFrom(entry.DeclaredType);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var editor = SpecializedEditorHelpers.CreateInlineSwatchRow(
@@ -173,7 +173,7 @@ internal sealed class GeometryEditorProvider : IPropertyEditorProvider
         return typeof(Geometry).IsAssignableFrom(entry.DeclaredType);
     }
 
-    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
+    public Control CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var preview = new GeometryPreviewControl

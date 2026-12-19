@@ -30,13 +30,13 @@
             FontSize="10.5"
             Text="{Binding CountText}"/>
           <Button
-            Classes="dev-icon-btn" Width="18"
-            Height="18"
+            Classes="dev-icon-btn" Width="22"
+            Height="22"
             Command="{Binding CloseCommand}"
             IsVisible="{Binding IsCloseable}"
             ToolTip.Tip="Close column">
             <controls:DevIcon
-              Kind="Close" Size="11"/>
+              Kind="Close" Size="13"/>
           </Button>
         </StackPanel>
 
@@ -97,12 +97,12 @@
             IsVisible="{Binding !ShowPaneHeader}"
             Text="{Binding CountText}"/>
           <Button
-            Classes="dev-icon-btn" Width="22"
-            Height="22"
+            Classes="dev-icon-btn" Width="24"
+            Height="24"
             Classes.active="{Binding HasCustomFilterOptions}"
             ToolTip.Tip="Filter options">
             <controls:DevIcon
-              Kind="Sliders" Size="12"/>
+              Kind="Sliders" Size="14"/>
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
                 <StackPanel
@@ -132,12 +132,12 @@
             </Button.Flyout>
           </Button>
           <Button
-            Classes="dev-icon-btn" Width="22"
-            Height="22"
+            Classes="dev-icon-btn" Width="24"
+            Height="24"
             Command="{Binding ForceRefreshCommand}"
             ToolTip.Tip="Refresh values now">
             <controls:DevIcon
-              Kind="Refresh" Size="11"/>
+              Kind="Refresh" Size="14"/>
           </Button>
         </StackPanel>
       </Grid>
@@ -238,8 +238,8 @@
         x:Name="PropertyList" Classes="dev-prop-list"
         DoubleTapped="OnPropertyListDoubleTapped"
         ItemsSource="{Binding VisibleEntries}"
-        KeyDown="OnPropertyListKeyDown"
-        ScrollViewer.BringIntoViewOnFocusChange="False"
+        KeyDown="OnPropertyListKeyDown" ScrollViewer.BringIntoViewOnFocusChange="False"
+        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
         SelectedItem="{Binding SelectedEntry, Mode=TwoWay}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="props:PropertyEntry">
@@ -250,8 +250,7 @@
                 Classes.first-group="{Binding IsFirstVisibleGroup}"
                 Cursor="Hand"
                 IsVisible="{Binding IsFirstInGroup}"
-                PointerPressed="OnGroupHeaderPointerPressed"
-                ToolTip.Tip="Click to jump to a property group">
+                PointerPressed="OnGroupHeaderPointerPressed" ToolTip.Tip="Click to jump to a property group">
                 <TextBlock
                   Classes="muted" VerticalAlignment="Center"
                   FontSize="10.5" FontWeight="SemiBold"
@@ -268,52 +267,97 @@
                   <ContextMenu>
                     <MenuItem
                       Command="{Binding OpenEntryCommand}"
-                      Header="Drill in"
-                      IsVisible="{Binding CanDrillIn}"/>
+                      Header="Inspect"
+                      IsVisible="{Binding CanDrillIn}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="ChevronRight" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem
                       Command="{Binding TogglePinCommand}"
-                      Header="{Binding PinToolTip}"/>
+                      Header="{Binding PinToolTip}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="{Binding PinIconKind}"
+                          Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
+                      Command="{Binding RevertSessionChangeCommand}"
+                      Header="Revert change"
+                      IsVisible="{Binding IsSessionModified}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Undo" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem
                       Command="{Binding ClearValueCommand}"
-                      Header="Reset value (ClearValue)"
-                      IsVisible="{Binding CanClearValue}"/>
+                      Header="Clear value"
+                      IsVisible="{Binding CanClearValue}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Brush" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem Header="-"/>
                     <MenuItem
                       Command="{Binding CopyNameCommand}"
-                      Header="Copy name"/>
+                      Header="Copy name">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Copy" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem
                       Command="{Binding CopyValueCommand}"
-                      Header="Copy value"/>
+                      Header="Copy value">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Copy" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem
                       Command="{Binding CopyPathCommand}"
-                      Header="Copy path"/>
+                      Header="Copy path">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Copy" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem
                       Header="-"
                       IsVisible="{Binding CanRemove}"/>
                     <MenuItem
                       Command="{Binding RemoveItemCommand}"
                       Header="Remove item"
-                      IsVisible="{Binding CanRemove}"/>
+                      IsVisible="{Binding CanRemove}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Trash" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
                   </ContextMenu>
                 </Border.ContextMenu>
 
                 <Panel>
-                  <!--  2px Left Accent Rail for LocalValue Overrides  -->
+                  <!--  2px Left Accent Rail for DevTools Session Modifications  -->
                   <Border
                     Width="2" HorizontalAlignment="Left"
                     VerticalAlignment="Stretch"
                     Background="{DynamicResource DevAccentBrush}"
                     IsHitTestVisible="False"
-                    IsVisible="{Binding IsLocalValue}"
+                    IsVisible="{Binding IsSessionModified}"
                     Opacity="0.85"/>
 
                   <Grid
-                    Margin="6,0,4,0"
-                    ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                    Margin="6,0,2,0" ColumnDefinitions="Auto,*"
+                    ColumnSpacing="6">
                     <!--  Col 0: Resizable Property Name & Priority Indicator  -->
                     <DockPanel
                       Grid.Column="0"
-                      Width="{Binding $parent[views:PropertyPaneView].ViewModel.NameColumnWidth}"
+                      Width="{Binding $parent[views:PropertyPaneView].ViewModel?.NameColumnWidth}"
                       VerticalAlignment="Center">
                       <TextBlock
                         Classes="muted" DockPanel.Dock="Right"
@@ -322,86 +366,72 @@
                         IsVisible="{Binding HasPriorityBadge}"
                         Text="{Binding PriorityText}"/>
                       <TextBlock
-                        Classes="dev-prop-name"
-                        VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                        Classes="dev-prop-name" VerticalAlignment="Center"
+                        controls:ToolTipAssist.ShowWhenTrimmed="True"
                         Opacity="{Binding LabelOpacity}"
                         Text="{Binding Name}"
                         TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
 
-                    <!--  Col 1: Value (Max 340px) + Left-Aligned Actions Strip  -->
+                    <!--  Col 1: Resizable Value (with inline edit button) + Col 2 Flush-Right Fixed-Slot Actions  -->
                     <views:PropertyValueRowPanel
-                      Grid.Column="1"
-                      ColumnSpacing="6" MaxValueWidth="340"
-                      MinActionsWidth="64">
+                      Grid.Column="1" ColumnSpacing="6"
+                      MaxValueWidth="{Binding $parent[views:PropertyPaneView].ViewModel?.ValueColumnWidth}"
+                      MinActionsWidth="84">
                       <views:PropertyRowEditorHost
-                        x:Name="EditorHost"
-                        VerticalAlignment="Center"
+                        x:Name="EditorHost" VerticalAlignment="Center"
                         Entry="{Binding}"/>
 
+                      <!--  Col 2: Right-Aligned Zero-Spacing Fixed-Slot Actions (Collection -> Pin -> Undo -> Inspect)  -->
                       <StackPanel
-                        HorizontalAlignment="Left" VerticalAlignment="Center"
-                        Orientation="Horizontal" Spacing="2">
-                        <!--  Fixed Editor Action Slot (Sliders / Edit / Dots)  -->
-                        <ContentPresenter
-                          Width="20" Height="20"
-                          VerticalAlignment="Center"
-                          Content="{Binding #EditorHost.ActionControl}"/>
-                        <!--  Hover-to-Pin / Pinned Toggle  -->
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Orientation="Horizontal" Spacing="0">
                         <Button
-                          Classes="dev-icon-btn dev-pin-btn"
-                          Classes.pinned="{Binding IsPinned}"
-                          Width="18" Height="18"
-                          Command="{Binding TogglePinCommand}"
-                          ToolTip.Tip="{Binding PinToolTip}">
-                          <controls:DevIcon
-                            Kind="{Binding PinIconKind}" Size="10"/>
-                        </Button>
-                        <Button
-                          Classes="dev-icon-btn" Width="18"
-                          Height="18"
-                          Command="{Binding ClearValueCommand}"
-                          IsVisible="{Binding CanClearValue}"
-                          ToolTip.Tip="Reset to default (ClearValue)">
-                          <controls:DevIcon
-                            Kind="Reset" Size="10"/>
-                        </Button>
-                        <Button
-                          Classes="dev-icon-btn" Width="16"
-                          Height="18"
+                          Classes="dev-icon-btn dev-row-icon-btn"
                           Command="{Binding MoveUpCommand}"
                           IsVisible="{Binding IsReorderable}"
                           ToolTip.Tip="Move up">
-                          <controls:DevIcon
-                            Kind="ChevronUp" Size="10"/>
+                          <controls:DevIcon Kind="ChevronUp"/>
                         </Button>
                         <Button
-                          Classes="dev-icon-btn" Width="16"
-                          Height="18"
+                          Classes="dev-icon-btn dev-row-icon-btn"
                           Command="{Binding MoveDownCommand}"
                           IsVisible="{Binding IsReorderable}"
                           ToolTip.Tip="Move down">
-                          <controls:DevIcon
-                            Kind="ChevronDown" Size="10"/>
+                          <controls:DevIcon Kind="ChevronDown"/>
                         </Button>
                         <Button
-                          Classes="dev-icon-btn" Width="18"
-                          Height="18"
+                          Classes="dev-icon-btn dev-row-icon-btn"
                           Command="{Binding RemoveItemCommand}"
                           IsVisible="{Binding CanRemove}"
                           ToolTip.Tip="Remove">
-                          <controls:DevIcon
-                            Kind="Trash" Size="10"/>
+                          <controls:DevIcon Kind="Trash"/>
                         </Button>
                         <Button
-                          Classes="dev-icon-btn" Width="18"
-                          Height="18"
-                          Command="{Binding OpenEntryCommand}"
-                          IsVisible="{Binding CanDrillIn}"
-                          ToolTip.Tip="Open / drill in (Enter or Right)">
-                          <controls:DevIcon
-                            Kind="ChevronRight" Size="12"/>
+                          Classes="dev-icon-btn dev-row-icon-btn dev-pin-btn"
+                          Classes.pinned="{Binding IsPinned}"
+                          Command="{Binding TogglePinCommand}"
+                          ToolTip.Tip="{Binding PinToolTip}">
+                          <controls:DevIcon Kind="{Binding PinIconKind}"/>
                         </Button>
+                        <Panel Classes="dev-row-action-slot">
+                          <Button
+                            Classes="dev-icon-btn dev-row-icon-btn"
+                            Command="{Binding RevertSessionChangeCommand}"
+                            IsVisible="{Binding IsSessionModified}"
+                            ToolTip.Tip="Revert DevTools change">
+                            <controls:DevIcon Kind="Undo"/>
+                          </Button>
+                        </Panel>
+                        <Panel Classes="dev-row-action-slot">
+                          <Button
+                            Classes="dev-icon-btn dev-row-icon-btn dev-drill-btn"
+                            Command="{Binding OpenEntryCommand}"
+                            IsVisible="{Binding CanDrillIn}"
+                            ToolTip.Tip="Inspect (Enter or Right)">
+                            <controls:DevIcon Kind="ChevronRight"/>
+                          </Button>
+                        </Panel>
                       </StackPanel>
                     </views:PropertyValueRowPanel>
                   </Grid>
@@ -414,43 +444,49 @@
 
       <!--  Sticky Group Header Overlay (click to jump to any group)  -->
       <Border
-        x:Name="StickyGroupHeader"
-        Classes="dev-prop-group dev-prop-sticky"
-        VerticalAlignment="Top"
-        Cursor="Hand"
-        IsVisible="False"
-        PointerPressed="OnGroupHeaderPointerPressed"
+        x:Name="StickyGroupHeader" Classes="dev-prop-group dev-prop-sticky"
+        VerticalAlignment="Top" Cursor="Hand"
+        IsVisible="False" PointerPressed="OnGroupHeaderPointerPressed"
         ToolTip.Tip="Click to jump to a property group">
         <DockPanel>
           <controls:DevIcon
             DockPanel.Dock="Right" Margin="4,0,0,0"
-            VerticalAlignment="Center"
-            Kind="ChevronDown" Opacity="0.6"
-            Size="10"/>
+            VerticalAlignment="Center" Kind="ChevronDown"
+            Opacity="0.6" Size="10"/>
           <TextBlock
-            x:Name="StickyGroupHeaderText"
-            Classes="muted" VerticalAlignment="Center"
-            FontSize="10.5" FontWeight="SemiBold"/>
+            x:Name="StickyGroupHeaderText" Classes="muted"
+            VerticalAlignment="Center" FontSize="10.5"
+            FontWeight="SemiBold"/>
         </DockPanel>
       </Border>
 
       <!--  In-Table Full-Height Name Column Resizer (no header bar needed; double-click resets)  -->
       <Border
-        x:Name="ColumnResizer"
-        Classes="dev-col-resizer"
-        Width="7"
-        HorizontalAlignment="Left" VerticalAlignment="Stretch"
-        Background="Transparent"
-        Cursor="SizeWestEast"
-        PointerMoved="OnColumnResizerPointerMoved"
-        PointerPressed="OnColumnResizerPointerPressed"
-        PointerReleased="OnColumnResizerPointerReleased"
-        PointerCaptureLost="OnColumnResizerPointerCaptureLost"
-        ToolTip.Tip="Drag to resize column (double-click to reset)">
+        x:Name="ColumnResizer" Classes="dev-col-resizer"
+        Width="7" HorizontalAlignment="Left"
+        VerticalAlignment="Stretch" Background="Transparent"
+        Cursor="SizeWestEast" PointerCaptureLost="OnColumnResizerPointerCaptureLost"
+        PointerMoved="OnColumnResizerPointerMoved" PointerPressed="OnColumnResizerPointerPressed"
+        PointerReleased="OnColumnResizerPointerReleased" ToolTip.Tip="Drag to resize column (double-click to reset)">
         <Border
-          x:Name="ColumnResizerLine"
+          x:Name="ColumnResizerLine" Classes="dev-col-resizer-line"
           Width="1" HorizontalAlignment="Center"
           VerticalAlignment="Stretch"
+          Background="{DynamicResource DevAccentBrush}"
+          IsHitTestVisible="False"/>
+      </Border>
+
+      <!--  In-Table Full-Height Value Column Resizer (double-click resets)  -->
+      <Border
+        x:Name="ValueColumnResizer" Classes="dev-col-resizer"
+        Width="7" HorizontalAlignment="Left"
+        VerticalAlignment="Stretch" Background="Transparent"
+        Cursor="SizeWestEast" PointerCaptureLost="OnValueColumnResizerPointerCaptureLost"
+        PointerMoved="OnValueColumnResizerPointerMoved" PointerPressed="OnValueColumnResizerPointerPressed"
+        PointerReleased="OnValueColumnResizerPointerReleased" ToolTip.Tip="Drag to resize value column (double-click to reset)">
+        <Border
+          Classes="dev-col-resizer-line" Width="1"
+          HorizontalAlignment="Center" VerticalAlignment="Stretch"
           Background="{DynamicResource DevAccentBrush}"
           IsHitTestVisible="False"/>
       </Border>

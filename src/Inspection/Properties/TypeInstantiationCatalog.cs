@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Reflection;
 using Avalonia.Animation.Easings;
 using Avalonia.Media;
 
@@ -326,13 +327,13 @@ internal static class TypeInstantiationCatalog
             return list;
         }
 
-        if (!targetType.IsAbstract && !targetType.IsInterface)
+        if (targetType is { IsAbstract: false, IsInterface: false })
         {
             Add(targetType);
         }
 
         // Scan target assembly for additional concrete subtypes with parameterless ctors.
-        var assembliesToScan = new HashSet<System.Reflection.Assembly> { targetType.Assembly };
+        var assembliesToScan = new HashSet<Assembly> { targetType.Assembly };
         if (targetType.Namespace?.StartsWith("Avalonia", StringComparison.Ordinal) == true)
         {
             assembliesToScan.Add(typeof(Control).Assembly);
