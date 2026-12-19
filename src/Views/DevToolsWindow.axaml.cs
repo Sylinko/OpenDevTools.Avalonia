@@ -1,6 +1,8 @@
-using Avalonia.Markup.Xaml;
+using Avalonia.VisualTree;
 using ClassicDiagnostics.Avalonia.Internals;
 using ClassicDiagnostics.Avalonia.Services;
+using ClassicDiagnostics.Avalonia.Views.Elements;
+using ClassicDiagnostics.Avalonia.Views.Elements.Properties;
 
 namespace ClassicDiagnostics.Avalonia.Views;
 
@@ -45,14 +47,36 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
     IStyleHost? IStyleHost.StylingParent => null;
 
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+
+        if (e.Handled || e.Key != Key.F || !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            return;
+        }
+
+        if (!ViewModel.IsElementsView)
+        {
+            return;
+        }
+
+        var isInProperties = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<PropertiesView>().Any() == true;
+        if (isInProperties)
+        {
+            return;
+        }
+
+        if (this.GetVisualDescendants().OfType<ElementsView>().FirstOrDefault() is { } elementsView)
+        {
+            elementsView.OpenAndFocusSearch();
+            e.Handled = true;
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
         ViewModel.Dispose();
-    }
-
-    private void InitializeComponent()
-    {
-        AvaloniaXamlLoader.Load(this);
     }
 }

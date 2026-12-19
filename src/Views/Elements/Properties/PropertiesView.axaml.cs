@@ -1,69 +1,26 @@
 using System.Collections.Specialized;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 
 namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
 
-internal partial class PropertiesView : UserControl
+internal partial class PropertiesView : DevUserControl<PropertiesExplorerViewModel>
 {
-    private PropertiesExplorerViewModel? _subscribedViewModel;
-
     public PropertiesView()
     {
         InitializeComponent();
     }
 
-    public PropertiesExplorerViewModel? ViewModel => DataContext as PropertiesExplorerViewModel;
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    protected override void OnViewModelAttached(PropertiesExplorerViewModel viewModel, CompositeDisposable subscriptions)
     {
-        base.OnAttachedToVisualTree(e);
-        Subscribe(DataContext as PropertiesExplorerViewModel);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        Unsubscribe();
-    }
-
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        Subscribe(DataContext as PropertiesExplorerViewModel);
-    }
-
-    private void Subscribe(PropertiesExplorerViewModel? vm)
-    {
-        if (ReferenceEquals(_subscribedViewModel, vm))
-        {
-            return;
-        }
-
-        Unsubscribe();
-        if (vm is not null)
-        {
-            _subscribedViewModel = vm;
-            vm.NavigationFrames.CollectionChanged += OnFramesCollectionChanged;
-        }
-    }
-
-    private void Unsubscribe()
-    {
-        if (_subscribedViewModel is null)
-        {
-            return;
-        }
-
-        _subscribedViewModel.NavigationFrames.CollectionChanged -= OnFramesCollectionChanged;
-        _subscribedViewModel = null;
+        subscriptions.SubscribeCollectionChanged(viewModel.NavigationFrames, OnFramesCollectionChanged);
     }
 
     private void OnFramesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (e.Action == NotifyCollectionChangedAction.Add && ViewModel?.IsColumnsMode == true)
+        if (e.Action == NotifyCollectionChangedAction.Add && ViewModel?.IsColumnsMode is true)
         {
             Dispatcher.UIThread.Post(
                 () => ColumnsScroller?.ScrollToEnd(),
@@ -123,10 +80,5 @@ internal partial class PropertiesView : UserControl
             vm.NavigateForward();
             e.Handled = true;
         }
-    }
-
-    private void InitializeComponent()
-    {
-        AvaloniaXamlLoader.Load(this);
     }
 }

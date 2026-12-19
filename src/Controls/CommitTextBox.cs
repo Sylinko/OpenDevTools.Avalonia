@@ -27,6 +27,8 @@ internal sealed class CommitTextBox : TextBox
 
     protected override Type StyleKeyOverride => typeof(TextBox);
 
+    private bool IsDirty => !string.Equals(Text ?? string.Empty, CommittedText ?? string.Empty, StringComparison.Ordinal);
+
     public event EventHandler<CommitTextBoxCommitEventArgs>? CommitRequested;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -50,7 +52,11 @@ internal sealed class CommitTextBox : TextBox
         switch (e.Key)
         {
             case Key.Enter:
-                TryCommit();
+                if (!IsReadOnly)
+                {
+                    TryCommit();
+                }
+
                 SelectAll();
                 e.Handled = true;
                 return;
@@ -58,7 +64,7 @@ internal sealed class CommitTextBox : TextBox
                 Cancel();
                 e.Handled = true;
                 return;
-            case Key.Up or Key.Down when IsNumericStepEnabled:
+            case Key.Up or Key.Down when IsNumericStepEnabled && !IsReadOnly:
                 var scale = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10.0 :
                     e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? 0.1 : 1.0;
                 if (TryStepNumeric(e.Key == Key.Up ? 1 : -1, scale))
@@ -75,7 +81,7 @@ internal sealed class CommitTextBox : TextBox
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
-        if (IsNumericStepEnabled && IsFocused && Math.Abs(e.Delta.Y) > double.Epsilon)
+        if (IsNumericStepEnabled && !IsReadOnly && IsFocused && Math.Abs(e.Delta.Y) > double.Epsilon)
         {
             var direction = e.Delta.Y > 0 ? 1 : -1;
             var scale = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10.0 :
@@ -93,12 +99,18 @@ internal sealed class CommitTextBox : TextBox
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
+        if (IsReadOnly || !IsDirty)
+        {
+            return;
+        }
+
         TryCommit();
     }
 
     private bool TryStepNumeric(int direction, double step)
     {
-        if (!double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var current))
+        if (!double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var current) ||
+            !double.IsFinite(current))
         {
             return false;
         }
@@ -119,6 +131,11 @@ internal sealed class CommitTextBox : TextBox
 
     private void TryCommit()
     {
+        if (IsReadOnly || !IsDirty)
+        {
+            return;
+        }
+
         var args = new CommitTextBoxCommitEventArgs(Text);
         CommitRequested?.Invoke(this, args);
 

@@ -172,6 +172,7 @@ internal sealed class PropertyEntry : ObservableObject
                 RaisePropertyChanged(nameof(PriorityText));
                 RaisePropertyChanged(nameof(HasPriorityBadge));
                 RaisePropertyChanged(nameof(PriorityBadgeBrushKey));
+                RaisePropertyChanged(nameof(IsLocalValue));
                 RaisePropertyChanged(nameof(CanClearValue));
                 ClearValueCommand.RaiseCanExecuteChanged();
             }
@@ -213,6 +214,8 @@ internal sealed class PropertyEntry : ObservableObject
     }
 
     public bool IsUnset => AvaloniaProperty is { IsDirect: false } && _priority == BindingPriority.Unset;
+
+    public bool IsLocalValue => _priority == BindingPriority.LocalValue;
 
     public double LabelOpacity => IsUnset ? 0.65 : 1.0;
 

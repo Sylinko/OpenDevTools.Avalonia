@@ -694,6 +694,84 @@
     </Style>
   </ControlTheme>
 
+  <!--  Compact Rounded AutoCompleteBox  -->
+  <ControlTheme
+    x:Key="{x:Type AutoCompleteBox}"
+    TargetType="AutoCompleteBox">
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Padding" Value="6,0"/>
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Panel>
+          <TextBox
+            Name="PART_TextBox"
+            MinHeight="22" Height="22"
+            Padding="{TemplateBinding Padding}"
+            VerticalContentAlignment="Center"
+            Background="{TemplateBinding Background}"
+            BorderBrush="{TemplateBinding BorderBrush}"
+            BorderThickness="{TemplateBinding BorderThickness}"
+            CaretIndex="{TemplateBinding CaretIndex, Mode=TwoWay}"
+            ClearSelectionOnLostFocus="{TemplateBinding ClearSelectionOnLostFocus}"
+            CornerRadius="{TemplateBinding CornerRadius}"
+            DataValidationErrors.Errors="{TemplateBinding (DataValidationErrors.Errors)}"
+            FontSize="{TemplateBinding FontSize}"
+            Foreground="{TemplateBinding Foreground}"
+            InnerLeftContent="{TemplateBinding InnerLeftContent}"
+            InnerRightContent="{TemplateBinding InnerRightContent}"
+            MaxLength="{TemplateBinding MaxLength}"
+            PlaceholderForeground="{TemplateBinding PlaceholderForeground}"
+            PlaceholderText="{TemplateBinding PlaceholderText}"/>
+
+          <Popup
+            Name="PART_Popup"
+            MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+            MaxHeight="{TemplateBinding MaxDropDownHeight}"
+            IsLightDismissEnabled="True"
+            PlacementTarget="{TemplateBinding}"
+            VerticalOffset="2"
+            WindowManagerAddShadowHint="False">
+            <Border
+              Margin="6"
+              BoxShadow="{DynamicResource DevPopupShadow}"
+              CornerRadius="6">
+              <Border
+                Background="{DynamicResource DevPopupBgBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1"
+                ClipToBounds="True"
+                CornerRadius="6">
+                <ListBox
+                  Name="PART_SelectingItemsControl"
+                  Classes="dev-prop-list"
+                  Margin="3"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  Foreground="{TemplateBinding Foreground}"
+                  ItemTemplate="{TemplateBinding ItemTemplate}"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  ScrollViewer.IsScrollChainingEnabled="False"
+                  ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+              </Border>
+            </Border>
+          </Popup>
+        </Panel>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.5"/>
+    </Style>
+  </ControlTheme>
+
   <!--  Lightweight SegmentedControl & SegmentedControlItem  -->
   <ControlTheme
     x:Key="{x:Type controls:SegmentedControlItem}"
@@ -757,6 +835,7 @@
     <Setter Property="CornerRadius" Value="4"/>
     <Setter Property="Padding" Value="1"/>
     <Setter Property="Height" Value="22"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
     <Setter Property="ItemsPanel">
       <ItemsPanelTemplate>
         <StackPanel
@@ -777,5 +856,14 @@
         </Border>
       </ControlTemplate>
     </Setter>
+
+    <Style Selector="^.stretch">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate>
+          <UniformGrid Rows="1"/>
+        </ItemsPanelTemplate>
+      </Setter>
+    </Style>
   </ControlTheme>
 </ResourceDictionary>

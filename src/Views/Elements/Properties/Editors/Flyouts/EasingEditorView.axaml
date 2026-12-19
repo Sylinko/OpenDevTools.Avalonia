@@ -1,0 +1,222 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts.EasingEditorView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:editors="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors" xmlns:flyouts="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts"
+  Width="268" x:DataType="flyouts:EasingEditorViewModel">
+  <StackPanel Spacing="8">
+    <Border
+      Background="{DynamicResource DevInputBgBrush}"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="1" CornerRadius="5">
+      <editors:EasingCurvePlot
+        Height="110"
+        Easing="{Binding CurrentEasing}"
+        Revision="{Binding CurveRevision}"
+        ShowGuides="True"/>
+    </Border>
+
+    <ComboBox
+      Classes="dev-inline-combo" HorizontalAlignment="Stretch"
+      ItemsSource="{Binding Presets}"
+      SelectedItem="{Binding SelectedPreset, Mode=TwoWay}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="flyouts:EasingPresetOption">
+          <TextBlock
+            FontSize="11.5"
+            Text="{Binding Label}"/>
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+
+    <!--  SplineEasing  -->
+    <StackPanel
+      IsVisible="{Binding IsSplineMode}"
+      Spacing="5">
+      <Grid
+        ColumnDefinitions="48,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="X1"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.1" Maximum="1"
+          Minimum="0" SmallChange="0.01"
+          Value="{Binding X1, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnX1Commit"
+          CommittedText="{Binding X1Text, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="48,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Y1"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.1" Maximum="1.5"
+          Minimum="-0.5" SmallChange="0.01"
+          Value="{Binding Y1, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnY1Commit"
+          CommittedText="{Binding Y1Text, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="48,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="X2"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.1" Maximum="1"
+          Minimum="0" SmallChange="0.01"
+          Value="{Binding X2, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnX2Commit"
+          CommittedText="{Binding X2Text, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="48,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Y2"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.1" Maximum="1.5"
+          Minimum="-0.5" SmallChange="0.01"
+          Value="{Binding Y2, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnY2Commit"
+          CommittedText="{Binding Y2Text, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <WrapPanel Orientation="Horizontal">
+        <Button
+          Classes="dev-small-btn" Margin="0,0,4,4"
+          Command="{Binding ApplyCssPresetCommand}"
+          CommandParameter="ease" Content="ease"/>
+        <Button
+          Classes="dev-small-btn" Margin="0,0,4,4"
+          Command="{Binding ApplyCssPresetCommand}"
+          CommandParameter="ease-in-out" Content="ease-in-out"/>
+        <Button
+          Classes="dev-small-btn" Margin="0,0,4,4"
+          Command="{Binding ApplyCssPresetCommand}"
+          CommandParameter="fast-out-slow-in" Content="fast-out-slow-in"/>
+      </WrapPanel>
+    </StackPanel>
+
+    <!--  SpringEasing  -->
+    <StackPanel
+      IsVisible="{Binding IsSpringMode}"
+      Spacing="5">
+      <Grid
+        ColumnDefinitions="60,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Mass"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.5" Maximum="10"
+          Minimum="0.1" SmallChange="0.1"
+          Value="{Binding Mass, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnMassCommit"
+          CommittedText="{Binding MassText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="60,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Stiffness"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="25" Maximum="1000"
+          Minimum="10" SmallChange="5"
+          Value="{Binding Stiffness, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnStiffnessCommit"
+          CommittedText="{Binding StiffnessText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="60,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Damping"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="5" Maximum="100"
+          Minimum="1" SmallChange="0.5"
+          Value="{Binding Damping, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnDampingCommit"
+          CommittedText="{Binding DampingText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="60,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Velocity"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="2" Maximum="20"
+          Minimum="-20" SmallChange="0.5"
+          Value="{Binding InitialVelocity, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnVelocityCommit"
+          CommittedText="{Binding InitialVelocityText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+    </StackPanel>
+
+    <!--  Custom Easing  -->
+    <StackPanel
+      IsVisible="{Binding IsCustomMode}"
+      Spacing="6">
+      <TextBlock
+        Classes="muted" FontSize="11.5"
+        TextWrapping="Wrap">
+        <Run Text="Custom easing: "/>
+        <Run
+          FontWeight="SemiBold"
+          Text="{Binding CustomTypeName}"/>
+        <Run Text=". Preserved untouched until you choose a preset."/>
+      </TextBlock>
+      <Button
+        Classes="dev-small-btn" HorizontalAlignment="Left"
+        Command="{Binding DrillInCommand}"
+        Content="Drill In Properties"/>
+    </StackPanel>
+
+    <!--  Footer  -->
+    <StackPanel
+      HorizontalAlignment="Right" Orientation="Horizontal"
+      Spacing="4">
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding Session.RevertCommand}"
+        Content="Revert"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

@@ -248,21 +248,22 @@
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
   </Style>
 
-  <!--  Compact Status Chips (Popup Freeze / Animation Clock / Theme)  -->
+  <!--  Compact Status Chips (Popup Freeze / Animation Clock — borderless ghost at rest)  -->
   <Style Selector="Button.dev-chip, ToggleButton.dev-chip">
     <Setter Property="Height" Value="22"/>
-    <Setter Property="Padding" Value="7,0"/>
+    <Setter Property="Padding" Value="6,0"/>
     <Setter Property="FontSize" Value="11"/>
     <Setter Property="CornerRadius" Value="3"/>
-    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Cursor" Value="Hand"/>
   </Style>
   <Style Selector="Button.dev-chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.dev-chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
   </Style>
   <Style Selector="ToggleButton.dev-chip.warn:checked, Button.dev-chip.warn.active">
     <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
@@ -319,6 +320,33 @@
   </Style>
   <Style Selector="Border.adaptive-bar:compact controls|SegmentedControlItem">
     <Setter Property="Padding" Value="5,0"/>
+  </Style>
+  <Style Selector="controls|SegmentedControl.stretch controls|SegmentedControlItem">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="Margin" Value="0.5,0"/>
+  </Style>
+
+  <!--  Hover-reveal Pin button on property rows  -->
+  <Style Selector="Button.dev-pin-btn">
+    <Setter Property="Opacity" Value="0"/>
+    <Setter Property="IsHitTestVisible" Value="False"/>
+  </Style>
+  <Style Selector="ListBoxItem:pointerover Button.dev-pin-btn">
+    <Setter Property="Opacity" Value="0.85"/>
+    <Setter Property="IsHitTestVisible" Value="True"/>
+  </Style>
+  <Style Selector="Button.dev-pin-btn.pinned">
+    <Setter Property="Opacity" Value="1"/>
+    <Setter Property="IsHitTestVisible" Value="True"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+
+  <!--  In-table full-height column resizer hairline  -->
+  <Style Selector="Border.dev-col-resizer Border#ColumnResizerLine">
+    <Setter Property="Opacity" Value="0"/>
+  </Style>
+  <Style Selector="Border.dev-col-resizer:pointerover Border#ColumnResizerLine, Border.dev-col-resizer.dragging Border#ColumnResizerLine">
+    <Setter Property="Opacity" Value="0.75"/>
   </Style>
 
   <!-- Ultra-slim 4px horizontal ScrollBar for breadcrumb strips -->

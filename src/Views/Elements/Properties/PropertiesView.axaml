@@ -1,17 +1,13 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertiesView"
-  xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties"
-  xmlns:views="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties"
-  x:DataType="props:PropertiesExplorerViewModel"
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertiesView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties"
+  xmlns:views="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties" x:DataType="props:PropertiesExplorerViewModel"
   KeyDown="OnViewKeyDown">
 
   <DockPanel>
     <!--  Windows Explorer-Style Address Bar  -->
     <views:PropertyAddressBar
-      x:Name="AddressBar"
-      DockPanel.Dock="Top"/>
+      x:Name="AddressBar" DockPanel.Dock="Top"/>
 
     <!--  Content Area: Drill-In (default) | Columns  -->
     <Panel>
@@ -24,14 +20,14 @@
 
       <!--  Columns Mode: Side-by-Side Miller Columns  -->
       <ScrollViewer
-        x:Name="ColumnsScroller"
-        HorizontalScrollBarVisibility="Auto"
+        x:Name="ColumnsScroller" HorizontalScrollBarVisibility="Auto"
         IsVisible="{Binding IsColumnsMode}"
         VerticalScrollBarVisibility="Disabled">
         <ItemsControl ItemsSource="{Binding NavigationFrames}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <StackPanel Orientation="Horizontal" Spacing="0"/>
+              <StackPanel
+                Orientation="Horizontal" Spacing="0"/>
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>

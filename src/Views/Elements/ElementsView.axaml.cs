@@ -1,76 +1,44 @@
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Trees;
 
 namespace ClassicDiagnostics.Avalonia.Views.Elements;
 
-internal partial class ElementsView : UserControl
+internal partial class ElementsView : DevUserControl<ElementsViewModel>
 {
-    private ElementsViewModel? _subscribedViewModel;
-
     public ElementsView()
     {
         InitializeComponent();
     }
 
-    public ElementsViewModel? ViewModel => DataContext as ElementsViewModel;
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    protected override void OnViewModelAttached(ElementsViewModel viewModel, CompositeDisposable subscriptions)
     {
-        base.OnAttachedToVisualTree(e);
-        SubscribeToViewModel(DataContext as ElementsViewModel);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        UnsubscribeFromViewModel();
-    }
-
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        SubscribeToViewModel(DataContext as ElementsViewModel);
-    }
-
-    private void SubscribeToViewModel(ElementsViewModel? viewModel)
-    {
-        if (ReferenceEquals(_subscribedViewModel, viewModel))
-        {
-            return;
-        }
-
-        UnsubscribeFromViewModel();
-
-        if (viewModel is not null)
-        {
-            _subscribedViewModel = viewModel;
-            viewModel.PropertyChanged += OnViewModelPropertyChanged;
-        }
-    }
-
-    private void UnsubscribeFromViewModel()
-    {
-        if (_subscribedViewModel is null)
-        {
-            return;
-        }
-
-        _subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        _subscribedViewModel = null;
-    }
-
-    private void InitializeComponent()
-    {
-        AvaloniaXamlLoader.Load(this);
+        subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ElementsViewModel.IsSearchOpen) && ViewModel?.IsSearchOpen == true)
+        if (e.PropertyName == nameof(ElementsViewModel.IsSearchOpen) && ViewModel?.IsSearchOpen is true)
         {
             FocusAndSelectSearchBox();
+        }
+    }
+
+    public void OpenAndFocusSearch()
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+
+        if (ViewModel.IsSearchOpen)
+        {
+            FocusAndSelectSearchBox();
+        }
+        else
+        {
+            ViewModel.IsSearchOpen = true;
         }
     }
 
@@ -85,7 +53,7 @@ internal partial class ElementsView : UserControl
                     box.SelectAll();
                 }
             },
-            DispatcherPriority.Input);
+            DispatcherPriority.Loaded);
     }
 
     private void OnViewKeyDown(object? sender, KeyEventArgs e)
@@ -97,15 +65,7 @@ internal partial class ElementsView : UserControl
 
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            if (ViewModel.IsSearchOpen)
-            {
-                FocusAndSelectSearchBox();
-            }
-            else
-            {
-                ViewModel.IsSearchOpen = true;
-            }
-
+            OpenAndFocusSearch();
             e.Handled = true;
             return;
         }

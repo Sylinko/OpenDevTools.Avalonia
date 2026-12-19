@@ -1,0 +1,75 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts.GeometryEditorView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:editors="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors"
+  xmlns:flyouts="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="286"
+  x:DataType="flyouts:GeometryEditorViewModel">
+  <StackPanel Spacing="8">
+    <Border
+      Background="{DynamicResource DevInputBgBrush}"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="1" CornerRadius="5">
+      <editors:GeometryPreviewControl
+        Height="100"
+        Geometry="{Binding CurrentGeometry}"/>
+    </Border>
+
+    <WrapPanel Orientation="Horizontal">
+      <Button
+        Classes="dev-small-btn" Margin="0,0,4,4"
+        Command="{Binding ApplyPresetCommand}"
+        CommandParameter="{x:Static flyouts:GeometryEditorViewModel.CirclePath}"
+        Content="Circle"/>
+      <Button
+        Classes="dev-small-btn" Margin="0,0,4,4"
+        Command="{Binding ApplyPresetCommand}"
+        CommandParameter="{x:Static flyouts:GeometryEditorViewModel.RoundedRectPath}"
+        Content="RoundRect"/>
+      <Button
+        Classes="dev-small-btn" Margin="0,0,4,4"
+        Command="{Binding ApplyPresetCommand}"
+        CommandParameter="{x:Static flyouts:GeometryEditorViewModel.StarPath}"
+        Content="Star"/>
+      <Button
+        Classes="dev-small-btn" Margin="0,0,4,4"
+        Command="{Binding ApplyPresetCommand}"
+        CommandParameter="{x:Static flyouts:GeometryEditorViewModel.ArrowPath}"
+        Content="Arrow"/>
+    </WrapPanel>
+
+    <TextBlock
+      Classes="muted" FontSize="10.5"
+      IsVisible="{Binding IsNonPathGeometry}"
+      Text="{Binding NonPathNotice}"
+      TextWrapping="Wrap"/>
+
+    <TextBox
+      MaxHeight="110" AcceptsReturn="True"
+      FontSize="11.5" PlaceholderText="Enter SVG path data (e.g. M 0,0 L 50,50 Z)"
+      Text="{Binding PathText, Mode=TwoWay}"
+      TextWrapping="Wrap"/>
+
+    <TextBlock
+      FontSize="10.5"
+      Foreground="{DynamicResource DevWarnBrush}"
+      IsVisible="{Binding HasError}"
+      Text="{Binding ErrorMessage}"
+      TextWrapping="Wrap"/>
+
+    <StackPanel
+      HorizontalAlignment="Right" Orientation="Horizontal"
+      Spacing="4">
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding ClearCommand}"
+        Content="Clear"/>
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding Session.RevertCommand}"
+        Content="Revert"/>
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding ApplyPathCommand}"
+        Content="Apply Path"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

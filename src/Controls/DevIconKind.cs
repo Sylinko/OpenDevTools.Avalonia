@@ -47,4 +47,6 @@ internal enum DevIconKind
     Sliders,
     ChevronsRight,
     Dots,
+    AlertTriangle,
+    Pointer,
 }

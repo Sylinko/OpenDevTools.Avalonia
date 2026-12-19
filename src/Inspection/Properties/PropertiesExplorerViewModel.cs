@@ -13,6 +13,10 @@ internal enum PropertiesExplorerMode
 
 internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposable
 {
+    public const double DefaultNameColumnWidth = 160.0;
+    public const double MinNameColumnWidth = 90.0;
+    public const double MaxNameColumnWidth = 360.0;
+
     private readonly Stack<string> _backStack = new();
     private readonly Stack<string> _forwardStack = new();
     private readonly HashSet<PropertyEntryKey> _pinnedKeys;
@@ -102,6 +106,26 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public bool IsDrillInMode => _mode == PropertiesExplorerMode.DrillIn;
 
     public bool IsColumnsMode => _mode == PropertiesExplorerMode.Columns;
+
+    public double NameColumnWidth
+    {
+        get;
+        set
+        {
+            var clamped = Math.Clamp(value, MinNameColumnWidth, MaxNameColumnWidth);
+            if (Math.Abs(field - clamped) < 0.01)
+            {
+                return;
+            }
+
+            field = clamped;
+            RaisePropertyChanged();
+            foreach (var frame in NavigationFrames)
+            {
+                frame.NotifyNameColumnWidthChanged();
+            }
+        }
+    } = DefaultNameColumnWidth;
 
     public string AddressText { get; private set; } = string.Empty;
 

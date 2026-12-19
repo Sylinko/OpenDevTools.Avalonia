@@ -1,0 +1,174 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts.EffectEditorView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:flyouts="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="276"
+  x:DataType="flyouts:EffectEditorViewModel">
+  <StackPanel Spacing="8">
+    <controls:SegmentedControl
+      Classes="stretch"
+      ItemsSource="{Binding ModeOptions}"
+      SelectedOption="{Binding SelectedModeOption, Mode=TwoWay}">
+      <controls:SegmentedControl.ItemTemplate>
+        <DataTemplate x:DataType="flyouts:EffectModeOption">
+          <TextBlock
+            FontSize="11"
+            Text="{Binding Label}"/>
+        </DataTemplate>
+      </controls:SegmentedControl.ItemTemplate>
+    </controls:SegmentedControl>
+
+    <TextBlock
+      Classes="muted" FontSize="11.5"
+      IsVisible="{Binding IsNoneMode}"
+      Text="No effect applied."/>
+
+    <!--  Blur  -->
+    <Grid
+      ColumnDefinitions="58,*,52" ColumnSpacing="6"
+      IsVisible="{Binding IsBlurMode}">
+      <TextBlock
+        Classes="muted" Grid.Column="0"
+        VerticalAlignment="Center" FontSize="11"
+        Text="Radius"/>
+      <Slider
+        Grid.Column="1" VerticalAlignment="Center"
+        LargeChange="5" Maximum="60"
+        Minimum="0" SmallChange="0.5"
+        Value="{Binding Radius, Mode=TwoWay}"/>
+      <controls:CommitTextBox
+        Classes="dev-inline-input" Grid.Column="2"
+        CommitRequested="OnRadiusCommit"
+        CommittedText="{Binding RadiusText, Mode=OneWay}"
+        IsNumericStepEnabled="True"/>
+    </Grid>
+
+    <!--  DropShadow  -->
+    <StackPanel
+      IsVisible="{Binding IsDropShadowMode}"
+      Spacing="5">
+      <Grid
+        ColumnDefinitions="58,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="OffsetX"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="5" Maximum="50"
+          Minimum="-50" SmallChange="0.5"
+          Value="{Binding OffsetX, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnOffsetXCommit"
+          CommittedText="{Binding OffsetXText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="58,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="OffsetY"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="5" Maximum="50"
+          Minimum="-50" SmallChange="0.5"
+          Value="{Binding OffsetY, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnOffsetYCommit"
+          CommittedText="{Binding OffsetYText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="58,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Blur"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="5" Maximum="60"
+          Minimum="0" SmallChange="0.5"
+          Value="{Binding BlurRadius, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnBlurRadiusCommit"
+          CommittedText="{Binding BlurRadiusText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="58,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Opacity"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.1" Maximum="1"
+          Minimum="0" SmallChange="0.01"
+          Value="{Binding Opacity, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnOpacityCommit"
+          CommittedText="{Binding OpacityText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="58,Auto,*" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Color"/>
+        <Button
+          Grid.Column="1" MinWidth="0"
+          MinHeight="0" Padding="0"
+          Background="Transparent" BorderThickness="0"
+          Click="OnColorSwatchClick" Cursor="Hand"
+          ToolTip.Tip="Pick shadow color">
+          <Border
+            Width="18" Height="18"
+            Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+            BorderBrush="{DynamicResource DevBorderBrush}"
+            BorderThickness="1" ClipToBounds="True"
+            CornerRadius="3">
+            <Border Background="{Binding ShadowColorBrush}"/>
+          </Border>
+        </Button>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnColorHexCommit"
+          CommittedText="{Binding ShadowColorHex, Mode=OneWay}"/>
+      </Grid>
+    </StackPanel>
+
+    <!--  Custom / DropShadowDirectionEffect  -->
+    <StackPanel
+      IsVisible="{Binding IsCustomMode}"
+      Spacing="6">
+      <TextBlock
+        Classes="muted" FontSize="11.5"
+        TextWrapping="Wrap">
+        <Run Text="Custom effect: "/>
+        <Run
+          FontWeight="SemiBold"
+          Text="{Binding CustomTypeName}"/>
+        <Run Text=". Preserved untouched until you switch modes."/>
+      </TextBlock>
+      <Button
+        Classes="dev-small-btn" HorizontalAlignment="Left"
+        Command="{Binding DrillInCommand}"
+        Content="Drill In Properties"/>
+    </StackPanel>
+
+    <!--  Footer  -->
+    <StackPanel
+      HorizontalAlignment="Right" Orientation="Horizontal"
+      Spacing="4">
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding Session.RevertCommand}"
+        Content="Revert"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

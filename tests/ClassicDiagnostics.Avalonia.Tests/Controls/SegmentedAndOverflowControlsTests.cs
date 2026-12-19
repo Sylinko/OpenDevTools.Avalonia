@@ -188,24 +188,28 @@ public class SegmentedAndOverflowControlsTests
     }
 
     [Test]
-    public void PropertyRowEditorHost_ClampsWidthToMaxEditorWidth()
+    public void PropertyValueRowPanel_ClampsWidthToMaxValueWidth()
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
             var inner = new Border { Height = 20, HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Stretch };
-            var host = new PropertyRowEditorHost
+            var actions = new Border { Width = 50, Height = 20, HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Left };
+            var panel = new PropertyValueRowPanel
             {
-                MaxEditorWidth = 300,
-                Child = inner,
+                MaxValueWidth = 300,
+                MinActionsWidth = 60,
+                ColumnSpacing = 6,
+                Children = { inner, actions },
             };
 
-            host.Measure(new Size(600, 24));
-            host.Arrange(new Rect(0, 0, 600, 24));
+            panel.Measure(new Size(600, 24));
+            panel.Arrange(new Rect(0, 0, 600, 24));
             Assert.That(inner.Bounds.Width, Is.EqualTo(300));
+            Assert.That(actions.Bounds.Left, Is.EqualTo(306));
 
-            host.Measure(new Size(180, 24));
-            host.Arrange(new Rect(0, 0, 180, 24));
-            Assert.That(inner.Bounds.Width, Is.EqualTo(180));
+            panel.Measure(new Size(220, 24));
+            panel.Arrange(new Rect(0, 0, 220, 24));
+            Assert.That(inner.Bounds.Width, Is.EqualTo(154));
         });
     }
 }

@@ -5,7 +5,6 @@
   Title="Native DevTools Reborn in Avalonia 12" x:DataType="views:DevToolsShellViewModel">
   <Window.Styles>
     <SimpleTheme/>
-    <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Simple/Simple.xaml"/>
     <StyleInclude Source="avares://ClassicDiagnostics.Avalonia/Assets/Theme.axaml"/>
     <StyleInclude Source="avares://ClassicDiagnostics.Avalonia/Controls/FilterTextBox.axaml"/>
   </Window.Styles>
@@ -14,6 +13,7 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://ClassicDiagnostics.Avalonia/Assets/ControlThemes.axaml"/>
+        <ResourceInclude Source="avares://ClassicDiagnostics.Avalonia/Controls/FontFamilyPicker.axaml"/>
         <ResourceInclude Source="avares://ClassicDiagnostics.Avalonia/Controls/ThicknessEditor.axaml"/>
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
@@ -135,7 +135,6 @@
                     <TextBlock
                       Classes="dev-label" Text="Speed Scale"/>
                     <controls:SegmentedControl
-                      HorizontalAlignment="Left"
                       ItemsSource="{Binding SpeedPresets}"
                       SelectedOption="{Binding SelectedSpeedPreset, Mode=TwoWay}">
                       <controls:SegmentedControl.ItemTemplate>
@@ -284,29 +283,6 @@
             <TextBlock
               FontSize="11"
               Text="{Binding Picker.PointerOverElementName}"/>
-          </StackPanel>
-        </StackPanel>
-
-        <StackPanel
-          DockPanel.Dock="Right" VerticalAlignment="Center"
-          Orientation="Horizontal" Spacing="12">
-          <StackPanel
-            Orientation="Horizontal" Spacing="4">
-            <TextBlock
-              Classes="muted" FontSize="11"
-              Text="Clock:"/>
-            <TextBlock
-              FontSize="11"
-              Text="{Binding ClockChipLabel}"/>
-          </StackPanel>
-          <StackPanel
-            Orientation="Horizontal" Spacing="4">
-            <TextBlock
-              Classes="muted" FontSize="11"
-              Text="Popups:"/>
-            <TextBlock
-              FontSize="11"
-              Text="{Binding PopupFreeze.StatusLabel}"/>
           </StackPanel>
         </StackPanel>
       </DockPanel>

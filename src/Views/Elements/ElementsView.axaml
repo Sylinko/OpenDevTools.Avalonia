@@ -48,11 +48,9 @@
                 </StackPanel>
               </controls:SegmentedControlItem>
             </controls:SegmentedControl>
-            <Border
-              Width="1" Margin="1,4"
-              Background="{DynamicResource DevBorderBrush}"/>
             <ToggleButton
               Classes="dev-icon-btn"
+              Focusable="False"
               IsChecked="{Binding IsSearchOpen, Mode=TwoWay}"
               ToolTip.Tip="Find in tree (Ctrl+F)">
               <controls:DevIcon

@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+
 namespace ClassicDiagnostics.Avalonia.Common;
 
 internal sealed class CompositeDisposable : IDisposable
@@ -14,6 +16,23 @@ internal sealed class CompositeDisposable : IDisposable
         }
 
         _items.Add(item);
+    }
+
+    public void Add(Action onDispose)
+    {
+        Add(new ActionDisposable(onDispose));
+    }
+
+    public void SubscribePropertyChanged(INotifyPropertyChanged source, PropertyChangedEventHandler handler)
+    {
+        source.PropertyChanged += handler;
+        Add(() => source.PropertyChanged -= handler);
+    }
+
+    public void SubscribeCollectionChanged(INotifyCollectionChanged source, NotifyCollectionChangedEventHandler handler)
+    {
+        source.CollectionChanged += handler;
+        Add(() => source.CollectionChanged -= handler);
     }
 
     public void Dispose()

@@ -1,20 +1,28 @@
 using Avalonia.Controls.Primitives;
-using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 
 namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
 
-internal partial class PropertyPaneView : UserControl
+internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 {
-    private PropertyPaneViewModel? _subscribedPane;
+    private const double StickyHeaderHeight = 22.0;
+
+    private ScrollViewer? _listScrollViewer;
+    private bool _isDraggingResizer;
+    private Point _resizerDragStart;
+    private double _resizerStartWidth;
+    private bool _isStickySyncQueued;
 
     public PropertyPaneView()
     {
         InitializeComponent();
+        PropertyList.Loaded += OnPropertyListLoaded;
+        PropertyList.Unloaded += OnPropertyListUnloaded;
     }
-
-    public PropertyPaneViewModel? ViewModel => DataContext as PropertyPaneViewModel;
 
     public void FocusFilterBox()
     {
@@ -22,53 +30,264 @@ internal partial class PropertyPaneView : UserControl
         PaneFilterBox?.SelectAll();
     }
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    protected override void OnViewModelAttached(PropertyPaneViewModel viewModel, CompositeDisposable subscriptions)
     {
-        base.OnAttachedToVisualTree(e);
-        Subscribe(DataContext as PropertyPaneViewModel);
+        viewModel.ScrollToEntryRequested += OnScrollToEntryRequested;
+        subscriptions.Add(() => viewModel.ScrollToEntryRequested -= OnScrollToEntryRequested);
+        subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
+        subscriptions.SubscribeCollectionChanged(viewModel.VisibleEntries, (_, _) => QueueStickyHeaderSync());
+
+        UpdateColumnResizerPosition();
+        QueueStickyHeaderSync();
     }
 
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        base.OnDetachedFromVisualTree(e);
-        Unsubscribe();
+        if (e.PropertyName == nameof(PropertyPaneViewModel.NameColumnWidth))
+        {
+            UpdateColumnResizerPosition();
+        }
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
+    private void OnPropertyListLoaded(object? sender, EventArgs e)
     {
-        base.OnDataContextChanged(e);
-        Subscribe(DataContext as PropertyPaneViewModel);
+        DetachListScrollViewer();
+        _listScrollViewer = PropertyList.FindDescendantOfType<ScrollViewer>();
+        if (_listScrollViewer is not null)
+        {
+            _listScrollViewer.ScrollChanged += OnListScrollChanged;
+        }
+
+        UpdateColumnResizerPosition();
+        QueueStickyHeaderSync();
     }
 
-    private void Subscribe(PropertyPaneViewModel? pane)
+    private void OnPropertyListUnloaded(object? sender, EventArgs e)
     {
-        if (ReferenceEquals(_subscribedPane, pane))
+        DetachListScrollViewer();
+    }
+
+    private void DetachListScrollViewer()
+    {
+        if (_listScrollViewer is null)
         {
             return;
         }
 
-        Unsubscribe();
-        if (pane is not null)
-        {
-            _subscribedPane = pane;
-            pane.ScrollToEntryRequested += OnScrollToEntryRequested;
-        }
+        _listScrollViewer.ScrollChanged -= OnListScrollChanged;
+        _listScrollViewer = null;
     }
 
-    private void Unsubscribe()
+    private void OnListScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        if (_subscribedPane is null)
+        UpdateStickyGroupHeader();
+    }
+
+    private void QueueStickyHeaderSync()
+    {
+        if (_isStickySyncQueued)
         {
             return;
         }
 
-        _subscribedPane.ScrollToEntryRequested -= OnScrollToEntryRequested;
-        _subscribedPane = null;
+        _isStickySyncQueued = true;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                _isStickySyncQueued = false;
+                UpdateStickyGroupHeader();
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    private void UpdateStickyGroupHeader()
+    {
+        if (ViewModel is null || StickyGroupHeader is null || StickyGroupHeaderText is null)
+        {
+            return;
+        }
+
+        var scrollViewer = _listScrollViewer ?? PropertyList.FindDescendantOfType<ScrollViewer>();
+        if (scrollViewer is null || scrollViewer.Offset.Y <= 0.5)
+        {
+            StickyGroupHeader.IsVisible = false;
+            StickyGroupHeader.RenderTransform = null;
+            UpdateColumnResizerPosition();
+            return;
+        }
+
+        string? topGroupTitle = null;
+        var nextHeaderOffset = double.PositiveInfinity;
+        var foundTop = false;
+
+        foreach (var item in PropertyList.GetRealizedContainers().OfType<ListBoxItem>().OrderBy(i => i.TranslatePoint(default, scrollViewer)?.Y ?? double.MaxValue))
+        {
+            if (item.DataContext is not PropertyEntry entry)
+            {
+                continue;
+            }
+
+            var topLeft = item.TranslatePoint(default, scrollViewer);
+            if (topLeft is not { } point)
+            {
+                continue;
+            }
+
+            var bottom = point.Y + item.Bounds.Height;
+            if (!foundTop && bottom > 1.0)
+            {
+                topGroupTitle = entry.GroupHeaderText;
+                foundTop = true;
+                continue;
+            }
+
+            if (foundTop && entry.IsFirstInGroup && point.Y > 0 && point.Y < StickyHeaderHeight)
+            {
+                nextHeaderOffset = point.Y;
+                break;
+            }
+
+            if (point.Y >= StickyHeaderHeight)
+            {
+                break;
+            }
+        }
+
+        if (string.IsNullOrEmpty(topGroupTitle))
+        {
+            StickyGroupHeader.IsVisible = false;
+            StickyGroupHeader.RenderTransform = null;
+        }
+        else
+        {
+            StickyGroupHeaderText.Text = topGroupTitle;
+            StickyGroupHeader.IsVisible = true;
+            StickyGroupHeader.RenderTransform = nextHeaderOffset < StickyHeaderHeight
+                ? new TranslateTransform(0, nextHeaderOffset - StickyHeaderHeight)
+                : null;
+        }
+
+        UpdateColumnResizerPosition();
+    }
+
+    private void UpdateColumnResizerPosition()
+    {
+        if (ColumnResizer is null)
+        {
+            return;
+        }
+
+        var nameWidth = ViewModel?.NameColumnWidth ?? PropertiesExplorerViewModel.DefaultNameColumnWidth;
+        var topMargin = StickyGroupHeader?.IsVisible == true ? StickyHeaderHeight : 0.0;
+        // Align the 7px hit strip centered over the 6px gap between Name (x = 6 + nameWidth) and Value.
+        ColumnResizer.Margin = new Thickness(6.0 + nameWidth - 0.5, topMargin, 0, 0);
+    }
+
+    private void OnStickyGroupHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { } pane || StickyGroupHeader is null)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(StickyGroupHeader).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var groups = pane.GetVisibleGroups();
+        if (groups.Count == 0)
+        {
+            return;
+        }
+
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (var (title, count, firstEntry) in groups)
+        {
+            var captured = firstEntry;
+            var menuItem = new MenuItem
+            {
+                Header = $"{title} ({count})",
+            };
+            menuItem.Click += (_, _) =>
+            {
+                PropertyList.ScrollIntoView(captured);
+                QueueStickyHeaderSync();
+            };
+            menu.Items.Add(menuItem);
+        }
+
+        menu.ShowAt(StickyGroupHeader);
+        e.Handled = true;
+    }
+
+    private void OnColumnResizerPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { } pane || ColumnResizer is null)
+        {
+            return;
+        }
+
+        if (!e.GetCurrentPoint(ColumnResizer).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (e.ClickCount == 2)
+        {
+            pane.NameColumnWidth = PropertiesExplorerViewModel.DefaultNameColumnWidth;
+            e.Handled = true;
+            return;
+        }
+
+        _isDraggingResizer = true;
+        _resizerDragStart = e.GetPosition(this);
+        _resizerStartWidth = pane.NameColumnWidth;
+        ColumnResizer.Classes.Add("dragging");
+        e.Pointer.Capture(ColumnResizer);
+        e.Handled = true;
+    }
+
+    private void OnColumnResizerPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_isDraggingResizer || ViewModel is not { } pane)
+        {
+            return;
+        }
+
+        var deltaX = e.GetPosition(this).X - _resizerDragStart.X;
+        pane.NameColumnWidth = _resizerStartWidth + deltaX;
+        e.Handled = true;
+    }
+
+    private void OnColumnResizerPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_isDraggingResizer || ColumnResizer is null)
+        {
+            return;
+        }
+
+        _isDraggingResizer = false;
+        ColumnResizer.Classes.Remove("dragging");
+        e.Pointer.Capture(null);
+        e.Handled = true;
+    }
+
+    private void OnColumnResizerPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (!_isDraggingResizer || ColumnResizer is null)
+        {
+            return;
+        }
+
+        _isDraggingResizer = false;
+        ColumnResizer.Classes.Remove("dragging");
     }
 
     private void OnScrollToEntryRequested(object? sender, PropertyEntry entry)
     {
         PropertyList?.ScrollIntoView(entry);
+        QueueStickyHeaderSync();
     }
 
     private void OnPropertyListDoubleTapped(object? sender, TappedEventArgs e)
@@ -117,7 +336,7 @@ internal partial class PropertyPaneView : UserControl
         }
 
         return source.GetSelfAndVisualAncestors().Any(v =>
-            v is TextBox or CheckBox or ComboBox or Button or ToggleButton);
+            v is TextBox or CheckBox or ComboBox or Button or ToggleButton or AutoCompleteBox or Controls.FontFamilyPicker);
     }
 
     private static PropertyEntry? FindEntryFromSource(Visual? source)
@@ -127,10 +346,5 @@ internal partial class PropertyPaneView : UserControl
             .OfType<ListBoxItem>()
             .Select(item => item.DataContext as PropertyEntry)
             .FirstOrDefault(e => e is not null);
-    }
-
-    private void InitializeComponent()
-    {
-        AvaloniaXamlLoader.Load(this);
     }
 }

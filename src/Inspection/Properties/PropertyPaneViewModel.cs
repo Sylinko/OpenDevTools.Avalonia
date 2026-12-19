@@ -264,9 +264,54 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
     }
 
+    public double NameColumnWidth
+    {
+        get => _explorer.NameColumnWidth;
+        set => _explorer.NameColumnWidth = value;
+    }
+
+    public void NotifyNameColumnWidthChanged()
+    {
+        RaisePropertyChanged(nameof(NameColumnWidth));
+    }
+
     public void NotifyExplorerModeChanged()
     {
         RaisePropertyChanged(nameof(ShowPaneHeader));
+    }
+
+    public IReadOnlyList<(string Title, int Count, PropertyEntry FirstEntry)> GetVisibleGroups()
+    {
+        var groups = new List<(string Title, int Count, PropertyEntry FirstEntry)>();
+        string? currentTitle = null;
+        var currentCount = 0;
+        PropertyEntry? firstEntry = null;
+
+        foreach (var entry in VisibleEntries)
+        {
+            if (entry.IsFirstInGroup || !string.Equals(entry.GroupHeaderText, currentTitle, StringComparison.Ordinal))
+            {
+                if (currentTitle is not null && firstEntry is not null)
+                {
+                    groups.Add((currentTitle, currentCount, firstEntry));
+                }
+
+                currentTitle = entry.GroupHeaderText;
+                currentCount = 1;
+                firstEntry = entry;
+            }
+            else
+            {
+                currentCount++;
+            }
+        }
+
+        if (currentTitle is not null && firstEntry is not null)
+        {
+            groups.Add((currentTitle, currentCount, firstEntry));
+        }
+
+        return groups;
     }
 
     public void RefreshPinnedStatesAndGroup()

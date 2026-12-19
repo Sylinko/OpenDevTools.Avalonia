@@ -304,8 +304,8 @@ internal static class TypeInstantiationCatalog
             Add(typeof(BackEaseOut), "BackEaseOut");
             Add(typeof(BounceEaseOut), "BounceEaseOut");
             Add(typeof(ElasticEaseOut), "ElasticEaseOut");
-            Add(typeof(SplineEasing), "SplineEasing");
-            Add(typeof(SpringEasing), "SpringEasing");
+            Add(typeof(SplineEasing), "SplineEasing", static () => new SplineEasing { X1 = 0.25, Y1 = 0.1, X2 = 0.25, Y2 = 1.0 });
+            Add(typeof(SpringEasing), "SpringEasing", static () => new SpringEasing { Mass = 1.0, Stiffness = 200.0, Damping = 15.0, InitialVelocity = 0.0 });
         }
         else if (targetType == typeof(Control))
         {

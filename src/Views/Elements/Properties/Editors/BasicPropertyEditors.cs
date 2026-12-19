@@ -71,13 +71,12 @@ internal sealed class DefaultObjectSummaryEditorProvider : IPropertyEditorProvid
 
     public bool CanEdit(PropertyEntry entry) => true;
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var panel = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 5,
             VerticalAlignment = VerticalAlignment.Center,
         };
 
@@ -87,6 +86,7 @@ internal sealed class DefaultObjectSummaryEditorProvider : IPropertyEditorProvid
             Height = 11,
             CornerRadius = new CornerRadius(2),
             BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 6, 0),
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = entry.HasColorPreview,
             Background = entry.ColorPreviewBrush,
@@ -100,6 +100,7 @@ internal sealed class DefaultObjectSummaryEditorProvider : IPropertyEditorProvid
             FontSize = 11.5,
             Text = entry.SummaryText,
             Opacity = entry.IsUnset ? 0.65 : 1.0,
+            Margin = entry.HasColorPreview ? default : new Thickness(6, 0, 0, 0),
         };
         ToolTipAssist.SetShowWhenTrimmed(text, true);
         ToolTipAssist.SetTrimmedTip(text, entry.ValueToolTip);
@@ -111,6 +112,7 @@ internal sealed class DefaultObjectSummaryEditorProvider : IPropertyEditorProvid
         {
             swatch.IsVisible = entry.HasColorPreview;
             swatch.Background = entry.ColorPreviewBrush;
+            text.Margin = entry.HasColorPreview ? default : new Thickness(6, 0, 0, 0);
             text.Text = entry.SummaryText;
             text.Opacity = entry.IsUnset ? 0.65 : 1.0;
             ToolTipAssist.SetTrimmedTip(text, entry.ValueToolTip);
@@ -131,7 +133,7 @@ internal sealed class BoolPropertyEditorProvider : IPropertyEditorProvider
         return effective == typeof(bool) && entry.Kind != PropertyEntryKind.InterfaceInfo;
     }
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var isNullable = Nullable.GetUnderlyingType(entry.DeclaredType) is not null;
@@ -200,7 +202,7 @@ internal sealed class EnumPropertyEditorProvider : IPropertyEditorProvider
         return effective.IsEnum && !effective.IsDefined(typeof(FlagsAttribute), inherit: false);
     }
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var underlying = Nullable.GetUnderlyingType(entry.DeclaredType);
@@ -224,20 +226,44 @@ internal sealed class EnumPropertyEditorProvider : IPropertyEditorProvider
             ItemsSource = items,
             IsEnabled = !entry.IsReadOnly,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemTemplate = new FuncDataTemplate<object>((item, _) => new TextBlock
+            ItemTemplate = new FuncDataTemplate<object?>((item, _) => new TextBlock
             {
-                Text = ReferenceEquals(item, NullSentinel) ? "(null)" : item.ToString() ?? string.Empty,
+                Text = item is null ? string.Empty
+                    : ReferenceEquals(item, NullSentinel) ? "(null)"
+                    : item.ToString() ?? string.Empty,
                 FontSize = 11.5,
             }),
         };
 
         var isSyncing = false;
+        object? customEnumValue = null;
+
         void SyncFromEntry()
         {
             isSyncing = true;
             try
             {
-                combo.SelectedItem = entry.Value ?? (isNullable ? NullSentinel : null);
+                var current = entry.Value;
+                if (current is null)
+                {
+                    combo.SelectedItem = isNullable ? NullSentinel : null;
+                    return;
+                }
+
+                if (!items.Contains(current))
+                {
+                    if (customEnumValue is not null)
+                    {
+                        items.Remove(customEnumValue);
+                    }
+
+                    customEnumValue = current;
+                    items.Add(current);
+                    combo.ItemsSource = null;
+                    combo.ItemsSource = items;
+                }
+
+                combo.SelectedItem = current;
             }
             finally
             {
@@ -281,7 +307,7 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
         return effective.IsEnum && effective.IsDefined(typeof(FlagsAttribute), inherit: false);
     }
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var underlying = Nullable.GetUnderlyingType(entry.DeclaredType);
@@ -311,7 +337,8 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
 
         button.Click += (_, _) =>
         {
-            var panel = new StackPanel { Spacing = 4, MinWidth = 180 };
+            var session = new PropertyEditSession(context);
+            var panel = new StackPanel { Spacing = 4, MinWidth = 196 };
             var checkBoxes = new List<(CheckBox Box, ulong Bits)>();
             var isUpdating = false;
 
@@ -320,10 +347,28 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
                 return entry.Value is { } v ? Convert.ToUInt64(v) : 0UL;
             }
 
+            void SyncCheckBoxes()
+            {
+                isUpdating = true;
+                try
+                {
+                    var activeBits = ReadCurrentBits();
+                    foreach (var (cb, bits) in checkBoxes)
+                    {
+                        cb.IsChecked = (activeBits & bits) == bits;
+                    }
+                }
+                finally
+                {
+                    isUpdating = false;
+                }
+            }
+
             void WriteBits(ulong bits)
             {
                 var typed = ConvertToEnum(enumType, bits);
-                context.CommitValue(typed);
+                session.Commit(typed);
+                SyncCheckBoxes();
             }
 
             var currentBits = ReadCurrentBits();
@@ -356,30 +401,46 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
                 panel.Children.Add(cb);
             }
 
+            var actions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+                Margin = new Thickness(0, 4, 0, 0),
+            };
+
             var clearButton = new Button
             {
                 Classes = { "dev-small-btn" },
                 Content = "Clear All",
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 4, 0, 0),
             };
-            clearButton.Click += (_, _) =>
+            clearButton.Click += (_, _) => WriteBits(0UL);
+            actions.Children.Add(clearButton);
+
+            if (underlying is not null)
             {
-                isUpdating = true;
-                try
+                var nullButton = new Button
                 {
-                    WriteBits(0UL);
-                    foreach (var (cb, _) in checkBoxes)
-                    {
-                        cb.IsChecked = false;
-                    }
-                }
-                finally
+                    Classes = { "dev-small-btn" },
+                    Content = "Set (null)",
+                };
+                nullButton.Click += (_, _) =>
                 {
-                    isUpdating = false;
-                }
+                    session.Commit(null);
+                    SyncCheckBoxes();
+                };
+                actions.Children.Add(nullButton);
+            }
+
+            var revertButton = new Button
+            {
+                Classes = { "dev-small-btn" },
+                Content = "Revert",
+                Command = session.RevertCommand,
             };
-            panel.Children.Add(clearButton);
+            session.Reverted += (_, _) => SyncCheckBoxes();
+            actions.Children.Add(revertButton);
+
+            panel.Children.Add(actions);
 
             var flyout = new Flyout
             {

@@ -1,21 +1,13 @@
-using Avalonia.Markup.Xaml;
 using ClassicDiagnostics.Avalonia.Controls;
 using ClassicDiagnostics.Avalonia.Inspection.Styles;
 
 namespace ClassicDiagnostics.Avalonia.Views.Elements;
 
-internal partial class StylesView : UserControl
+internal partial class StylesView : DevUserControl<ElementStylesViewModel>
 {
     public StylesView()
     {
         InitializeComponent();
-    }
-
-    private ElementStylesViewModel? ViewModel => DataContext as ElementStylesViewModel;
-
-    private void InitializeComponent()
-    {
-        AvaloniaXamlLoader.Load(this);
     }
 
     private void OnAddClassKeyDown(object? sender, KeyEventArgs e)

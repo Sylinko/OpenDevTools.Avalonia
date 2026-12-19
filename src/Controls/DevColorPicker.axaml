@@ -1,0 +1,183 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Controls.DevColorPicker" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  Width="256" x:DataType="controls:DevColorPickerViewModel">
+  <StackPanel Spacing="8">
+    <!--  2D HSV Saturation / Value Canvas  -->
+    <controls:ColorSpectrumCanvas
+      Height="132" CornerRadius="5"
+      Hue="{Binding Hue, Mode=TwoWay}"
+      Saturation="{Binding Saturation, Mode=TwoWay}"
+      Value="{Binding Value, Mode=TwoWay}"/>
+
+    <!--  Before/After Comparison Swatch + Hue / Alpha Sliders  -->
+    <Grid
+      ColumnDefinitions="32,*" ColumnSpacing="8">
+      <Border
+        Grid.Column="0" Width="30"
+        Height="30" VerticalAlignment="Center"
+        Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" ClipToBounds="True"
+        CornerRadius="5">
+        <Grid ColumnDefinitions="*,*">
+          <Button
+            Grid.Column="0" MinWidth="0"
+            MinHeight="0" Padding="0"
+            HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+            Background="{Binding OriginalBrush}"
+            BorderThickness="0"
+            Command="{Binding RevertCommand}"
+            CornerRadius="0" Cursor="Hand"
+            ToolTip.Tip="{Binding OriginalTooltip}"/>
+          <Border
+            Grid.Column="1"
+            Background="{Binding CurrentBrush}"/>
+        </Grid>
+      </Border>
+
+      <StackPanel
+        Grid.Column="1" VerticalAlignment="Center"
+        Spacing="4">
+        <controls:ColorChannelSlider
+          Kind="Hue"
+          Value="{Binding Hue, Mode=TwoWay}"/>
+        <controls:ColorChannelSlider
+          BaseColor="{Binding BaseOpaqueColor}"
+          Kind="Alpha"
+          Value="{Binding Alpha, Mode=TwoWay}"/>
+      </StackPanel>
+    </Grid>
+
+    <!--  Format Switcher  -->
+    <controls:SegmentedControl
+      Classes="stretch"
+      SelectedOption="{Binding InputFormat, Mode=TwoWay}">
+      <controls:SegmentedControlItem
+        Content="HEX"
+        Value="{x:Static controls:ColorInputFormat.Hex}"/>
+      <controls:SegmentedControlItem
+        Content="RGB"
+        Value="{x:Static controls:ColorInputFormat.Rgb}"/>
+      <controls:SegmentedControlItem
+        Content="HSL"
+        Value="{x:Static controls:ColorInputFormat.Hsl}"/>
+    </controls:SegmentedControl>
+
+    <!--  HEX Input  -->
+    <Grid
+      ColumnDefinitions="*,Auto" ColumnSpacing="4"
+      IsVisible="{Binding IsHexFormat}">
+      <controls:CommitTextBox
+        Name="HexBox" Classes="dev-inline-input"
+        Grid.Column="0" CommitRequested="OnHexCommitRequested"
+        CommittedText="{Binding HexText, Mode=OneWay}"/>
+      <Button
+        Classes="dev-icon-btn" Grid.Column="1"
+        Width="22" Height="22"
+        Click="OnCopyHexClick" ToolTip.Tip="Copy HEX">
+        <controls:DevIcon
+          Kind="Copy" Size="11"/>
+      </Button>
+    </Grid>
+
+    <!--  RGB / HSL Channel Inputs  -->
+    <Grid
+      ColumnDefinitions="*,*,*,*" ColumnSpacing="4"
+      IsVisible="{Binding IsChannelFormat}">
+      <StackPanel
+        Grid.Column="0" Spacing="1">
+        <controls:CommitTextBox
+          Classes="dev-inline-input" CommitRequested="OnChannel1CommitRequested"
+          CommittedText="{Binding Channel1Text, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+        <TextBlock
+          Classes="muted" HorizontalAlignment="Center"
+          FontSize="9.5"
+          Text="{Binding Channel1Label}"/>
+      </StackPanel>
+      <StackPanel
+        Grid.Column="1" Spacing="1">
+        <controls:CommitTextBox
+          Classes="dev-inline-input" CommitRequested="OnChannel2CommitRequested"
+          CommittedText="{Binding Channel2Text, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+        <TextBlock
+          Classes="muted" HorizontalAlignment="Center"
+          FontSize="9.5"
+          Text="{Binding Channel2Label}"/>
+      </StackPanel>
+      <StackPanel
+        Grid.Column="2" Spacing="1">
+        <controls:CommitTextBox
+          Classes="dev-inline-input" CommitRequested="OnChannel3CommitRequested"
+          CommittedText="{Binding Channel3Text, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+        <TextBlock
+          Classes="muted" HorizontalAlignment="Center"
+          FontSize="9.5"
+          Text="{Binding Channel3Label}"/>
+      </StackPanel>
+      <StackPanel
+        Grid.Column="3" Spacing="1">
+        <controls:CommitTextBox
+          Classes="dev-inline-input" CommitRequested="OnAlphaChannelCommitRequested"
+          CommittedText="{Binding AlphaChannelText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+        <TextBlock
+          Classes="muted" HorizontalAlignment="Center"
+          FontSize="9.5"
+          Text="{Binding AlphaChannelLabel}"/>
+      </StackPanel>
+    </Grid>
+
+    <!--  Preset Swatch Palette (16 swatches, 8 per row)  -->
+    <ItemsControl ItemsSource="{Binding Presets}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <UniformGrid Columns="8"/>
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="controls:ColorPresetSwatch">
+          <Button
+            Width="22" Height="18"
+            MinWidth="0" MinHeight="0"
+            Margin="0,0,0,4" Padding="0"
+            HorizontalAlignment="Center" Background="Transparent"
+            BorderThickness="0"
+            Command="{Binding $parent[controls:DevColorPicker].ViewModel.SelectPresetCommand}"
+            CommandParameter="{Binding}"
+            Cursor="Hand"
+            ToolTip.Tip="{Binding Hex}">
+            <Border
+              Width="22" Height="18"
+              Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+              BorderBrush="{DynamicResource DevBorderBrush}"
+              BorderThickness="1" ClipToBounds="True"
+              CornerRadius="3">
+              <Border Background="{Binding Brush}"/>
+            </Border>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!--  Optional Footer Actions  -->
+    <StackPanel
+      HorizontalAlignment="Right"
+      IsVisible="{Binding ShowFooter}"
+      Orientation="Horizontal" Spacing="4">
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding RevertCommand}"
+        Content="Revert"
+        IsEnabled="{Binding HasChanged}"/>
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding SetNullCommand}"
+        Content="Set (null)"
+        IsVisible="{Binding CanSetNull}"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

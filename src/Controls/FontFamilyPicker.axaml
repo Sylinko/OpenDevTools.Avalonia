@@ -1,0 +1,67 @@
+<ResourceDictionary
+  xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls" xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties">
+  <ControlTheme
+    x:Key="{x:Type controls:FontFamilyPicker}"
+    TargetType="controls:FontFamilyPicker">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate TargetType="controls:FontFamilyPicker">
+        <AutoCompleteBox
+          Name="PART_AutoCompleteBox" Height="22"
+          MinHeight="22" Padding="6,0"
+          FilterMode="Custom" FontSize="11.5"
+          MaxDropDownHeight="260" MinimumPopulateDelay="0"
+          MinimumPrefixLength="0" PlaceholderText="Default font">
+          <AutoCompleteBox.ItemTemplate>
+            <DataTemplate x:DataType="props:FontFamilyCatalog+Item">
+              <Border
+                MinHeight="34" Padding="6,4"
+                Background="Transparent"
+                ToolTip.Tip="{Binding ToolTip}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock
+                    Grid.Column="0" VerticalAlignment="Center"
+                    FontFamily="{Binding PreviewFontFamily}"
+                    FontSize="13.5" MaxLines="1"
+                    Text="{Binding DisplayName}"
+                    TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                  <controls:DevIcon
+                    Grid.Column="1" Margin="4,0,0,0"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevWarnBrush}"
+                    IsVisible="{Binding HasWarning}"
+                    Kind="AlertTriangle" Size="11"/>
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </AutoCompleteBox.ItemTemplate>
+          <AutoCompleteBox.InnerRightContent>
+            <StackPanel
+              Margin="0,0,2,0" VerticalAlignment="Center"
+              Orientation="Horizontal" Spacing="1">
+              <Button
+                Name="PART_ClearButton" Classes="dev-icon-btn"
+                Width="16" Height="16"
+                Command="{Binding $parent[controls:FontFamilyPicker].ResetCommand}"
+                Focusable="False"
+                IsVisible="{Binding $parent[controls:FontFamilyPicker].HasExplicitFontFamily}"
+                ToolTip.Tip="Reset font family">
+                <controls:DevIcon
+                  Kind="Close" Size="10"/>
+              </Button>
+              <Button
+                Classes="dev-icon-btn" Width="16"
+                Height="16"
+                Command="{Binding $parent[controls:FontFamilyPicker].ExpandCommand}"
+                Focusable="False" ToolTip.Tip="Browse installed fonts">
+                <controls:DevIcon
+                  Kind="ChevronDown" Size="10"/>
+              </Button>
+            </StackPanel>
+          </AutoCompleteBox.InnerRightContent>
+        </AutoCompleteBox>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+</ResourceDictionary>

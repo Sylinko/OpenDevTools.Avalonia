@@ -11,8 +11,10 @@ internal sealed class PropertyRowEditorHost : Decorator
     public static readonly StyledProperty<PropertiesExplorerViewModel?> ExplorerProperty =
         AvaloniaProperty.Register<PropertyRowEditorHost, PropertiesExplorerViewModel?>(nameof(Explorer));
 
-    public static readonly StyledProperty<double> MaxEditorWidthProperty =
-        AvaloniaProperty.Register<PropertyRowEditorHost, double>(nameof(MaxEditorWidth), 340.0);
+    public static readonly DirectProperty<PropertyRowEditorHost, Control?> ActionControlProperty =
+        AvaloniaProperty.RegisterDirect<PropertyRowEditorHost, Control?>(
+            nameof(ActionControl),
+            o => o.ActionControl);
 
     public PropertyEntry? Entry
     {
@@ -26,38 +28,14 @@ internal sealed class PropertyRowEditorHost : Decorator
         set => SetValue(ExplorerProperty, value);
     }
 
-    public double MaxEditorWidth
+    public Control? ActionControl
     {
-        get => GetValue(MaxEditorWidthProperty);
-        set => SetValue(MaxEditorWidthProperty, value);
+        get;
+        private set => SetAndRaise(ActionControlProperty, ref field, value);
     }
 
-    protected override Size MeasureOverride(Size availableSize)
-    {
-        if (Child is not { } child)
-        {
-            return default;
-        }
-
-        var maxWidth = MaxEditorWidth;
-        var constrainedWidth = double.IsInfinity(availableSize.Width)
-            ? maxWidth
-            : Math.Min(availableSize.Width, maxWidth);
-        child.Measure(new Size(Math.Max(0, constrainedWidth), availableSize.Height));
-        return new Size(Math.Min(child.DesiredSize.Width, constrainedWidth), child.DesiredSize.Height);
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        if (Child is { } child)
-        {
-            var maxWidth = MaxEditorWidth;
-            var width = Math.Min(finalSize.Width, maxWidth);
-            child.Arrange(new Rect(0, 0, Math.Max(0, width), finalSize.Height));
-        }
-
-        return finalSize;
-    }
+    private IPropertyEditorProvider? _currentProvider;
+    private PropertyEntry? _subscribedEntry;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -65,6 +43,7 @@ internal sealed class PropertyRowEditorHost : Decorator
 
         if (change.Property == EntryProperty || change.Property == ExplorerProperty)
         {
+            UpdateEntrySubscription();
             RebuildEditor();
         }
     }
@@ -72,6 +51,7 @@ internal sealed class PropertyRowEditorHost : Decorator
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        UpdateEntrySubscription();
         if (Child is null)
         {
             RebuildEditor();
@@ -81,7 +61,59 @@ internal sealed class PropertyRowEditorHost : Decorator
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        DetachEntrySubscription();
+        _currentProvider = null;
         Child = null;
+        ActionControl = null;
+    }
+
+    private void UpdateEntrySubscription()
+    {
+        DetachEntrySubscription();
+
+        if (Entry is { } entry && ShouldWatchRuntimeType(entry))
+        {
+            _subscribedEntry = entry;
+            entry.PropertyChanged += OnWatchedEntryPropertyChanged;
+        }
+    }
+
+    private void DetachEntrySubscription()
+    {
+        if (_subscribedEntry is null)
+        {
+            return;
+        }
+
+        _subscribedEntry.PropertyChanged -= OnWatchedEntryPropertyChanged;
+        _subscribedEntry = null;
+    }
+
+    private void OnWatchedEntryPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(PropertyEntry.Value))
+        {
+            return;
+        }
+
+        var explorer = Explorer ?? this.FindAncestorOfType<PropertiesView>()?.ViewModel;
+        if (Entry is not { } entry || explorer is null)
+        {
+            return;
+        }
+
+        var nextProvider = explorer.EditorRegistry.Resolve(entry);
+        if (!ReferenceEquals(nextProvider, _currentProvider))
+        {
+            RebuildEditor();
+        }
+    }
+
+    private static bool ShouldWatchRuntimeType(PropertyEntry entry)
+    {
+        return entry.DeclaredType == typeof(object) ||
+            entry.DeclaredType.IsInterface ||
+            entry.DeclaredType.IsAbstract;
     }
 
     private void RebuildEditor()
@@ -89,11 +121,14 @@ internal sealed class PropertyRowEditorHost : Decorator
         var explorer = Explorer ?? this.FindAncestorOfType<PropertiesView>()?.ViewModel;
         if (Entry is not { } entry || explorer is null)
         {
+            _currentProvider = null;
             Child = null;
+            ActionControl = null;
             return;
         }
 
         var provider = explorer.EditorRegistry.Resolve(entry);
+        _currentProvider = provider;
         var context = new PropertyEditorContext(
             entry,
             explorer,
@@ -110,6 +145,8 @@ internal sealed class PropertyRowEditorHost : Decorator
                 return (success, error);
             });
 
-        Child = provider.CreateInlineView(context);
+        var editor = provider.CreateInlineEditor(context);
+        Child = editor.ValueControl;
+        ActionControl = editor.ActionControl;
     }
 }

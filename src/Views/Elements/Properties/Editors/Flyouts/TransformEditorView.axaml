@@ -1,0 +1,374 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts.TransformEditorView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:flyouts="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="286"
+  x:DataType="flyouts:TransformEditorViewModel">
+  <StackPanel Spacing="8">
+    <Grid
+      ColumnDefinitions="54,*" ColumnSpacing="6">
+      <TextBlock
+        Classes="muted" Grid.Column="0"
+        VerticalAlignment="Center" FontSize="11"
+        Text="Type"/>
+      <ComboBox
+        Classes="dev-inline-combo" Grid.Column="1"
+        HorizontalAlignment="Stretch"
+        ItemsSource="{Binding ModeOptions}"
+        SelectedItem="{Binding SelectedModeOption, Mode=TwoWay}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="flyouts:TransformModeOption">
+            <TextBlock
+              FontSize="11.5"
+              Text="{Binding Label}"/>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+
+    <TextBlock
+      Classes="muted" FontSize="11.5"
+      IsVisible="{Binding IsNoneMode}"
+      Text="No transform applied."/>
+
+    <!--  Translate  -->
+    <StackPanel
+      IsVisible="{Binding IsTranslateMode}"
+      Spacing="6">
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="X"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="10" Maximum="300"
+          Minimum="-300" SmallChange="1"
+          Value="{Binding TranslateX, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnTranslateXCommit"
+          CommittedText="{Binding TranslateXText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Y"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="10" Maximum="300"
+          Minimum="-300" SmallChange="1"
+          Value="{Binding TranslateY, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnTranslateYCommit"
+          CommittedText="{Binding TranslateYText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Button
+        Classes="dev-small-btn" HorizontalAlignment="Right"
+        Command="{Binding ResetTranslateCommand}"
+        Content="Reset (0, 0)"/>
+    </StackPanel>
+
+    <!--  Rotate  -->
+    <StackPanel
+      IsVisible="{Binding IsRotateMode}"
+      Spacing="6">
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Angle"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="15" Maximum="360"
+          Minimum="-360" SmallChange="1"
+          Value="{Binding Angle, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnAngleCommit"
+          CommittedText="{Binding AngleText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="CenterX"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="10" Maximum="200"
+          Minimum="-200" SmallChange="1"
+          Value="{Binding CenterX, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnCenterXCommit"
+          CommittedText="{Binding CenterXText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="CenterY"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="10" Maximum="200"
+          Minimum="-200" SmallChange="1"
+          Value="{Binding CenterY, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnCenterYCommit"
+          CommittedText="{Binding CenterYText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <UniformGrid Rows="1">
+        <Button
+          Classes="dev-small-btn" Margin="0,0,1.5,0"
+          Padding="2,2" HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Center"
+          Command="{Binding SetAnglePresetCommand}"
+          CommandParameter="-180" Content="-180°"
+          FontSize="10.5"/>
+        <Button
+          Classes="dev-small-btn" Margin="1.5,0"
+          Padding="2,2" HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Center"
+          Command="{Binding SetAnglePresetCommand}"
+          CommandParameter="-90" Content="-90°"
+          FontSize="10.5"/>
+        <Button
+          Classes="dev-small-btn" Margin="1.5,0"
+          Padding="2,2" HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Center"
+          Command="{Binding SetAnglePresetCommand}"
+          CommandParameter="-45" Content="-45°"
+          FontSize="10.5"/>
+        <Button
+          Classes="dev-small-btn" Margin="1.5,0"
+          Padding="2,2" HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Center"
+          Command="{Binding SetAnglePresetCommand}"
+          CommandParameter="0" Content="0°"
+          FontSize="10.5"/>
+        <Button
+          Classes="dev-small-btn" Margin="1.5,0"
+          Padding="2,2" HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Center"
+          Command="{Binding SetAnglePresetCommand}"
+          CommandParameter="45" Content="45°"
+          FontSize="10.5"/>
+        <Button
+          Classes="dev-small-btn" Margin="1.5,0"
+          Padding="2,2" HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Center"
+          Command="{Binding SetAnglePresetCommand}"
+          CommandParameter="90" Content="90°"
+          FontSize="10.5"/>
+        <Button
+          Classes="dev-small-btn" Margin="1.5,0,0,0"
+          Padding="2,2" HorizontalAlignment="Stretch"
+          HorizontalContentAlignment="Center"
+          Command="{Binding SetAnglePresetCommand}"
+          CommandParameter="180" Content="180°"
+          FontSize="10.5"/>
+      </UniformGrid>
+    </StackPanel>
+
+    <!--  Scale  -->
+    <StackPanel
+      IsVisible="{Binding IsScaleMode}"
+      Spacing="6">
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="ScaleX"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.25" Maximum="3"
+          Minimum="-3" SmallChange="0.05"
+          Value="{Binding ScaleX, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnScaleXCommit"
+          CommittedText="{Binding ScaleXText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="ScaleY"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.25" Maximum="3"
+          Minimum="-3" SmallChange="0.05"
+          Value="{Binding ScaleY, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnScaleYCommit"
+          CommittedText="{Binding ScaleYText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <DockPanel LastChildFill="False">
+        <CheckBox
+          DockPanel.Dock="Left" Content="Uniform scale"
+          FontSize="11"
+          IsChecked="{Binding IsUniformScale, Mode=TwoWay}"/>
+        <Button
+          Classes="dev-small-btn" DockPanel.Dock="Right"
+          Command="{Binding ResetScaleCommand}"
+          Content="Reset (1, 1)"/>
+      </DockPanel>
+    </StackPanel>
+
+    <!--  Skew  -->
+    <StackPanel
+      IsVisible="{Binding IsSkewMode}"
+      Spacing="6">
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="AngleX"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="5" Maximum="89"
+          Minimum="-89" SmallChange="1"
+          Value="{Binding SkewAngleX, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnSkewAngleXCommit"
+          CommittedText="{Binding SkewAngleXText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Grid
+        ColumnDefinitions="54,*,52" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="AngleY"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="5" Maximum="89"
+          Minimum="-89" SmallChange="1"
+          Value="{Binding SkewAngleY, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnSkewAngleYCommit"
+          CommittedText="{Binding SkewAngleYText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+      <Button
+        Classes="dev-small-btn" HorizontalAlignment="Right"
+        Command="{Binding ResetSkewCommand}"
+        Content="Reset (0°, 0°)"/>
+    </StackPanel>
+
+    <!--  Matrix  -->
+    <StackPanel
+      IsVisible="{Binding IsMatrixMode}"
+      Spacing="6">
+      <Grid
+        ColumnDefinitions="54,*" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Matrix"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="1"
+          CommitRequested="OnMatrixCommit"
+          CommittedText="{Binding MatrixText, Mode=OneWay}"/>
+      </Grid>
+      <Button
+        Classes="dev-small-btn" HorizontalAlignment="Right"
+        Command="{Binding IdentityMatrixCommand}"
+        Content="Identity"/>
+    </StackPanel>
+
+    <!--  Group  -->
+    <StackPanel
+      IsVisible="{Binding IsGroupMode}"
+      Spacing="6">
+      <ScrollViewer MaxHeight="140">
+        <ItemsControl ItemsSource="{Binding GroupChildren}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="flyouts:TransformGroupChildViewModel">
+              <DockPanel Margin="0,0,0,3">
+                <Button
+                  Classes="dev-icon-btn" DockPanel.Dock="Right"
+                  Width="18" Height="18"
+                  Command="{Binding RemoveCommand}">
+                  <controls:DevIcon
+                    Kind="Trash" Size="10"/>
+                </Button>
+                <TextBlock
+                  VerticalAlignment="Center" FontSize="11.5"
+                  Text="{Binding Summary}"/>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <WrapPanel Orientation="Horizontal">
+        <Button
+          Classes="dev-small-btn" Margin="0,0,4,4"
+          Command="{Binding AddGroupChildCommand}"
+          CommandParameter="Translate" Content="+ Translate"/>
+        <Button
+          Classes="dev-small-btn" Margin="0,0,4,4"
+          Command="{Binding AddGroupChildCommand}"
+          CommandParameter="Rotate" Content="+ Rotate"/>
+        <Button
+          Classes="dev-small-btn" Margin="0,0,4,4"
+          Command="{Binding AddGroupChildCommand}"
+          CommandParameter="Scale" Content="+ Scale"/>
+        <Button
+          Classes="dev-small-btn" Margin="0,0,4,4"
+          Command="{Binding AddGroupChildCommand}"
+          CommandParameter="Skew" Content="+ Skew"/>
+      </WrapPanel>
+    </StackPanel>
+
+    <!--  Custom / TransformOperations  -->
+    <StackPanel
+      IsVisible="{Binding IsCustomMode}"
+      Spacing="6">
+      <TextBlock
+        Classes="muted" FontSize="11.5"
+        TextWrapping="Wrap">
+        <Run Text="Custom transform: "/>
+        <Run
+          FontWeight="SemiBold"
+          Text="{Binding CustomTypeName}"/>
+        <Run Text=" — "/>
+        <Run Text="{Binding CustomSummary}"/>
+      </TextBlock>
+      <Button
+        Classes="dev-small-btn" HorizontalAlignment="Left"
+        Command="{Binding DrillInCommand}"
+        Content="Drill In Properties"/>
+    </StackPanel>
+
+    <!--  Footer  -->
+    <StackPanel
+      HorizontalAlignment="Right" Orientation="Horizontal"
+      Spacing="4">
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding Session.RevertCommand}"
+        Content="Revert"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

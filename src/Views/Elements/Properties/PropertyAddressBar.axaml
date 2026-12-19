@@ -1,16 +1,13 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertyAddressBar"
-  xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties"
-  x:DataType="props:PropertiesExplorerViewModel">
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertyAddressBar" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties" x:DataType="props:PropertiesExplorerViewModel">
 
   <StackPanel Spacing="0">
     <controls:AdaptiveBar
-      Classes="dev-address-bar"
-      CompactThreshold="430">
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+      Classes="dev-address-bar" CompactThreshold="430">
+      <Grid
+        ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
         <!--  Back / Forward / Up Navigation Buttons  -->
         <StackPanel
           Grid.Column="0" VerticalAlignment="Center"
@@ -19,27 +16,29 @@
             Classes="dev-icon-btn"
             Command="{Binding GoBackCommand}"
             ToolTip.Tip="Back (Alt+Left)">
-            <controls:DevIcon Kind="ArrowLeft" Size="12"/>
+            <controls:DevIcon
+              Kind="ArrowLeft" Size="12"/>
           </Button>
           <Button
             Classes="dev-icon-btn"
             Command="{Binding GoForwardCommand}"
             ToolTip.Tip="Forward (Alt+Right)">
-            <controls:DevIcon Kind="ArrowRight" Size="12"/>
+            <controls:DevIcon
+              Kind="ArrowRight" Size="12"/>
           </Button>
           <Button
             Classes="dev-icon-btn"
             Command="{Binding GoUpCommand}"
             ToolTip.Tip="Up (Backspace)">
-            <controls:DevIcon Kind="ArrowUp" Size="12"/>
+            <controls:DevIcon
+              Kind="ArrowUp" Size="12"/>
           </Button>
         </StackPanel>
 
         <!--  Windows Explorer-Style Breadcrumb / Editable Path Box  -->
         <Border
           Classes="dev-address-box" Grid.Column="1"
-          VerticalAlignment="Center"
-          PointerPressed="OnAddressBoxPointerPressed">
+          VerticalAlignment="Center" PointerPressed="OnAddressBoxPointerPressed">
           <Panel>
             <!--  Breadcrumb View  -->
             <DockPanel IsVisible="{Binding !IsEditingAddress}">
@@ -48,25 +47,25 @@
                 Width="18" Height="18"
                 Command="{Binding BeginEditAddressCommand}"
                 ToolTip.Tip="Edit path (Ctrl+L)">
-                <controls:DevIcon Kind="Edit" Size="11"/>
+                <controls:DevIcon
+                  Kind="Edit" Size="11"/>
               </Button>
               <ScrollViewer
-                Classes="dev-compact-scroll"
-                HorizontalScrollBarVisibility="Auto"
+                Classes="dev-compact-scroll" HorizontalScrollBarVisibility="Auto"
                 VerticalScrollBarVisibility="Disabled">
                 <ItemsControl
                   VerticalAlignment="Center"
                   ItemsSource="{Binding Breadcrumbs}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                      <StackPanel Orientation="Horizontal" Spacing="0"/>
+                      <StackPanel
+                        Orientation="Horizontal" Spacing="0"/>
                     </ItemsPanelTemplate>
                   </ItemsControl.ItemsPanel>
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="props:PropertiesExplorerViewModel+AddressBreadcrumbSegment">
                       <StackPanel
-                        VerticalAlignment="Center"
-                        Orientation="Horizontal">
+                        VerticalAlignment="Center" Orientation="Horizontal">
                         <TextBlock
                           Classes="muted" Margin="2,0"
                           VerticalAlignment="Center" FontSize="11"
@@ -86,13 +85,11 @@
 
             <!--  Editable Text Path Input  -->
             <TextBox
-              x:Name="AddressTextBox"
-              Classes="dev-inline-input"
+              x:Name="AddressTextBox" Classes="dev-inline-input"
               Height="20" MinHeight="20"
               Background="Transparent" BorderThickness="0"
               IsVisible="{Binding IsEditingAddress}"
-              KeyDown="OnAddressTextBoxKeyDown"
-              LostFocus="OnAddressTextBoxLostFocus"
+              KeyDown="OnAddressTextBoxKeyDown" LostFocus="OnAddressTextBoxLostFocus"
               Text="{Binding EditableAddressText, Mode=TwoWay}"/>
           </Panel>
         </Border>
@@ -104,17 +101,25 @@
           <controls:SegmentedControlItem
             ToolTip.Tip="Drill-In mode (single focused pane)"
             Value="{x:Static props:PropertiesExplorerMode.DrillIn}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <controls:DevIcon Kind="DrillIn" Size="11"/>
-              <TextBlock Classes="adaptive-label" VerticalAlignment="Center" Text="Drill-In"/>
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                Kind="DrillIn" Size="11"/>
+              <TextBlock
+                Classes="adaptive-label" VerticalAlignment="Center"
+                Text="Drill-In"/>
             </StackPanel>
           </controls:SegmentedControlItem>
           <controls:SegmentedControlItem
             ToolTip.Tip="Columns mode (side-by-side Miller columns)"
             Value="{x:Static props:PropertiesExplorerMode.Columns}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <controls:DevIcon Kind="Columns" Size="11"/>
-              <TextBlock Classes="adaptive-label" VerticalAlignment="Center" Text="Columns"/>
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                Kind="Columns" Size="11"/>
+              <TextBlock
+                Classes="adaptive-label" VerticalAlignment="Center"
+                Text="Columns"/>
             </StackPanel>
           </controls:SegmentedControlItem>
         </controls:SegmentedControl>

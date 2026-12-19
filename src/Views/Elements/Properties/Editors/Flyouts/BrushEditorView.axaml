@@ -1,0 +1,306 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts.BrushEditorView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:flyouts="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="284"
+  x:DataType="flyouts:BrushEditorViewModel">
+  <StackPanel Spacing="8">
+    <!--  Mode Switcher (Equal Width, No Empty Right Gap)  -->
+    <controls:SegmentedControl
+      Classes="stretch"
+      ItemsSource="{Binding ModeOptions}"
+      SelectedOption="{Binding SelectedModeOption, Mode=TwoWay}">
+      <controls:SegmentedControl.ItemTemplate>
+        <DataTemplate x:DataType="flyouts:BrushModeOption">
+          <TextBlock
+            FontSize="10.5"
+            Text="{Binding Label}"/>
+        </DataTemplate>
+      </controls:SegmentedControl.ItemTemplate>
+    </controls:SegmentedControl>
+
+    <!--  Null Mode  -->
+    <TextBlock
+      Classes="muted" FontSize="11.5"
+      IsVisible="{Binding IsNullMode}"
+      Text="Brush is null (transparent / unset)."/>
+
+    <!--  Solid Mode (Embedded DevColorPicker, Zero Nested Popups)  -->
+    <StackPanel
+      IsVisible="{Binding IsSolidMode}"
+      Spacing="6">
+      <controls:DevColorPicker
+        Width="NaN" HorizontalAlignment="Stretch"
+        DataContext="{Binding SolidColorPicker}"/>
+      <Grid
+        ColumnDefinitions="60,*,48" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Opacity"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.1" Maximum="1"
+          Minimum="0" SmallChange="0.01"
+          Value="{Binding Opacity, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnOpacityCommitRequested"
+          CommittedText="{Binding OpacityText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+    </StackPanel>
+
+    <!--  Gradient Modes (Linear / Radial / Conic)  -->
+    <StackPanel
+      IsVisible="{Binding IsGradientMode}"
+      Spacing="6">
+      <Border
+        Height="24"
+        Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" ClipToBounds="True"
+        CornerRadius="4">
+        <Border Background="{Binding PreviewBrush}"/>
+      </Border>
+
+      <Grid
+        ColumnDefinitions="64,*,48" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Opacity"/>
+        <Slider
+          Grid.Column="1" VerticalAlignment="Center"
+          LargeChange="0.1" Maximum="1"
+          Minimum="0" SmallChange="0.01"
+          Value="{Binding Opacity, Mode=TwoWay}"/>
+        <controls:CommitTextBox
+          Classes="dev-inline-input" Grid.Column="2"
+          CommitRequested="OnOpacityCommitRequested"
+          CommittedText="{Binding OpacityText, Mode=OneWay}"
+          IsNumericStepEnabled="True"/>
+      </Grid>
+
+      <Grid
+        ColumnDefinitions="64,*" ColumnSpacing="6">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="11"
+          Text="Spread"/>
+        <ComboBox
+          Classes="dev-inline-combo" Grid.Column="1"
+          HorizontalAlignment="Stretch"
+          ItemsSource="{Binding SpreadMethods}"
+          SelectedItem="{Binding SpreadMethod, Mode=TwoWay}"/>
+      </Grid>
+
+      <!--  Linear Props  -->
+      <StackPanel
+        IsVisible="{Binding IsLinearMode}"
+        Spacing="4">
+        <Grid
+          ColumnDefinitions="64,*" ColumnSpacing="6">
+          <TextBlock
+            Classes="muted" Grid.Column="0"
+            VerticalAlignment="Center" FontSize="11"
+            Text="Start"/>
+          <controls:CommitTextBox
+            Classes="dev-inline-input" Grid.Column="1"
+            CommitRequested="OnStartPointCommitRequested"
+            CommittedText="{Binding StartPointText, Mode=OneWay}"/>
+        </Grid>
+        <Grid
+          ColumnDefinitions="64,*" ColumnSpacing="6">
+          <TextBlock
+            Classes="muted" Grid.Column="0"
+            VerticalAlignment="Center" FontSize="11"
+            Text="End"/>
+          <controls:CommitTextBox
+            Classes="dev-inline-input" Grid.Column="1"
+            CommitRequested="OnEndPointCommitRequested"
+            CommittedText="{Binding EndPointText, Mode=OneWay}"/>
+        </Grid>
+      </StackPanel>
+
+      <!--  Radial Props  -->
+      <StackPanel
+        IsVisible="{Binding IsRadialMode}"
+        Spacing="4">
+        <Grid
+          ColumnDefinitions="64,*" ColumnSpacing="6">
+          <TextBlock
+            Classes="muted" Grid.Column="0"
+            VerticalAlignment="Center" FontSize="11"
+            Text="Center"/>
+          <controls:CommitTextBox
+            Classes="dev-inline-input" Grid.Column="1"
+            CommitRequested="OnCenterCommitRequested"
+            CommittedText="{Binding CenterText, Mode=OneWay}"/>
+        </Grid>
+        <Grid
+          ColumnDefinitions="64,*" ColumnSpacing="6">
+          <TextBlock
+            Classes="muted" Grid.Column="0"
+            VerticalAlignment="Center" FontSize="11"
+            Text="Origin"/>
+          <controls:CommitTextBox
+            Classes="dev-inline-input" Grid.Column="1"
+            CommitRequested="OnOriginCommitRequested"
+            CommittedText="{Binding OriginText, Mode=OneWay}"/>
+        </Grid>
+        <Grid
+          ColumnDefinitions="64,*,*" ColumnSpacing="4">
+          <TextBlock
+            Classes="muted" Grid.Column="0"
+            VerticalAlignment="Center" FontSize="11"
+            Text="Radius"/>
+          <controls:CommitTextBox
+            Classes="dev-inline-input" Grid.Column="1"
+            CommitRequested="OnRadiusXCommitRequested"
+            CommittedText="{Binding RadiusXText, Mode=OneWay}"
+            ToolTip.Tip="RadiusX"/>
+          <controls:CommitTextBox
+            Classes="dev-inline-input" Grid.Column="2"
+            CommitRequested="OnRadiusYCommitRequested"
+            CommittedText="{Binding RadiusYText, Mode=OneWay}"
+            ToolTip.Tip="RadiusY"/>
+        </Grid>
+      </StackPanel>
+
+      <!--  Conic Props  -->
+      <StackPanel
+        IsVisible="{Binding IsConicMode}"
+        Spacing="4">
+        <Grid
+          ColumnDefinitions="64,*" ColumnSpacing="6">
+          <TextBlock
+            Classes="muted" Grid.Column="0"
+            VerticalAlignment="Center" FontSize="11"
+            Text="Center"/>
+          <controls:CommitTextBox
+            Classes="dev-inline-input" Grid.Column="1"
+            CommitRequested="OnCenterCommitRequested"
+            CommittedText="{Binding CenterText, Mode=OneWay}"/>
+        </Grid>
+        <Grid
+          ColumnDefinitions="64,*,48" ColumnSpacing="6">
+          <TextBlock
+            Classes="muted" Grid.Column="0"
+            VerticalAlignment="Center" FontSize="11"
+            Text="Angle"/>
+          <Slider
+            Grid.Column="1" VerticalAlignment="Center"
+            LargeChange="15" Maximum="360"
+            Minimum="0" SmallChange="1"
+            Value="{Binding Angle, Mode=TwoWay}"/>
+          <controls:CommitTextBox
+            Classes="dev-inline-input" Grid.Column="2"
+            CommitRequested="OnAngleCommitRequested"
+            CommittedText="{Binding AngleText, Mode=OneWay}"
+            IsNumericStepEnabled="True"/>
+        </Grid>
+      </StackPanel>
+
+      <!--  Gradient Stops List  -->
+      <DockPanel
+        Margin="0,2,0,0" LastChildFill="False">
+        <TextBlock
+          Classes="dev-label" DockPanel.Dock="Left"
+          VerticalAlignment="Center" Text="Gradient Stops"/>
+        <Button
+          Classes="dev-small-btn" DockPanel.Dock="Right"
+          Command="{Binding AddStopCommand}">
+          <StackPanel
+            Orientation="Horizontal" Spacing="3">
+            <controls:DevIcon
+              Kind="Plus" Size="10"/>
+            <TextBlock
+              VerticalAlignment="Center" Text="Add"/>
+          </StackPanel>
+        </Button>
+      </DockPanel>
+
+      <ScrollViewer MaxHeight="148">
+        <ItemsControl ItemsSource="{Binding Stops}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="flyouts:GradientStopItemViewModel">
+              <Grid
+                Margin="0,0,0,4" ColumnDefinitions="Auto,*,52,Auto"
+                ColumnSpacing="5">
+                <Button
+                  Grid.Column="0" MinWidth="0"
+                  MinHeight="0" Padding="0"
+                  Background="Transparent" BorderThickness="0"
+                  Click="OnStopSwatchClick" Cursor="Hand"
+                  ToolTip.Tip="Pick stop color">
+                  <Border
+                    Width="18" Height="18"
+                    Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+                    BorderBrush="{DynamicResource DevBorderBrush}"
+                    BorderThickness="1" ClipToBounds="True"
+                    CornerRadius="3">
+                    <Border Background="{Binding SwatchBrush}"/>
+                  </Border>
+                </Button>
+                <controls:CommitTextBox
+                  Classes="dev-inline-input" Grid.Column="1"
+                  CommitRequested="OnStopHexCommitRequested"
+                  CommittedText="{Binding HexText, Mode=OneWay}"/>
+                <controls:CommitTextBox
+                  Classes="dev-inline-input" Grid.Column="2"
+                  CommitRequested="OnStopOffsetCommitRequested"
+                  CommittedText="{Binding OffsetText, Mode=OneWay}"
+                  IsNumericStepEnabled="True" ToolTip.Tip="Offset (0..1)"/>
+                <Button
+                  Classes="dev-icon-btn" Grid.Column="3"
+                  Width="18" Height="18"
+                  Command="{Binding RemoveCommand}"
+                  ToolTip.Tip="Remove stop">
+                  <controls:DevIcon
+                    Kind="Trash" Size="10"/>
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </StackPanel>
+
+    <!--  Custom / Unknown Brush Mode (Preserves Original Value)  -->
+    <StackPanel
+      IsVisible="{Binding IsCustomMode}"
+      Spacing="6">
+      <Border
+        Height="28"
+        Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" ClipToBounds="True"
+        CornerRadius="4">
+        <Border Background="{Binding PreviewBrush}"/>
+      </Border>
+      <TextBlock
+        Classes="muted" FontSize="11.5"
+        TextWrapping="Wrap">
+        <Run Text="Custom brush: "/>
+        <Run
+          FontWeight="SemiBold"
+          Text="{Binding CustomTypeName}"/>
+        <Run Text=". Preserved untouched until you switch modes."/>
+      </TextBlock>
+      <Button
+        Classes="dev-small-btn" HorizontalAlignment="Left"
+        Command="{Binding DrillInCommand}"
+        Content="Drill In Properties"/>
+    </StackPanel>
+
+    <!--  Session Footer  -->
+    <StackPanel
+      HorizontalAlignment="Right" Orientation="Horizontal"
+      Spacing="4">
+      <Button
+        Classes="dev-small-btn"
+        Command="{Binding Session.RevertCommand}"
+        Content="Revert"/>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

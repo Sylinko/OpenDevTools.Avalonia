@@ -1,20 +1,16 @@
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
+using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 
 namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
 
-internal partial class PropertyAddressBar : UserControl
+internal partial class PropertyAddressBar : DevUserControl<PropertiesExplorerViewModel>
 {
-    private PropertiesExplorerViewModel? _subscribedViewModel;
-
     public PropertyAddressBar()
     {
         InitializeComponent();
     }
-
-    public PropertiesExplorerViewModel? ViewModel => DataContext as PropertiesExplorerViewModel;
 
     public void FocusAddressInput()
     {
@@ -27,54 +23,15 @@ internal partial class PropertyAddressBar : UserControl
         FocusAndSelectAddressBox();
     }
 
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    protected override void OnViewModelAttached(PropertiesExplorerViewModel viewModel, CompositeDisposable subscriptions)
     {
-        base.OnAttachedToVisualTree(e);
-        Subscribe(DataContext as PropertiesExplorerViewModel);
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        Unsubscribe();
-    }
-
-    protected override void OnDataContextChanged(EventArgs e)
-    {
-        base.OnDataContextChanged(e);
-        Subscribe(DataContext as PropertiesExplorerViewModel);
-    }
-
-    private void Subscribe(PropertiesExplorerViewModel? vm)
-    {
-        if (ReferenceEquals(_subscribedViewModel, vm))
-        {
-            return;
-        }
-
-        Unsubscribe();
-        if (vm is not null)
-        {
-            _subscribedViewModel = vm;
-            vm.PropertyChanged += OnViewModelPropertyChanged;
-        }
-    }
-
-    private void Unsubscribe()
-    {
-        if (_subscribedViewModel is null)
-        {
-            return;
-        }
-
-        _subscribedViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        _subscribedViewModel = null;
+        subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PropertiesExplorerViewModel.IsEditingAddress) &&
-            ViewModel?.IsEditingAddress == true)
+            ViewModel?.IsEditingAddress is true)
         {
             FocusAndSelectAddressBox();
         }
@@ -138,10 +95,5 @@ internal partial class PropertyAddressBar : UserControl
         {
             vm.CancelAddressEdit();
         }
-    }
-
-    private void InitializeComponent()
-    {
-        AvaloniaXamlLoader.Load(this);
     }
 }

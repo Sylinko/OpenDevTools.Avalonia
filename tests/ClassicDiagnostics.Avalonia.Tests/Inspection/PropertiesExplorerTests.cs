@@ -39,7 +39,7 @@ public class PropertiesExplorerTests
 
         public bool CanEdit(PropertyEntry entry) => entry.Name == "Title";
 
-        public Control CreateInlineView(PropertyEditorContext context) => new TextBlock { Text = "CUSTOM" };
+        public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context) => new TextBlock { Text = "CUSTOM" };
     }
 
     [Test]
@@ -275,12 +275,12 @@ public class PropertiesExplorerTests
             foreach (var entry in btnExplorer.NavigationFrames[0].VisibleEntries.Take(40))
             {
                 var provider = btnExplorer.EditorRegistry.Resolve(entry);
-                var control = provider.CreateInlineView(new PropertyEditorContext(
+                var inlineEditor = provider.CreateInlineEditor(new PropertyEditorContext(
                     entry,
                     btnExplorer,
                     () => { },
                     v => (entry.TrySetValue(v, out var err), err)));
-                Assert.That(control, Is.Not.Null, $"Expected editor control for {entry.Name}");
+                Assert.That(inlineEditor.ValueControl, Is.Not.Null, $"Expected editor control for {entry.Name}");
             }
         });
     }

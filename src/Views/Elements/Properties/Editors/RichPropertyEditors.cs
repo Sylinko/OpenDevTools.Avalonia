@@ -39,7 +39,7 @@ internal sealed class NumericPropertyEditorProvider : IPropertyEditorProvider
         return NumericTypes.Contains(effective);
     }
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var underlying = Nullable.GetUnderlyingType(entry.DeclaredType);
@@ -103,14 +103,14 @@ internal sealed class NumericPropertyEditorProvider : IPropertyEditorProvider
         return value switch
         {
             null => string.Empty,
-            double d when double.IsNaN(d) => "NaN",
+            double.NaN => "NaN",
             double d when double.IsPositiveInfinity(d) => "Infinity",
             double d when double.IsNegativeInfinity(d) => "-Infinity",
-            double d => d.ToString("0.####", CultureInfo.InvariantCulture),
-            float f when float.IsNaN(f) => "NaN",
+            double d => d.ToString("0.######", CultureInfo.InvariantCulture),
+            float.NaN => "NaN",
             float f when float.IsPositiveInfinity(f) => "Infinity",
             float f when float.IsNegativeInfinity(f) => "-Infinity",
-            float f => f.ToString("0.####", CultureInfo.InvariantCulture),
+            float f => f.ToString("0.#####", CultureInfo.InvariantCulture),
             IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
             _ => value.ToString() ?? string.Empty,
         };
@@ -217,7 +217,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
             (entry.DeclaredType == typeof(object) && entry.Value is string or Uri);
     }
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var isUri = entry.DeclaredType == typeof(Uri) || entry.Value is Uri;
@@ -228,12 +228,6 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
             IsReadOnly = entry.IsReadOnly,
             PlaceholderText = "(null)",
             HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 3,
         };
 
         var expandBtn = new Button
@@ -254,13 +248,17 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                 _ => entry.Value.ToString(),
             };
 
-            var isLongOrMultiline = raw is not null && (raw.Length > 60 || raw.Contains('\n'));
-            expandBtn.IsVisible = isLongOrMultiline;
+            var isMultiline = raw is not null && (raw.Contains('\r') || raw.Contains('\n'));
+            var isLongOrMultiline = raw is not null && (raw.Length > 60 || isMultiline);
+            box.IsReadOnly = entry.IsReadOnly || isMultiline;
+            ToolTip.SetTip(box, isMultiline ? "Multi-line text — click '···' to edit" : null);
+            expandBtn.IsVisible = !entry.IsReadOnly || isLongOrMultiline;
             box.CommittedText = raw?.Replace("\r\n", " ↵ ", StringComparison.Ordinal).Replace("\n", " ↵ ", StringComparison.Ordinal);
         }
 
         expandBtn.Click += (_, _) =>
         {
+            var session = new PropertyEditSession(context);
             var raw = entry.Value switch
             {
                 null => string.Empty,
@@ -312,6 +310,35 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
 
             if (!entry.IsReadOnly)
             {
+                var nullBtn = new Button
+                {
+                    Classes = { "dev-small-btn" },
+                    Content = "Set (null)",
+                };
+                nullBtn.Click += (_, _) =>
+                {
+                    session.Commit(null);
+                    editor.Text = string.Empty;
+                };
+                actions.Children.Add(nullBtn);
+
+                var revertBtn = new Button
+                {
+                    Classes = { "dev-small-btn" },
+                    Content = "Revert",
+                    Command = session.RevertCommand,
+                };
+                session.Reverted += (_, _) =>
+                {
+                    editor.Text = session.OriginalValue switch
+                    {
+                        null => string.Empty,
+                        Uri uri => uri.OriginalString,
+                        _ => session.OriginalValue.ToString() ?? string.Empty,
+                    };
+                };
+                actions.Children.Add(revertBtn);
+
                 var applyBtn = new Button
                 {
                     Classes = { "dev-small-btn" },
@@ -323,7 +350,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                     {
                         if (string.IsNullOrEmpty(editor.Text))
                         {
-                            context.CommitValue(null);
+                            session.Commit(null);
                             flyout.Hide();
                             return;
                         }
@@ -334,12 +361,12 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                             return;
                         }
 
-                        context.CommitValue(parsedUri);
+                        session.Commit(parsedUri);
                         flyout.Hide();
                         return;
                     }
 
-                    context.CommitValue(editor.Text);
+                    session.Commit(editor.Text);
                     flyout.Hide();
                 };
                 actions.Children.Add(applyBtn);
@@ -351,11 +378,39 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
             footer.Children.Add(meta);
             footer.Children.Add(actions);
 
-            flyout.Content = new StackPanel
+            var content = new StackPanel
             {
                 Spacing = 6,
                 Children = { editor, footer },
             };
+
+            if (!entry.IsReadOnly && entry.DeclaredType == typeof(object))
+            {
+                var typeOptions = TypeInstantiationCatalog.GetOptionsFor(typeof(object));
+                if (typeOptions.Count > 0)
+                {
+                    var switchBtn = new Button
+                    {
+                        Classes = { "dev-small-btn" },
+                        Content = "Switch Type…",
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                    };
+                    var switcherHost = new ContentControl { IsVisible = false };
+                    switchBtn.Click += (_, _) =>
+                    {
+                        if (!switcherHost.IsVisible)
+                        {
+                            switcherHost.Content = new PolymorphicTypeSwitcherEditorProvider().CreateFlyoutEditor(context);
+                        }
+
+                        switcherHost.IsVisible = !switcherHost.IsVisible;
+                    };
+                    content.Children.Add(switchBtn);
+                    content.Children.Add(switcherHost);
+                }
+            }
+
+            flyout.Content = content;
             flyout.ShowAt(expandBtn);
         };
 
@@ -395,13 +450,8 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
             InlineEditorLifecycle.ApplyErrorTooltip(box, strErr);
         };
 
-        Grid.SetColumn(box, 0);
-        Grid.SetColumn(expandBtn, 1);
-        grid.Children.Add(box);
-        grid.Children.Add(expandBtn);
-
-        InlineEditorLifecycle.AttachEntrySync(grid, entry, Sync);
-        return grid;
+        InlineEditorLifecycle.AttachEntrySync(box, entry, Sync);
+        return new PropertyInlineEditor(box, expandBtn);
     }
 }
 
@@ -434,7 +484,7 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
         return SupportedTypes.Contains(effective);
     }
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var underlying = Nullable.GetUnderlyingType(entry.DeclaredType);
@@ -488,14 +538,6 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
             return box;
         }
 
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 3,
-        };
-        Grid.SetColumn(box, 0);
-        grid.Children.Add(box);
-
         var flyoutBtn = new Button
         {
             Classes = { "dev-icon-btn" },
@@ -507,14 +549,14 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
         ToolTip.SetTip(flyoutBtn, effectiveType == typeof(Thickness) ? "Edit Left/Top/Right/Bottom" : "Edit corner radii");
         flyoutBtn.Click += (_, _) => ShowFourFieldFlyout(flyoutBtn, effectiveType, context);
 
-        Grid.SetColumn(flyoutBtn, 1);
-        grid.Children.Add(flyoutBtn);
-        return grid;
+        return new PropertyInlineEditor(box, flyoutBtn);
     }
 
     private static void ShowFourFieldFlyout(Control anchor, Type effectiveType, PropertyEditorContext context)
     {
+        var session = new PropertyEditSession(context);
         var entry = context.Entry;
+        var isNullable = Nullable.GetUnderlyingType(entry.DeclaredType) is not null;
         var isThickness = effectiveType == typeof(Thickness);
 
         double a = 0, b = 0, c = 0, d = 0;
@@ -554,6 +596,31 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
             RowSpacing = 4,
         };
 
+        void SyncBoxesFromEntry()
+        {
+            double va = 0, vb = 0, vc = 0, vd = 0;
+            if (isThickness && entry.Value is Thickness tv)
+            {
+                va = tv.Left;
+                vb = tv.Top;
+                vc = tv.Right;
+                vd = tv.Bottom;
+            }
+            else if (!isThickness && entry.Value is CornerRadius rv)
+            {
+                va = rv.TopLeft;
+                vb = rv.TopRight;
+                vc = rv.BottomRight;
+                vd = rv.BottomLeft;
+            }
+
+            var arr = new[] { va, vb, vc, vd };
+            for (var i = 0; i < 4; i++)
+            {
+                boxes[i].CommittedText = arr[i].ToString("0.###", CultureInfo.InvariantCulture);
+            }
+        }
+
         void ApplyFromBoxes(int changedIndex)
         {
             var next = new double[4];
@@ -580,7 +647,7 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
             object result = isThickness
                 ? new Thickness(next[0], next[1], next[2], next[3])
                 : new CornerRadius(next[0], next[1], next[2], next[3]);
-            context.CommitValue(result);
+            session.Commit(result);
         }
 
         for (var i = 0; i < 4; i++)
@@ -622,9 +689,36 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
             grid.Children.Add(tb);
         }
 
+        var footer = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Spacing = 4,
+        };
+        if (isNullable)
+        {
+            var nullBtn = new Button { Classes = { "dev-small-btn" }, Content = "Set (null)" };
+            nullBtn.Click += (_, _) =>
+            {
+                session.Commit(null);
+                SyncBoxesFromEntry();
+            };
+            footer.Children.Add(nullBtn);
+        }
+
+        var revertBtn = new Button
+        {
+            Classes = { "dev-small-btn" },
+            Content = "Revert",
+            Command = session.RevertCommand,
+        };
+        session.Reverted += (_, _) => SyncBoxesFromEntry();
+        footer.Children.Add(revertBtn);
+
         var panel = new StackPanel { Spacing = 6 };
         panel.Children.Add(uniform);
         panel.Children.Add(grid);
+        panel.Children.Add(footer);
 
         var flyout = new Flyout
         {
@@ -637,8 +731,6 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
 
 internal sealed class FontFamilyPropertyEditorProvider : IPropertyEditorProvider
 {
-    private static IReadOnlyList<string>? _cachedFonts;
-
     public int Priority => 70;
 
     public bool CanEdit(PropertyEntry entry)
@@ -652,125 +744,65 @@ internal sealed class FontFamilyPropertyEditorProvider : IPropertyEditorProvider
         return effective == typeof(FontFamily);
     }
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 3,
-        };
+        var isNullable = Nullable.GetUnderlyingType(entry.DeclaredType) is not null;
 
-        var box = new CommitTextBox
+        var picker = new FontFamilyPicker
         {
-            Classes = { "dev-inline-input" },
-            IsReadOnly = entry.IsReadOnly,
+            IsEnabled = !entry.IsReadOnly,
+            AllowNull = isNullable,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
-        void Sync() => box.CommittedText = (entry.Value as FontFamily)?.Name ?? entry.Value?.ToString();
 
-        box.CommitRequested += (_, args) =>
+        var isSyncing = false;
+        void Sync()
         {
-            if (entry.IsReadOnly)
+            isSyncing = true;
+            try
             {
-                args.IsCancelled = true;
+                picker.SelectedFontFamily = entry.Value as FontFamily;
+            }
+            finally
+            {
+                isSyncing = false;
+            }
+        }
+
+        picker.PropertyChanged += (_, e) =>
+        {
+            if (isSyncing || entry.IsReadOnly || e.Property != FontFamilyPicker.SelectedFontFamilyProperty)
+            {
                 return;
             }
 
-            try
+            var next = picker.SelectedFontFamily;
+            if (Equals(next, entry.Value))
             {
-                var next = string.IsNullOrWhiteSpace(args.Text) ? FontFamily.Default : FontFamily.Parse(args.Text);
-                var (ok, err) = context.CommitValue(next);
-                args.IsCancelled = !ok;
-                InlineEditorLifecycle.ApplyErrorTooltip(box, err);
+                return;
             }
-            catch (Exception ex)
+
+            var (ok, err) = context.CommitValue(next);
+            InlineEditorLifecycle.ApplyErrorTooltip(picker, err);
+            if (!ok)
             {
-                args.IsCancelled = true;
-                InlineEditorLifecycle.ApplyErrorTooltip(box, ex.Message);
+                Sync();
             }
         };
 
-        var pickerBtn = new Button
-        {
-            Classes = { "dev-icon-btn" },
-            Width = 20,
-            Height = 20,
-            IsEnabled = !entry.IsReadOnly,
-            Content = new DevIcon { Kind = DevIconKind.ChevronDown, Size = 11 },
-        };
-        ToolTip.SetTip(pickerBtn, "Choose system font");
-        pickerBtn.Click += (_, _) =>
-        {
-            var fonts = GetSystemFontNames();
-            var list = new ListBox
-            {
-                Classes = { "dev-prop-list" },
-                ItemsSource = fonts,
-                MaxHeight = 240,
-                MinWidth = 200,
-                ItemTemplate = new FuncDataTemplate<string>((name, _) => new TextBlock
-                {
-                    Text = name,
-                    FontSize = 11.5,
-                    Padding = new Thickness(6, 3),
-                }),
-            };
-
-            var flyout = new Flyout
-            {
-                Placement = PlacementMode.BottomEdgeAlignedRight,
-                Content = list,
-            };
-
-            list.SelectionChanged += (_, _) =>
-            {
-                if (list.SelectedItem is string fontName)
-                {
-                    context.CommitValue(new FontFamily(fontName));
-                    flyout.Hide();
-                }
-            };
-
-            flyout.ShowAt(pickerBtn);
-        };
-
-        Grid.SetColumn(box, 0);
-        Grid.SetColumn(pickerBtn, 1);
-        grid.Children.Add(box);
-        grid.Children.Add(pickerBtn);
-
-        InlineEditorLifecycle.AttachEntrySync(grid, entry, Sync);
-        return grid;
-    }
-
-    private static IReadOnlyList<string> GetSystemFontNames()
-    {
-        if (_cachedFonts is not null)
-        {
-            return _cachedFonts;
-        }
-
-        try
-        {
-            _cachedFonts = FontManager.Current.SystemFonts
-                .Select(f => f.Name)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-        catch
-        {
-            _cachedFonts = [];
-        }
-
-        return _cachedFonts;
+        InlineEditorLifecycle.AttachEntrySync(picker, entry, Sync);
+        return picker;
     }
 }
 
 internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
 {
     private static readonly object DefaultSentinel = new();
+    private static readonly object CustomSentinel = new();
+
+    private static readonly Dictionary<StandardCursorType, Cursor> StandardCursorCache =
+        Enum.GetValues<StandardCursorType>().ToDictionary(static t => t, static t => new Cursor(t));
 
     public int Priority => 65;
 
@@ -785,7 +817,7 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
         return effective == typeof(Cursor);
     }
 
-    public Control CreateInlineView(PropertyEditorContext context)
+    public PropertyInlineEditor CreateInlineEditor(PropertyEditorContext context)
     {
         var entry = context.Entry;
         var items = new List<object> { DefaultSentinel };
@@ -794,28 +826,100 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
             items.Add(cursorType);
         }
 
+        Cursor? preservedCustomCursor = null;
+
         var combo = new ComboBox
         {
             Classes = { "dev-inline-combo" },
             ItemsSource = items,
             IsEnabled = !entry.IsReadOnly,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            ItemTemplate = new FuncDataTemplate<object>((item, _) => new TextBlock
+            ItemTemplate = new FuncDataTemplate<object?>((item, _) =>
             {
-                Text = ReferenceEquals(item, DefaultSentinel) ? "(default)" : item.ToString() ?? string.Empty,
-                FontSize = 11.5,
+                var rowCursor = item switch
+                {
+                    StandardCursorType standardType => StandardCursorCache[standardType],
+                    _ when ReferenceEquals(item, CustomSentinel) => preservedCustomCursor ?? Cursor.Default,
+                    _ => Cursor.Default,
+                };
+
+                var label = item is null ? string.Empty
+                    : ReferenceEquals(item, DefaultSentinel) ? "(default)"
+                    : ReferenceEquals(item, CustomSentinel) ? "(custom)"
+                    : item.ToString() ?? string.Empty;
+
+                var dock = new DockPanel();
+                if (item is not null)
+                {
+                    var icon = new DevIcon
+                    {
+                        Kind = DevIconKind.Pointer,
+                        Size = 11,
+                        Opacity = 0.55,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 5, 0),
+                    };
+                    DockPanel.SetDock(icon, Dock.Left);
+                    dock.Children.Add(icon);
+                }
+
+                if (item is StandardCursorType.None)
+                {
+                    var hint = new TextBlock
+                    {
+                        Classes = { "muted" },
+                        FontSize = 10,
+                        Text = "(hidden)",
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(6, 0, 0, 0),
+                    };
+                    DockPanel.SetDock(hint, Dock.Right);
+                    dock.Children.Add(hint);
+                }
+
+                dock.Children.Add(new TextBlock
+                {
+                    Text = label,
+                    FontSize = 11.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+
+                return new Border
+                {
+                    Background = Brushes.Transparent,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    Cursor = rowCursor,
+                    Child = dock,
+                };
             }),
         };
 
         var isSyncing = false;
+
         void Sync()
         {
             isSyncing = true;
             try
             {
-                if (entry.Value is Cursor cursor && Enum.TryParse<StandardCursorType>(cursor.ToString(), out var parsed))
+                if (entry.Value is null)
+                {
+                    combo.SelectedItem = DefaultSentinel;
+                }
+                else if (entry.Value is Cursor cursor && Enum.TryParse<StandardCursorType>(cursor.ToString(), out var parsed))
                 {
                     combo.SelectedItem = parsed;
+                }
+                else if (entry.Value is Cursor customCursor)
+                {
+                    preservedCustomCursor = customCursor;
+                    if (!items.Contains(CustomSentinel))
+                    {
+                        items.Add(CustomSentinel);
+                        combo.ItemsSource = null;
+                        combo.ItemsSource = items;
+                    }
+
+                    combo.SelectedItem = CustomSentinel;
                 }
                 else
                 {
@@ -835,9 +939,11 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
                 return;
             }
 
-            var nextCursor = ReferenceEquals(selected, DefaultSentinel)
+            Cursor? nextCursor = ReferenceEquals(selected, DefaultSentinel)
                 ? null
-                : new Cursor((StandardCursorType)selected);
+                : ReferenceEquals(selected, CustomSentinel)
+                    ? preservedCustomCursor
+                    : StandardCursorCache[(StandardCursorType)selected];
             var (ok, err) = context.CommitValue(nextCursor);
             InlineEditorLifecycle.ApplyErrorTooltip(combo, err);
             if (!ok)
