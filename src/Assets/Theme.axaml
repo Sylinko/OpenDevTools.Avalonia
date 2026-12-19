@@ -489,8 +489,8 @@
     <Setter Property="BorderThickness" Value="0,1"/>
   </Style>
 
-  <Style Selector="Border.dev-prop-sticky">
-    <Setter Property="Height" Value="22"/>
+  <Style Selector="Border.dev-prop-sticky, Border.dev-prop-group.first-group">
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
   </Style>
 
   <Style Selector="Border.dev-prop-row">
@@ -553,9 +553,6 @@
   <Style Selector="Window.comfortable Border.dev-prop-group">
     <Setter Property="Height" Value="24"/>
   </Style>
-  <Style Selector="Window.comfortable Border.dev-prop-sticky">
-    <Setter Property="Height" Value="26"/>
-  </Style>
   <Style Selector="Window.comfortable TreeViewItem">
     <Setter Property="MinHeight" Value="26"/>
     <Setter Property="Padding" Value="3,2"/>
@@ -601,9 +598,6 @@
   </Style>
   <Style Selector="Window.large Border.dev-prop-group">
     <Setter Property="Height" Value="28"/>
-  </Style>
-  <Style Selector="Window.large Border.dev-prop-sticky">
-    <Setter Property="Height" Value="30"/>
   </Style>
   <Style Selector="Window.large TreeViewItem">
     <Setter Property="MinHeight" Value="32"/>

@@ -1009,10 +1009,12 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     private void AppendGroup(List<PropertyEntry> entries, string header)
     {
+        var isFirstVisibleGroup = VisibleEntries.Count == 0;
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
             entry.IsFirstInGroup = i == 0;
+            entry.IsFirstVisibleGroup = i == 0 && isFirstVisibleGroup;
             entry.IsAlternateRow = (i & 1) == 1;
             entry.GroupHeaderText = header;
             VisibleEntries.Add(entry);

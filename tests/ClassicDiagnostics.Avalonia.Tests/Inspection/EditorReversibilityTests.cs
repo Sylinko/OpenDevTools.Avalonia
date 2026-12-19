@@ -429,4 +429,113 @@ public class EditorReversibilityTests
             Assert.That(actionsControl.Bounds.Left, Is.EqualTo(346).Within(0.5));
         });
     }
+
+    [Test]
+    public void StickyGroupHeader_MatchesInlineHeightBorderAndTopAlignedJumpScroll()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            using var session = new ClassicDiagnostics.Avalonia.Services.DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+            var button = new Button { Content = "Target" };
+            var hostWindow = new Window { Width = 300, Height = 200, Content = button };
+            hostWindow.Show();
+
+            var devWindow = new ClassicDiagnostics.Avalonia.Views.DevToolsWindow(session)
+            {
+                Width = 1080,
+                Height = 680,
+            };
+            devWindow.Show();
+            try
+            {
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                session.RootRegistry.RefreshHostTopLevels();
+
+                var elementsVm = devWindow.ViewModel.Elements;
+                elementsVm.SelectTarget(button);
+                elementsVm.SelectedDetailsTab = ClassicDiagnostics.Avalonia.Views.Elements.ElementsDetailsTab.Properties;
+                devWindow.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var paneView = global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(devWindow)
+                    .OfType<PropertyPaneView>()
+                    .First();
+                var paneVm = paneView.ViewModel;
+                Assert.That(paneVm, Is.Not.Null);
+                if (paneVm is null)
+                {
+                    return;
+                }
+
+                // Ensure all groups are included so jumping downward has plenty of scrollable height.
+                var groups = paneVm.GetVisibleGroups();
+                Assert.That(groups.Count, Is.GreaterThan(1));
+                Assert.That(paneVm.VisibleEntries[0].IsFirstVisibleGroup, Is.True);
+                for (var i = 1; i < groups.Count; i++)
+                {
+                    Assert.That(groups[i].FirstEntry.IsFirstVisibleGroup, Is.False);
+                }
+
+                var inlineFirstHeader = global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(paneView)
+                    .OfType<Border>()
+                    .First(b => b.Classes.Contains("dev-prop-group") && !b.Classes.Contains("dev-prop-sticky") && b.IsVisible);
+                var stickyHeader = paneView.FindControl<Border>("StickyGroupHeader");
+                var stickyText = paneView.FindControl<TextBlock>("StickyGroupHeaderText");
+                var listBox = paneView.FindControl<ListBox>("PropertyList");
+                Assert.That(stickyHeader, Is.Not.Null);
+                Assert.That(stickyText, Is.Not.Null);
+                Assert.That(listBox, Is.Not.Null);
+
+                Assert.That(inlineFirstHeader.BorderThickness, Is.EqualTo(new Thickness(0, 0, 0, 1)));
+                Assert.That(stickyHeader?.BorderThickness, Is.EqualTo(new Thickness(0, 0, 0, 1)));
+
+                // Focus row 0 beforehand so we also verify closing a jump menu never yanks scroll back to row 0.
+                listBox?.ContainerFromIndex(0)?.Focus();
+
+                // Jump downward to the second group (e.g., CLR Properties).
+                var targetGroup = groups[1];
+                paneView.ScrollToGroup(targetGroup.FirstEntry);
+                devWindow.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                devWindow.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                Assert.That(stickyHeader?.IsVisible, Is.True);
+                Assert.That(stickyHeader?.Bounds.Height, Is.EqualTo(inlineFirstHeader.Bounds.Height).Within(0.5));
+                Assert.That(stickyText?.Text, Is.EqualTo(targetGroup.Title));
+
+                var sv = listBox is not null
+                    ? global::Avalonia.VisualTree.VisualExtensions.FindDescendantOfType<ScrollViewer>(listBox)
+                    : null;
+                Assert.That(sv, Is.Not.Null);
+                Assert.That(sv?.BringIntoViewOnFocusChange, Is.False);
+                var jumpedOffsetY = sv?.Offset.Y ?? 0.0;
+                Assert.That(jumpedOffsetY, Is.GreaterThan(0.5));
+
+                var targetContainer = listBox?.ContainerFromItem(targetGroup.FirstEntry) as ListBoxItem;
+                Assert.That(targetContainer, Is.Not.Null);
+                var pt = sv is not null ? targetContainer?.TranslatePoint(default, sv) : null;
+                var atBottom = sv is not null && sv.Offset.Y >= Math.Max(0, sv.Extent.Height - sv.Viewport.Height) - 1.0;
+                Assert.That(pt.HasValue && (Math.Abs(pt.Value.Y) <= 1.0 || atBottom), Is.True, $"Expected target group at top (or bottom extent), got Y={pt?.Y}");
+
+                // Simulating focus restoration to an earlier row must not yank ScrollViewer back to top.
+                listBox?.ContainerFromIndex(0)?.Focus();
+                devWindow.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Assert.That(sv?.Offset.Y ?? 0.0, Is.EqualTo(jumpedOffsetY).Within(0.5));
+            }
+            finally
+            {
+                devWindow.Close();
+                hostWindow.Close();
+            }
+        });
+    }
 }

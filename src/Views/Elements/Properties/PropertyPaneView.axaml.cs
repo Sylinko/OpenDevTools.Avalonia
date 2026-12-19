@@ -9,7 +9,7 @@ namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
 
 internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 {
-    private const double StickyHeaderHeight = 22.0;
+    private const double StickyHeaderHeight = 24.0;
 
     private ScrollViewer? _listScrollViewer;
     private bool _isDraggingResizer;
@@ -55,6 +55,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         _listScrollViewer = PropertyList.FindDescendantOfType<ScrollViewer>();
         if (_listScrollViewer is not null)
         {
+            _listScrollViewer.BringIntoViewOnFocusChange = false;
             _listScrollViewer.ScrollChanged += OnListScrollChanged;
         }
 
@@ -189,14 +190,99 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         ColumnResizer.Margin = new Thickness(6.0 + nameWidth - 0.5, topMargin, 0, 0);
     }
 
-    private void OnStickyGroupHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    internal void ScrollToGroup(PropertyEntry targetEntry)
     {
-        if (ViewModel is not { } pane || StickyGroupHeader is null)
+        if (ViewModel is not { } pane)
         {
             return;
         }
 
-        if (!e.GetCurrentPoint(StickyGroupHeader).Properties.IsLeftButtonPressed)
+        var scrollViewer = _listScrollViewer ?? PropertyList.FindDescendantOfType<ScrollViewer>();
+        var entryIndex = pane.VisibleEntries.IndexOf(targetEntry);
+        if (scrollViewer is null || entryIndex < 0)
+        {
+            PropertyList.ScrollIntoView(targetEntry);
+            QueueStickyHeaderSync();
+            return;
+        }
+
+        scrollViewer.BringIntoViewOnFocusChange = false;
+
+        var priorGroupHeaders = 0;
+        for (var i = 0; i < entryIndex; i++)
+        {
+            if (pane.VisibleEntries[i].IsFirstInGroup)
+            {
+                priorGroupHeaders++;
+            }
+        }
+
+        var groupHeight = GetStickyHeaderHeight();
+        var rowHeight = GetEstimatedRowHeight();
+        var estimatedY = entryIndex * rowHeight + priorGroupHeaders * groupHeight;
+        var maxOffsetY = Math.Max(0.0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+        scrollViewer.Offset = new Vector(scrollViewer.Offset.X, Math.Clamp(estimatedY, 0.0, maxOffsetY));
+
+        // Second pass after virtualization realizes the target container to snap its header flush to Y = 0.
+        Dispatcher.UIThread.Post(
+            () => SnapGroupContainerToTop(scrollViewer, targetEntry, remainingRetries: 2),
+            DispatcherPriority.Loaded);
+    }
+
+    private void SnapGroupContainerToTop(ScrollViewer scrollViewer, PropertyEntry targetEntry, int remainingRetries)
+    {
+        if (PropertyList.ContainerFromItem(targetEntry) is not ListBoxItem container)
+        {
+            if (remainingRetries > 0)
+            {
+                PropertyList.ScrollIntoView(targetEntry);
+                Dispatcher.UIThread.Post(
+                    () => SnapGroupContainerToTop(scrollViewer, targetEntry, remainingRetries - 1),
+                    DispatcherPriority.Loaded);
+                return;
+            }
+
+            UpdateStickyGroupHeader();
+            return;
+        }
+
+        if (container.TranslatePoint(default, scrollViewer) is { } point && Math.Abs(point.Y) > 0.5)
+        {
+            var refinedMaxY = Math.Max(0.0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
+            scrollViewer.Offset = new Vector(scrollViewer.Offset.X, Math.Clamp(scrollViewer.Offset.Y + point.Y, 0.0, refinedMaxY));
+        }
+
+        UpdateStickyGroupHeader();
+    }
+
+    private double GetEstimatedRowHeight()
+    {
+        var realizedRow = PropertyList.GetVisualDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(b => b.Classes.Contains("dev-prop-row") && b.Bounds.Height > 0);
+        if (realizedRow is not null)
+        {
+            return realizedRow.Bounds.Height;
+        }
+
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel?.Classes.Contains("large") is true)
+        {
+            return 36.0;
+        }
+
+        return topLevel?.Classes.Contains("comfortable") is true ? 30.0 : 24.0;
+    }
+
+    private void OnGroupHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { } pane)
+        {
+            return;
+        }
+
+        var anchor = sender as Control ?? StickyGroupHeader;
+        if (anchor is null || !e.GetCurrentPoint(anchor).Properties.IsLeftButtonPressed)
         {
             return;
         }
@@ -208,6 +294,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         }
 
         var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        PropertyEntry? pendingJumpTarget = null;
         foreach (var (title, count, firstEntry) in groups)
         {
             var captured = firstEntry;
@@ -215,15 +302,20 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
             {
                 Header = $"{title} ({count})",
             };
-            menuItem.Click += (_, _) =>
-            {
-                PropertyList.ScrollIntoView(captured);
-                QueueStickyHeaderSync();
-            };
+            menuItem.Click += (_, _) => pendingJumpTarget = captured;
             menu.Items.Add(menuItem);
         }
 
-        menu.ShowAt(StickyGroupHeader);
+        menu.Closed += (_, _) =>
+        {
+            if (pendingJumpTarget is { } target)
+            {
+                pendingJumpTarget = null;
+                ScrollToGroup(target);
+            }
+        };
+
+        menu.ShowAt(anchor);
         e.Handled = true;
     }
 

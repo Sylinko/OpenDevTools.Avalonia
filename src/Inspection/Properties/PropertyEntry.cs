@@ -242,6 +242,12 @@ internal sealed class PropertyEntry : ObservableObject
         set => SetProperty(ref _isFirstInGroup, value);
     }
 
+    public bool IsFirstVisibleGroup
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
     public bool IsAlternateRow
     {
         get;

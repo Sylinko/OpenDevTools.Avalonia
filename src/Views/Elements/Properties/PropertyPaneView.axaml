@@ -239,6 +239,7 @@
         DoubleTapped="OnPropertyListDoubleTapped"
         ItemsSource="{Binding VisibleEntries}"
         KeyDown="OnPropertyListKeyDown"
+        ScrollViewer.BringIntoViewOnFocusChange="False"
         SelectedItem="{Binding SelectedEntry, Mode=TwoWay}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="props:PropertyEntry">
@@ -246,7 +247,11 @@
               <!--  Group Header  -->
               <Border
                 Classes="dev-prop-group"
-                IsVisible="{Binding IsFirstInGroup}">
+                Classes.first-group="{Binding IsFirstVisibleGroup}"
+                Cursor="Hand"
+                IsVisible="{Binding IsFirstInGroup}"
+                PointerPressed="OnGroupHeaderPointerPressed"
+                ToolTip.Tip="Click to jump to a property group">
                 <TextBlock
                   Classes="muted" VerticalAlignment="Center"
                   FontSize="10.5" FontWeight="SemiBold"
@@ -414,7 +419,7 @@
         VerticalAlignment="Top"
         Cursor="Hand"
         IsVisible="False"
-        PointerPressed="OnStickyGroupHeaderPointerPressed"
+        PointerPressed="OnGroupHeaderPointerPressed"
         ToolTip.Tip="Click to jump to a property group">
         <DockPanel>
           <controls:DevIcon
