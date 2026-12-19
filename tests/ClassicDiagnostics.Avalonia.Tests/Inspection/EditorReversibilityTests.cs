@@ -296,7 +296,7 @@ public class EditorReversibilityTests
                 return;
             }
 
-            using var session = new ClassicDiagnostics.Avalonia.Services.DevToolsSession(app, new DevToolsOptions());
+            using var session = new ClassicDiagnostics.Avalonia.Services.DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
             var window = new ClassicDiagnostics.Avalonia.Views.DevToolsWindow(session)
             {
                 Width = 320,
@@ -340,15 +340,17 @@ public class EditorReversibilityTests
             var recycledCursorBorder = cursorCombo.ItemTemplate?.Build(null) as Border;
             var recycledCursorText = (recycledCursorBorder?.Child as DockPanel)?.Children.OfType<TextBlock>().SingleOrDefault();
             Assert.That(recycledCursorText?.Text, Is.EqualTo(string.Empty));
-            Assert.That(recycledCursorBorder?.Cursor, Is.EqualTo(Cursor.Default));
+            Assert.That(recycledCursorBorder?.Cursor, Is.Null);
 
             var defaultRow = cursorCombo.ItemTemplate?.Build(cursorCombo.ItemsSource?.Cast<object>().First()) as Border;
             var defaultTexts = (defaultRow?.Child as DockPanel)?.Children.OfType<TextBlock>().Select(t => t.Text).ToList();
             Assert.That(defaultTexts, Does.Contain("(default)"));
 
             var handRow = cursorCombo.ItemTemplate?.Build(StandardCursorType.Hand) as Border;
-            Assert.That(handRow?.Cursor?.ToString(), Is.EqualTo(nameof(StandardCursorType.Hand)));
-            Assert.That((handRow?.Child as DockPanel)?.Children.OfType<DevIcon>().Any(), Is.True);
+            Assert.That(handRow?.Cursor, Is.Null, "Cursor preview should apply only to the preview badge, not the entire row.");
+            var handBadge = (handRow?.Child as DockPanel)?.Children.OfType<Border>().SingleOrDefault();
+            Assert.That(handBadge?.Cursor?.ToString(), Is.EqualTo(nameof(StandardCursorType.Hand)));
+            Assert.That((handBadge?.Child as DevIcon)?.Kind, Is.EqualTo(DevIconKind.Eye));
 
             var noneRow = cursorCombo.ItemTemplate?.Build(StandardCursorType.None) as Border;
             var noneTexts = (noneRow?.Child as DockPanel)?.Children.OfType<TextBlock>().Select(t => t.Text).ToList();

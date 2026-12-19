@@ -1,0 +1,510 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using ClassicDiagnostics.Avalonia.Common;
+using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using ClassicDiagnostics.Avalonia.Inspection.Trees;
+
+namespace ClassicDiagnostics.Avalonia.Services;
+
+internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
+{
+    private const string DefaultFolderName = "ClassicDiagnostics.Avalonia";
+    private const string GlobalSettingsFileName = "settings.json";
+    private const int MaxSanitizedProfileLength = 40;
+    private static readonly TimeSpan SaveDebounceDelay = TimeSpan.FromMilliseconds(300);
+
+    private readonly DevToolsOptions _options;
+    private readonly object _saveLock = new();
+    private Timer? _saveTimer;
+    private bool _isLoading;
+    private bool _hasPendingLocalEdits;
+    private bool _hasPendingSave;
+    private bool _isDisposed;
+    private string? _fallbackWarning;
+
+    public DevToolsSettingsService(DevToolsOptions options)
+    {
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+
+        IsPersistenceEnabled = options.PersistSettings;
+        ProfileDisplayName = string.IsNullOrWhiteSpace(options.SettingsProfile)
+            ? "Global (shared)"
+            : options.SettingsProfile.Trim();
+
+        if (IsPersistenceEnabled)
+        {
+            SettingsFilePath = ResolveSettingsFilePath(options.SettingsDirectory, options.SettingsProfile, out _fallbackWarning);
+        }
+        else
+        {
+            SettingsFilePath = string.Empty;
+        }
+
+        Load();
+    }
+
+    public bool IsPersistenceEnabled { get; }
+
+    public string SettingsFilePath { get; }
+
+    public string ProfileDisplayName { get; }
+
+    public DevToolsThemePreference Theme
+    {
+        get;
+        set => SetSetting(ref field, value);
+    }
+
+    public DevToolsDensity Density
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = DevToolsDensity.Comfortable;
+
+    public bool AlternatingPropertyRows
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = true;
+
+    public bool ShowImplementedInterfaces
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = true;
+
+    public ElementsTreeMode PreferredTreeMode
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = ElementsTreeMode.Hybrid;
+
+    public PropertiesExplorerMode PreferredPropertiesMode
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = PropertiesExplorerMode.DrillIn;
+
+    public double PropertyNameColumnWidth
+    {
+        get;
+        set
+        {
+            var clamped = Math.Clamp(
+                double.IsFinite(value) ? value : PropertiesExplorerViewModel.DefaultNameColumnWidth,
+                PropertiesExplorerViewModel.MinNameColumnWidth,
+                PropertiesExplorerViewModel.MaxNameColumnWidth);
+            if (Math.Abs(field - clamped) < 0.01)
+            {
+                return;
+            }
+
+            field = clamped;
+            RaisePropertyChanged();
+            MarkSettingChanged();
+        }
+    } = PropertiesExplorerViewModel.DefaultNameColumnWidth;
+
+    public string? StorageWarning
+    {
+        get;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(HasStorageWarning));
+            }
+        }
+    }
+
+    public bool HasStorageWarning => !string.IsNullOrEmpty(StorageWarning);
+
+    public static string ResolveSettingsFilePath(string? settingsDirectory, string? settingsProfile, out string? fallbackWarning)
+    {
+        fallbackWarning = null;
+        string directory;
+        if (!string.IsNullOrWhiteSpace(settingsDirectory))
+        {
+            directory = settingsDirectory.Trim();
+        }
+        else
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrWhiteSpace(localAppData))
+            {
+                directory = Path.Combine(localAppData, DefaultFolderName);
+            }
+            else
+            {
+                directory = Path.Combine(Path.GetTempPath(), DefaultFolderName);
+                fallbackWarning = $"LocalApplicationData is unavailable; using temporary directory '{directory}'.";
+            }
+        }
+
+        var fileName = BuildSettingsFileName(settingsProfile);
+        return Path.Combine(directory, fileName);
+    }
+
+    public void Load()
+    {
+        _isLoading = true;
+        try
+        {
+            ApplyDefaultsFromOptions();
+            _hasPendingLocalEdits = false;
+
+            if (!IsPersistenceEnabled)
+            {
+                StorageWarning = null;
+                return;
+            }
+
+            StorageWarning = _fallbackWarning;
+
+            if (string.IsNullOrWhiteSpace(SettingsFilePath))
+            {
+                SetStorageWarning("Settings file path is empty; settings will remain in memory for this session.");
+                return;
+            }
+
+            var directory = Path.GetDirectoryName(SettingsFilePath);
+            if (!string.IsNullOrWhiteSpace(directory) && File.Exists(directory))
+            {
+                SetStorageWarning($"Settings path '{directory}' is a file, not a directory; using in-memory defaults.");
+                return;
+            }
+
+            if (File.Exists(SettingsFilePath))
+            {
+                var json = File.ReadAllText(SettingsFilePath, Encoding.UTF8);
+                var data = JsonSerializer.Deserialize(json, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);
+                if (data is null)
+                {
+                    SetStorageWarning($"Settings file '{SettingsFilePath}' was empty or invalid; using defaults.");
+                    return;
+                }
+
+                ApplyPersistedData(data);
+                return;
+            }
+
+            // Probe readability of an existing directory so ACL errors surface immediately as warnings.
+            if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+            {
+                _ = Directory.EnumerateFileSystemEntries(directory).Take(1).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStorageWarning($"Could not read settings from '{SettingsFilePath}': {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    public void SaveNow()
+    {
+        if (!IsPersistenceEnabled || _isDisposed)
+        {
+            return;
+        }
+
+        lock (_saveLock)
+        {
+            CancelScheduledTimerLocked();
+            _hasPendingSave = false;
+        }
+
+        WriteSettingsToDisk();
+    }
+
+    public void FlushPendingSave()
+    {
+        if (!IsPersistenceEnabled)
+        {
+            return;
+        }
+
+        bool shouldWrite;
+        lock (_saveLock)
+        {
+            CancelScheduledTimerLocked();
+            shouldWrite = _hasPendingSave;
+            _hasPendingSave = false;
+        }
+
+        if (shouldWrite)
+        {
+            WriteSettingsToDisk();
+        }
+    }
+
+    public void RetryStorage()
+    {
+        if (_hasPendingLocalEdits)
+        {
+            SaveNow();
+        }
+        else
+        {
+            Load();
+        }
+    }
+
+    public void ResetToDefaults()
+    {
+        _isLoading = true;
+        try
+        {
+            ApplyDefaultsFromOptions();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+
+        _hasPendingLocalEdits = true;
+        if (IsPersistenceEnabled)
+        {
+            SaveNow();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        FlushPendingSave();
+        lock (_saveLock)
+        {
+            CancelScheduledTimerLocked();
+        }
+    }
+
+    private void ApplyDefaultsFromOptions()
+    {
+        Theme = ResolveThemePreference(_options.ThemeVariant);
+        Density = DevToolsDensity.Comfortable;
+        AlternatingPropertyRows = true;
+        ShowImplementedInterfaces = _options.ShowImplementedInterfaces;
+        PreferredTreeMode = ElementsTreeMode.Hybrid;
+        PreferredPropertiesMode = PropertiesExplorerMode.DrillIn;
+        PropertyNameColumnWidth = PropertiesExplorerViewModel.DefaultNameColumnWidth;
+    }
+
+    private void ApplyPersistedData(DevToolsSettingsData data)
+    {
+        if (data.Theme is { } theme && Enum.IsDefined(theme))
+        {
+            Theme = theme;
+        }
+
+        if (data.Density is { } density && Enum.IsDefined(density))
+        {
+            Density = density;
+        }
+
+        if (data.AlternatingPropertyRows is { } altRows)
+        {
+            AlternatingPropertyRows = altRows;
+        }
+
+        if (data.ShowImplementedInterfaces is { } showInterfaces)
+        {
+            ShowImplementedInterfaces = showInterfaces;
+        }
+
+        if (data.PreferredTreeMode is { } treeMode && Enum.IsDefined(treeMode))
+        {
+            PreferredTreeMode = treeMode;
+        }
+
+        if (data.PreferredPropertiesMode is { } propsMode && Enum.IsDefined(propsMode))
+        {
+            PreferredPropertiesMode = propsMode;
+        }
+
+        if (data.PropertyNameColumnWidth is { } colWidth)
+        {
+            PropertyNameColumnWidth = colWidth;
+        }
+    }
+
+    private void SetSetting<T>(ref T backingField, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+    {
+        if (SetProperty(ref backingField, value, propertyName))
+        {
+            MarkSettingChanged();
+        }
+    }
+
+    private void MarkSettingChanged()
+    {
+        if (_isLoading || _isDisposed)
+        {
+            return;
+        }
+
+        _hasPendingLocalEdits = true;
+        ScheduleSave();
+    }
+
+    private void ScheduleSave()
+    {
+        if (!IsPersistenceEnabled || _isDisposed)
+        {
+            return;
+        }
+
+        lock (_saveLock)
+        {
+            _hasPendingSave = true;
+            if (_saveTimer is null)
+            {
+                _saveTimer = new Timer(_ => FlushPendingSave(), null, SaveDebounceDelay, Timeout.InfiniteTimeSpan);
+            }
+            else
+            {
+                _saveTimer.Change(SaveDebounceDelay, Timeout.InfiniteTimeSpan);
+            }
+        }
+    }
+
+    private void CancelScheduledTimerLocked()
+    {
+        _saveTimer?.Dispose();
+        _saveTimer = null;
+    }
+
+    private void WriteSettingsToDisk()
+    {
+        if (string.IsNullOrWhiteSpace(SettingsFilePath))
+        {
+            SetStorageWarning("Settings file path is empty; settings cannot be saved.");
+            return;
+        }
+
+        string? tmpPath = null;
+        try
+        {
+            var directory = Path.GetDirectoryName(SettingsFilePath);
+            if (!string.IsNullOrWhiteSpace(directory))
+            {
+                if (File.Exists(directory))
+                {
+                    SetStorageWarning($"Settings path '{directory}' is a file, not a directory; changes kept in memory only.");
+                    return;
+                }
+
+                Directory.CreateDirectory(directory);
+            }
+
+            var data = new DevToolsSettingsData
+            {
+                SchemaVersion = 1,
+                Theme = Theme,
+                Density = Density,
+                AlternatingPropertyRows = AlternatingPropertyRows,
+                ShowImplementedInterfaces = ShowImplementedInterfaces,
+                PreferredTreeMode = PreferredTreeMode,
+                PreferredPropertiesMode = PreferredPropertiesMode,
+                PropertyNameColumnWidth = PropertyNameColumnWidth,
+            };
+
+            var json = JsonSerializer.Serialize(data, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);
+            tmpPath = $"{SettingsFilePath}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(tmpPath, json, Encoding.UTF8);
+            File.Move(tmpPath, SettingsFilePath, overwrite: true);
+            tmpPath = null;
+
+            _hasPendingLocalEdits = false;
+            StorageWarning = _fallbackWarning;
+        }
+        catch (Exception ex)
+        {
+            if (tmpPath is not null)
+            {
+                try
+                {
+                    File.Delete(tmpPath);
+                }
+                catch
+                {
+                    // Ignore cleanup failures for temporary files.
+                }
+            }
+
+            SetStorageWarning($"Could not save settings to '{SettingsFilePath}': {ex.Message}");
+        }
+    }
+
+    private void SetStorageWarning(string message)
+    {
+        StorageWarning = message;
+        Trace.TraceWarning($"[ClassicDiagnostics.Avalonia] {message}");
+    }
+
+    private static DevToolsThemePreference ResolveThemePreference(ThemeVariant? variant)
+    {
+        if (variant == ThemeVariant.Dark)
+        {
+            return DevToolsThemePreference.Dark;
+        }
+
+        if (variant == ThemeVariant.Light)
+        {
+            return DevToolsThemePreference.Light;
+        }
+
+        return DevToolsThemePreference.System;
+    }
+
+    private static string BuildSettingsFileName(string? settingsProfile)
+    {
+        if (string.IsNullOrWhiteSpace(settingsProfile))
+        {
+            return GlobalSettingsFileName;
+        }
+
+        var trimmed = settingsProfile.Trim();
+        var invalidChars = Path.GetInvalidFileNameChars();
+        var builder = new StringBuilder(trimmed.Length);
+        var wasModified = false;
+
+        foreach (var ch in trimmed)
+        {
+            if (ch is '/' or '\\' || char.IsWhiteSpace(ch) || Array.IndexOf(invalidChars, ch) >= 0)
+            {
+                builder.Append('_');
+                wasModified = true;
+            }
+            else
+            {
+                builder.Append(ch);
+            }
+        }
+
+        var sanitized = builder.ToString().Trim('.', '_');
+        if (sanitized.Length == 0 || wasModified || sanitized.Length > MaxSanitizedProfileLength || !string.Equals(sanitized, trimmed, StringComparison.Ordinal))
+        {
+            if (sanitized.Length > MaxSanitizedProfileLength)
+            {
+                sanitized = sanitized[..MaxSanitizedProfileLength].TrimEnd('.', '_');
+            }
+
+            var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(trimmed));
+            var hashSuffix = Convert.ToHexString(hashBytes.AsSpan(0, 4)).ToLowerInvariant();
+            sanitized = sanitized.Length == 0 ? hashSuffix : $"{sanitized}-{hashSuffix}";
+        }
+
+        return $"settings.{sanitized}.json";
+    }
+}

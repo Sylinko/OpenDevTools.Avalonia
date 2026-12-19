@@ -24,7 +24,7 @@ public class ElementsViewSearchTests
                 return;
             }
 
-            using var session = new DevToolsSession(app, new DevToolsOptions());
+            using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
             var window = new DevToolsWindow(session)
             {
                 Width = 1000,

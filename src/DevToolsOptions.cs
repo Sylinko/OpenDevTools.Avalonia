@@ -29,6 +29,24 @@ public class DevToolsOptions
     public bool ShowImplementedInterfaces { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets the directory used to persist DevTools settings.
+    /// When <c>null</c> or whitespace, defaults to <c>%LocalAppData%/ClassicDiagnostics.Avalonia</c>
+    /// (falling back to the system temporary directory if unavailable).
+    /// </summary>
+    public string? SettingsDirectory { get; set; }
+
+    /// <summary>
+    /// Gets or sets an optional profile key used to isolate persisted settings across projects.
+    /// When <c>null</c> or whitespace, settings are shared globally in <c>settings.json</c>.
+    /// </summary>
+    public string? SettingsProfile { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether DevTools settings are loaded from and saved to disk.
+    /// </summary>
+    public bool PersistSettings { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the screenshot handler used to capture selected controls.
     /// </summary>
     public IScreenshotHandler ScreenshotHandler { get; set; } = new FilePickerHandler();

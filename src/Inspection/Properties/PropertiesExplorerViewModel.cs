@@ -36,7 +36,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         HashSet<PropertyEntryKey> pinnedKeys,
         Func<bool> showImplementedInterfacesProvider,
         PropertiesExplorerMode initialMode = PropertiesExplorerMode.DrillIn,
-        Func<IClipboard?>? clipboardProvider = null)
+        Func<IClipboard?>? clipboardProvider = null,
+        double initialNameColumnWidth = DefaultNameColumnWidth)
     {
         RootTarget = rootTarget ?? throw new ArgumentNullException(nameof(rootTarget));
         RootLabel = string.IsNullOrWhiteSpace(rootLabel) ? rootTarget.GetType().Name : rootLabel;
@@ -46,6 +47,7 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         _showImplementedInterfacesProvider = showImplementedInterfacesProvider;
         _mode = initialMode;
         ClipboardProvider = clipboardProvider;
+        NameColumnWidth = initialNameColumnWidth;
 
         SetModeCommand = new RelayCommand<PropertiesExplorerMode>(m => Mode = m);
         GoBackCommand = new RelayCommand(NavigateBack, () => CanGoBack);
@@ -124,6 +126,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
             {
                 frame.NotifyNameColumnWidthChanged();
             }
+
+            NameColumnWidthChanged?.Invoke(this, clamped);
         }
     } = DefaultNameColumnWidth;
 
@@ -176,6 +180,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public ICommand CancelAddressEditCommand { get; }
 
     public event EventHandler<PropertiesExplorerMode>? ModeChanged;
+
+    public event EventHandler<double>? NameColumnWidthChanged;
 
     public bool IsPinned(PropertyEntryKey key)
     {

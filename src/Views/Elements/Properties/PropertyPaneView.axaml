@@ -253,11 +253,10 @@
                   Text="{Binding GroupHeaderText}"/>
               </Border>
 
-              <!--  24px Property Row  -->
+              <!--  Property Row  -->
               <Border
-                Height="24"
-                BorderBrush="{DynamicResource DevBorderBrush}"
-                BorderThickness="0,0,0,0.5"
+                Classes="dev-prop-row"
+                Classes.alt-row="{Binding IsAlternateRow}"
                 Classes.drill-active="{Binding IsActiveDrillIn}"
                 Tag="{Binding}">
                 <Border.ContextMenu>
@@ -318,8 +317,8 @@
                         IsVisible="{Binding HasPriorityBadge}"
                         Text="{Binding PriorityText}"/>
                       <TextBlock
+                        Classes="dev-prop-name"
                         VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
-                        FontSize="11.5"
                         Opacity="{Binding LabelOpacity}"
                         Text="{Binding Name}"
                         TextTrimming="CharacterEllipsis"/>
@@ -411,8 +410,8 @@
       <!--  Sticky Group Header Overlay (click to jump to any group)  -->
       <Border
         x:Name="StickyGroupHeader"
-        Classes="dev-prop-group"
-        Height="22" VerticalAlignment="Top"
+        Classes="dev-prop-group dev-prop-sticky"
+        VerticalAlignment="Top"
         Cursor="Hand"
         IsVisible="False"
         PointerPressed="OnStickyGroupHeaderPointerPressed"

@@ -1,7 +1,8 @@
 <Window
   x:Class="ClassicDiagnostics.Avalonia.Views.DevToolsWindow" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:views="using:ClassicDiagnostics.Avalonia.Views"
+  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:settings="using:ClassicDiagnostics.Avalonia.Views.Settings"
+  xmlns:views="using:ClassicDiagnostics.Avalonia.Views"
   Title="Native DevTools Reborn in Avalonia 12" x:DataType="views:DevToolsShellViewModel">
   <Window.Styles>
     <SimpleTheme/>
@@ -232,29 +233,9 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <ScrollViewer
-        Padding="12"
-        IsVisible="{Binding IsSettingsView}">
-        <StackPanel Spacing="8">
-          <TextBlock
-            Classes="dev-label" Text="DevTools &amp; Renderer Overlays"/>
-          <CheckBox
-            Content="Show implemented interfaces in property inspector"
-            IsChecked="{Binding ShowImplementedInterfaces}"/>
-          <CheckBox
-            Content="Renderer Debug Overlay: FPS"
-            IsChecked="{Binding ShowFpsOverlay}"/>
-          <CheckBox
-            Content="Renderer Debug Overlay: Dirty Rects"
-            IsChecked="{Binding ShowDirtyRectsOverlay}"/>
-          <CheckBox
-            Content="Renderer Debug Overlay: Layout Time Graph"
-            IsChecked="{Binding ShowLayoutTimeGraphOverlay}"/>
-          <CheckBox
-            Content="Renderer Debug Overlay: Render Time Graph"
-            IsChecked="{Binding ShowRenderTimeGraphOverlay}"/>
-        </StackPanel>
-      </ScrollViewer>
+      <Panel IsVisible="{Binding IsSettingsView}">
+        <settings:SettingsView DataContext="{Binding Settings}"/>
+      </Panel>
     </Panel>
 
     <!--  22px Bottom Status Bar  -->

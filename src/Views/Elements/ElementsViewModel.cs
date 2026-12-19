@@ -33,11 +33,15 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     private PropertiesExplorerViewModel? _currentProperties;
     private string _findStatusText = string.Empty;
     private bool _isSyncingSelection;
+    private bool _isSyncingSettings;
     private bool _isDisposed;
 
     public ElementsViewModel(DevToolsSession session)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
+
+        _treeMode = _session.Settings.PreferredTreeMode;
+        _preferredPropertiesMode = _session.Settings.PreferredPropertiesMode;
 
         TreeFilter = new FilterMatcher();
         TreeFilter.FilterChanged += OnTreeFilterChanged;
@@ -59,6 +63,7 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         _session.PickerService.ValueFramesFreezeRequested += OnValueFramesFreezeRequested;
         _subscriptions.Add(new ActionDisposable(() => _session.PickerService.VisualSelected -= OnPickerVisualSelected));
         _subscriptions.Add(new ActionDisposable(() => _session.PickerService.ValueFramesFreezeRequested -= OnValueFramesFreezeRequested));
+        _subscriptions.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
 
         RebuildTree();
 
@@ -227,6 +232,19 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         RaisePropertyChanged(nameof(IsHybridMode));
         RaisePropertyChanged(nameof(TreeTitle));
 
+        if (!_isSyncingSettings)
+        {
+            _isSyncingSettings = true;
+            try
+            {
+                _session.Settings.PreferredTreeMode = mode;
+            }
+            finally
+            {
+                _isSyncingSettings = false;
+            }
+        }
+
         RebuildTree();
 
         if (previousTarget is not null)
@@ -338,10 +356,12 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 _session.EditorRegistry,
                 _session.MutationRecorder,
                 _session.PinnedPropertyKeys,
-                () => _session.Options.ShowImplementedInterfaces,
+                () => _session.Settings.ShowImplementedInterfaces,
                 _preferredPropertiesMode,
-                () => GetClipboard(clipboardTarget));
+                () => GetClipboard(clipboardTarget),
+                _session.Settings.PropertyNameColumnWidth);
             properties.ModeChanged += OnPropertiesModeChanged;
+            properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
             CurrentProperties = properties;
         }
 
@@ -407,6 +427,7 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         if (CurrentProperties is { } properties)
         {
             properties.ModeChanged -= OnPropertiesModeChanged;
+            properties.NameColumnWidthChanged -= OnPropertiesNameColumnWidthChanged;
             properties.Dispose();
             CurrentProperties = null;
         }
@@ -420,6 +441,78 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     private void OnPropertiesModeChanged(object? sender, PropertiesExplorerMode mode)
     {
         _preferredPropertiesMode = mode;
+        if (!_isSyncingSettings)
+        {
+            _isSyncingSettings = true;
+            try
+            {
+                _session.Settings.PreferredPropertiesMode = mode;
+            }
+            finally
+            {
+                _isSyncingSettings = false;
+            }
+        }
+    }
+
+    private void OnPropertiesNameColumnWidthChanged(object? sender, double width)
+    {
+        if (_isSyncingSettings)
+        {
+            return;
+        }
+
+        _isSyncingSettings = true;
+        try
+        {
+            _session.Settings.PropertyNameColumnWidth = width;
+        }
+        finally
+        {
+            _isSyncingSettings = false;
+        }
+    }
+
+    private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_isSyncingSettings || _isDisposed)
+        {
+            return;
+        }
+
+        _isSyncingSettings = true;
+        try
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(DevToolsSettingsService.PreferredTreeMode):
+                    SetTreeMode(_session.Settings.PreferredTreeMode);
+                    break;
+                case nameof(DevToolsSettingsService.PreferredPropertiesMode):
+                    _preferredPropertiesMode = _session.Settings.PreferredPropertiesMode;
+                    if (CurrentProperties is { } props && props.Mode != _preferredPropertiesMode)
+                    {
+                        props.Mode = _preferredPropertiesMode;
+                    }
+
+                    break;
+                case nameof(DevToolsSettingsService.ShowImplementedInterfaces):
+                    _session.Options.ShowImplementedInterfaces = _session.Settings.ShowImplementedInterfaces;
+                    RefreshImplementedInterfacesVisibility();
+                    break;
+                case nameof(DevToolsSettingsService.PropertyNameColumnWidth):
+                    if (CurrentProperties is { } currentProps)
+                    {
+                        currentProps.NameColumnWidth = _session.Settings.PropertyNameColumnWidth;
+                    }
+
+                    break;
+            }
+        }
+        finally
+        {
+            _isSyncingSettings = false;
+        }
     }
 
     private void NavigateToProperty(AvaloniaProperty property)

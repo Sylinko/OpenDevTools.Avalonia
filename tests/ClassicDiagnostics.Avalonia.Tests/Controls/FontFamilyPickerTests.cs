@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ClassicDiagnostics.Avalonia.Controls;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
@@ -79,7 +82,7 @@ public class FontFamilyPickerTests
                 v => (fontEntry.TrySetValue(v, out var err), err));
             var picker = (FontFamilyPicker)new FontFamilyPropertyEditorProvider().CreateInlineEditor(context).ValueControl;
 
-            using var session = new DevToolsSession(app, new DevToolsOptions());
+            using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
             var window = new DevToolsWindow(session)
             {
                 Width = 360,
@@ -102,6 +105,63 @@ public class FontFamilyPickerTests
                 });
                 Assert.That(picker.SelectedFontFamily, Is.EqualTo(originalFont));
                 Assert.That(fontEntry.Priority, Is.EqualTo(BindingPriority.Unset));
+
+                // ToggleDropDownCommand opens without wiping displayed text, shows all items, and closes cleanly.
+                var textBeforeOpen = acb.Text;
+                picker.ToggleDropDownCommand.Execute(null);
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(acb.IsDropDownOpen, Is.True);
+                Assert.That(acb.Text, Is.EqualTo(textBeforeOpen));
+                Assert.That(acb.ItemFilter?.Invoke(textBeforeOpen, FontFamilyCatalog.Shared.Items[0]), Is.True);
+
+                picker.ToggleDropDownCommand.Execute(null);
+                Assert.That(acb.IsDropDownOpen, Is.False);
+
+                // After typing a narrow query, re-opening via ToggleDropDownCommand still shows all installed fonts.
+                if (FontFamilyCatalog.Shared.Items.Count > 1)
+                {
+                    var secondFont = FontFamilyCatalog.Shared.Items[1];
+                    acb.SetCurrentValue(AutoCompleteBox.TextProperty, "zz_unmatched_query");
+                    window.UpdateLayout();
+                    Dispatcher.UIThread.RunJobs();
+
+                    picker.ToggleDropDownCommand.Execute(null);
+                    window.UpdateLayout();
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.That(acb.IsDropDownOpen, Is.True);
+                    Assert.That(acb.ItemFilter?.Invoke(acb.Text, secondFont), Is.True);
+
+                    // Clicking a ListBoxItem in the dropdown commits immediately without pressing Enter.
+                    var popup = acb.GetTemplateChildren().OfType<Popup>().FirstOrDefault(p => p.Name == "PART_Popup");
+                    var listBox = popup?.Child?.FindDescendantOfType<ListBox>();
+                    Assert.That(listBox, Is.Not.Null);
+                    var container = listBox?.ContainerFromItem(secondFont) as ListBoxItem;
+                    if (container is null && listBox is not null)
+                    {
+                        listBox.ScrollIntoView(secondFont);
+                        window.UpdateLayout();
+                        Dispatcher.UIThread.RunJobs();
+                        container = listBox.ContainerFromItem(secondFont) as ListBoxItem;
+                    }
+
+                    Assert.That(container, Is.Not.Null);
+                    container?.RaiseEvent(new PointerReleasedEventArgs(
+                        container,
+                        new Pointer(1, PointerType.Mouse, isPrimary: true),
+                        container,
+                        new Point(10, 10),
+                        0,
+                        new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased),
+                        KeyModifiers.None,
+                        MouseButton.Left));
+                    window.UpdateLayout();
+                    Dispatcher.UIThread.RunJobs();
+
+                    Assert.That(acb.IsDropDownOpen, Is.False);
+                    Assert.That(picker.SelectedFontFamily, Is.EqualTo(secondFont.FontFamily));
+                    Assert.That(textBlock.FontFamily, Is.EqualTo(secondFont.FontFamily));
+                }
 
                 // Explicit Reset clears to FontFamily.Default (or null when AllowNull is true).
                 var embedded = FontFamily.Parse("avares://ClassicDiagnostics.Avalonia/Assets/Fonts#Source Sans Pro");

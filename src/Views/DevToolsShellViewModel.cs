@@ -1,9 +1,9 @@
 using System.Windows.Input;
-using Avalonia.Rendering;
 using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Controls;
 using ClassicDiagnostics.Avalonia.Services;
 using ClassicDiagnostics.Avalonia.Views.Elements;
+using ClassicDiagnostics.Avalonia.Views.Settings;
 
 namespace ClassicDiagnostics.Avalonia.Views;
 
@@ -12,7 +12,6 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     private readonly DevToolsSession _session;
     private readonly CompositeDisposable _subscriptions = new();
     private DevToolsViewKind _selectedViewKind;
-    private bool _showImplementedInterfaces;
     private bool _isDarkTheme;
     private bool _isDisposed;
 
@@ -21,11 +20,10 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         _session = session ?? throw new ArgumentNullException(nameof(session));
         Window = window ?? throw new ArgumentNullException(nameof(window));
 
-        _showImplementedInterfaces = session.Options.ShowImplementedInterfaces;
         _selectedViewKind = session.Options.LaunchView;
-        _isDarkTheme = window.ActualThemeVariant == ThemeVariant.Dark;
 
         Elements = new ElementsViewModel(session);
+        Settings = new SettingsViewModel(session, () => window.Clipboard);
 
         Tabs =
         [
@@ -81,6 +79,11 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
         _subscriptions.Add(new ActionDisposable(() => Clock.PropertyChanged -= OnClockPropertyChanged));
         _subscriptions.Add(new ActionDisposable(() => Window.ActualThemeVariantChanged -= OnWindowActualThemeChanged));
+        _subscriptions.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
+
+        ApplyThemePreference();
+        ApplyLayoutClasses();
+        _isDarkTheme = window.ActualThemeVariant == ThemeVariant.Dark;
 
         SelectView(_selectedViewKind);
         UpdateSpeedSelection();
@@ -89,6 +92,8 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public DevToolsWindow Window { get; }
 
     public ElementsViewModel Elements { get; }
+
+    public SettingsViewModel Settings { get; }
 
     public ControllableClockService Clock => _session.ClockService;
 
@@ -140,6 +145,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref _isDarkTheme, value))
             {
+                _session.Settings.Theme = value ? DevToolsThemePreference.Dark : DevToolsThemePreference.Light;
                 Window.RequestedThemeVariant = value ? ThemeVariant.Dark : ThemeVariant.Light;
                 RaisePropertyChanged(nameof(ThemeButtonLabel));
                 RaisePropertyChanged(nameof(ThemeIconKind));
@@ -169,43 +175,6 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    public bool ShowImplementedInterfaces
-    {
-        get => _showImplementedInterfaces;
-        set
-        {
-            if (SetProperty(ref _showImplementedInterfaces, value))
-            {
-                _session.Options.ShowImplementedInterfaces = value;
-                Elements.RefreshImplementedInterfacesVisibility();
-            }
-        }
-    }
-
-    public bool ShowFpsOverlay
-    {
-        get => GetDebugOverlay(RendererDebugOverlays.Fps);
-        set => SetDebugOverlay(RendererDebugOverlays.Fps, value);
-    }
-
-    public bool ShowDirtyRectsOverlay
-    {
-        get => GetDebugOverlay(RendererDebugOverlays.DirtyRects);
-        set => SetDebugOverlay(RendererDebugOverlays.DirtyRects, value);
-    }
-
-    public bool ShowLayoutTimeGraphOverlay
-    {
-        get => GetDebugOverlay(RendererDebugOverlays.LayoutTimeGraph);
-        set => SetDebugOverlay(RendererDebugOverlays.LayoutTimeGraph, value);
-    }
-
-    public bool ShowRenderTimeGraphOverlay
-    {
-        get => GetDebugOverlay(RendererDebugOverlays.RenderTimeGraph);
-        set => SetDebugOverlay(RendererDebugOverlays.RenderTimeGraph, value);
-    }
-
     public ICommand ToggleTimeFreezeCommand { get; }
 
     public ICommand StepFrameCommand { get; }
@@ -223,6 +192,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
         _isDisposed = true;
         Elements.Dispose();
+        Settings.Dispose();
         _subscriptions.Dispose();
     }
 
@@ -254,24 +224,35 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         IsDarkTheme = !IsDarkTheme;
     }
 
-    private bool GetDebugOverlay(RendererDebugOverlays overlay)
+    private void ApplyThemePreference()
     {
-        var roots = RootRegistry.HostTopLevels;
-        return roots.Count > 0 && (roots[0].RendererDiagnostics.DebugOverlays & overlay) != 0;
+        Window.RequestedThemeVariant = _session.Settings.Theme switch
+        {
+            DevToolsThemePreference.Light => ThemeVariant.Light,
+            DevToolsThemePreference.Dark => ThemeVariant.Dark,
+            _ => ThemeVariant.Default,
+        };
     }
 
-    private void SetDebugOverlay(RendererDebugOverlays overlay, bool enabled)
+    private void ApplyLayoutClasses()
     {
-        foreach (var topLevel in RootRegistry.HostTopLevels)
-        {
-            var current = topLevel.RendererDiagnostics.DebugOverlays;
-            topLevel.RendererDiagnostics.DebugOverlays = enabled ? current | overlay : current & ~overlay;
-        }
+        Window.Classes.Set("comfortable", _session.Settings.Density == DevToolsDensity.Comfortable);
+        Window.Classes.Set("large", _session.Settings.Density == DevToolsDensity.Large);
+        Window.Classes.Set("zebra-rows", _session.Settings.AlternatingPropertyRows);
+    }
 
-        RaisePropertyChanged(nameof(ShowFpsOverlay));
-        RaisePropertyChanged(nameof(ShowDirtyRectsOverlay));
-        RaisePropertyChanged(nameof(ShowLayoutTimeGraphOverlay));
-        RaisePropertyChanged(nameof(ShowRenderTimeGraphOverlay));
+    private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(DevToolsSettingsService.Theme):
+                ApplyThemePreference();
+                break;
+            case nameof(DevToolsSettingsService.Density):
+            case nameof(DevToolsSettingsService.AlternatingPropertyRows):
+                ApplyLayoutClasses();
+                break;
+        }
     }
 
     private void OnClockPropertyChanged(object? sender, PropertyChangedEventArgs e)

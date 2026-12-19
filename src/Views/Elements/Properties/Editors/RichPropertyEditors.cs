@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls.Templates;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Controls;
@@ -851,16 +852,29 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
                 var dock = new DockPanel();
                 if (item is not null)
                 {
-                    var icon = new DevIcon
+                    var previewBadge = new Border
                     {
-                        Kind = DevIconKind.Pointer,
-                        Size = 11,
-                        Opacity = 0.55,
+                        Width = 22,
+                        Height = 18,
+                        CornerRadius = new CornerRadius(3),
+                        BorderThickness = new Thickness(1),
+                        Margin = new Thickness(0, 0, 6, 0),
                         VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(0, 0, 5, 0),
+                        Cursor = rowCursor,
+                        [!Border.BackgroundProperty] = new DynamicResourceExtension("DevHeaderBrush"),
+                        [!Border.BorderBrushProperty] = new DynamicResourceExtension("DevBorderBrush"),
+                        Child = new DevIcon
+                        {
+                            Kind = DevIconKind.Eye,
+                            Size = 11,
+                            Opacity = 0.75,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center,
+                        },
                     };
-                    DockPanel.SetDock(icon, Dock.Left);
-                    dock.Children.Add(icon);
+                    ToolTip.SetTip(previewBadge, "Hover here to preview cursor");
+                    DockPanel.SetDock(previewBadge, Dock.Left);
+                    dock.Children.Add(previewBadge);
                 }
 
                 if (item is StandardCursorType.None)
@@ -880,7 +894,6 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
                 dock.Children.Add(new TextBlock
                 {
                     Text = label,
-                    FontSize = 11.5,
                     VerticalAlignment = VerticalAlignment.Center,
                 });
 
@@ -888,7 +901,6 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
                 {
                     Background = Brushes.Transparent,
                     HorizontalAlignment = HorizontalAlignment.Stretch,
-                    Cursor = rowCursor,
                     Child = dock,
                 };
             }),

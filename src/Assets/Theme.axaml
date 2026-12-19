@@ -46,7 +46,7 @@
           <SolidColorBrush
             x:Key="DevLinkBrush" Color="#FF0969DA"/>
           <SolidColorBrush
-            x:Key="DevRowAltBrush" Color="#FFF7F8FA"/>
+            x:Key="DevRowAltBrush" Color="#08000000"/>
           <SolidColorBrush
             x:Key="DevPriorityLocalBrush" Color="#FF0969DA"/>
           <SolidColorBrush
@@ -105,7 +105,7 @@
           <SolidColorBrush
             x:Key="DevLinkBrush" Color="#FF8CC4FF"/>
           <SolidColorBrush
-            x:Key="DevRowAltBrush" Color="#FF222428"/>
+            x:Key="DevRowAltBrush" Color="#08FFFFFF"/>
           <SolidColorBrush
             x:Key="DevPriorityLocalBrush" Color="#FF7AB8FF"/>
           <SolidColorBrush
@@ -487,6 +487,232 @@
     <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
     <Setter Property="BorderThickness" Value="0,1"/>
+  </Style>
+
+  <Style Selector="Border.dev-prop-sticky">
+    <Setter Property="Height" Value="22"/>
+  </Style>
+
+  <Style Selector="Border.dev-prop-row">
+    <Setter Property="Height" Value="24"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,0.5"/>
+  </Style>
+  <Style Selector="Window.zebra-rows Border.dev-prop-row">
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Window.zebra-rows Border.dev-prop-row.alt-row">
+    <Setter Property="Background" Value="{DynamicResource DevRowAltBrush}"/>
+  </Style>
+  <Style Selector="Window.zebra-rows ListBoxItem:pointerover Border.dev-prop-row.alt-row, Window.zebra-rows ListBoxItem:selected Border.dev-prop-row.alt-row">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+
+  <Style Selector="TextBlock.dev-prop-name">
+    <Setter Property="FontSize" Value="11.5"/>
+  </Style>
+
+  <!--  Inline Picker Button (FlagsEnum — matches TextBox & ComboBox)  -->
+  <Style Selector="Button.dev-inline-picker">
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="Padding" Value="6,0,0,0"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-inline-picker:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-inline-picker:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-inline-picker:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+
+  <!--  Comfortable Global Density Mode  -->
+  <Style Selector="Window.comfortable">
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable TextBlock.dev-prop-name">
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-prop-row">
+    <Setter Property="Height" Value="30"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-prop-group">
+    <Setter Property="Height" Value="24"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-prop-sticky">
+    <Setter Property="Height" Value="26"/>
+  </Style>
+  <Style Selector="Window.comfortable TreeViewItem">
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="Padding" Value="3,2"/>
+  </Style>
+  <Style Selector="Window.comfortable TextBox.dev-inline-input">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable ComboBox.dev-inline-combo">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable AutoCompleteBox">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-inline-picker">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable ComboBoxItem">
+    <Setter Property="MinHeight" Value="28"/>
+    <Setter Property="Padding" Value="6,5"/>
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-section">
+    <Setter Property="Padding" Value="12,10"/>
+  </Style>
+
+  <!--  Large Global Density Mode  -->
+  <Style Selector="Window.large">
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large TextBlock.dev-prop-name">
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-prop-row">
+    <Setter Property="Height" Value="36"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-prop-group">
+    <Setter Property="Height" Value="28"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-prop-sticky">
+    <Setter Property="Height" Value="30"/>
+  </Style>
+  <Style Selector="Window.large TreeViewItem">
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Padding" Value="4,3"/>
+  </Style>
+  <Style Selector="Window.large TextBox.dev-inline-input">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large ComboBox.dev-inline-combo">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large AutoCompleteBox">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-inline-picker">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large ComboBoxItem">
+    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="Padding" Value="8,7"/>
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-section">
+    <Setter Property="Padding" Value="14,12"/>
+  </Style>
+
+  <!--  FontFamilyPicker & ComboBox-Matched Controls  -->
+  <Style Selector="Button.dev-font-clear-btn">
+    <Setter Property="Width" Value="16"/>
+    <Setter Property="Height" Value="18"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="CornerRadius" Value="2.5"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-font-clear-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+
+  <Style Selector="ToggleButton.dev-combo-toggle">
+    <Setter Property="Width" Value="18"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="ToggleButton.dev-combo-toggle /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="ToggleButton.dev-combo-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="ToggleButton.dev-combo-toggle:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="ToggleButton.dev-combo-toggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="ToggleButton.dev-combo-toggle:pointerover Path, ToggleButton.dev-combo-toggle:pressed Path, ToggleButton.dev-combo-toggle:checked Path">
+    <Setter Property="Fill" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+
+  <!--  Rounded AutoCompleteBox Dropdown List (matches ComboBoxItem)  -->
+  <Style Selector="ListBox.dev-autocomplete-list">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="3,3,2,3"/>
+  </Style>
+  <Style Selector="ListBox.dev-autocomplete-list &gt; ListBoxItem">
+    <Setter Property="Margin" Value="0,1"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="ListBox.dev-autocomplete-list &gt; ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+  </Style>
+  <Style Selector="ListBox.dev-autocomplete-list &gt; ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-autocomplete-list &gt; ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-autocomplete-list &gt; ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
 
   <Style Selector="ListBox.dev-prop-list">

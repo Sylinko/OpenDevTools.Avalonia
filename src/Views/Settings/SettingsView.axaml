@@ -1,0 +1,301 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Settings.SettingsView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties" xmlns:root="using:ClassicDiagnostics.Avalonia"
+  xmlns:settings="using:ClassicDiagnostics.Avalonia.Views.Settings" xmlns:trees="using:ClassicDiagnostics.Avalonia.Inspection.Trees"
+  x:DataType="settings:SettingsViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.dev-section">
+      <Setter Property="Padding" Value="10,6"/>
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer
+    Padding="16,12"
+    HorizontalScrollBarVisibility="Disabled">
+    <StackPanel
+      MaxWidth="680" HorizontalAlignment="Stretch"
+      Spacing="10">
+
+      <!--  Storage Warning Banner (unreadable / unwritable / corrupted file)  -->
+      <Border
+        Padding="10,8"
+        Background="{DynamicResource DevWarnTintBrush}"
+        BorderBrush="{DynamicResource DevWarnBorderBrush}"
+        BorderThickness="1" CornerRadius="5"
+        IsVisible="{Binding HasStorageWarning}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+          <controls:DevIcon
+            Grid.Column="0" VerticalAlignment="Top"
+            Margin="0,1,0,0"
+            Foreground="{DynamicResource DevWarnBrush}"
+            Kind="AlertTriangle" Size="14"/>
+          <TextBlock
+            Grid.Column="1" VerticalAlignment="Center"
+            FontSize="11.5"
+            Foreground="{DynamicResource DevWarnBrush}"
+            Text="{Binding StorageWarning}"
+            TextWrapping="Wrap"/>
+          <Button
+            Classes="dev-small-btn" Grid.Column="2"
+            VerticalAlignment="Center"
+            Command="{Binding RetryStorageCommand}"
+            Content="Retry"/>
+        </Grid>
+      </Border>
+
+      <!--  Appearance & Layout  -->
+      <Border
+        Background="{DynamicResource DevHeaderBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" CornerRadius="6">
+        <StackPanel Spacing="0">
+          <Border
+            Classes="dev-section-header"
+            Background="Transparent">
+            <TextBlock
+              Classes="dev-label" Text="APPEARANCE &amp; LAYOUT"/>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock FontWeight="SemiBold" Text="Theme"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Color scheme for DevTools"/>
+              </StackPanel>
+              <controls:SegmentedControl
+                Grid.Column="1" VerticalAlignment="Center"
+                SelectedOption="{Binding Theme, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  Content="System"
+                  Value="{x:Static root:DevToolsThemePreference.System}"/>
+                <controls:SegmentedControlItem
+                  Content="Dark"
+                  Value="{x:Static root:DevToolsThemePreference.Dark}"/>
+                <controls:SegmentedControlItem
+                  Content="Light"
+                  Value="{x:Static root:DevToolsThemePreference.Light}"/>
+              </controls:SegmentedControl>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock FontWeight="SemiBold" Text="Density"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Row height and control spacing"/>
+              </StackPanel>
+              <controls:SegmentedControl
+                Grid.Column="1" VerticalAlignment="Center"
+                SelectedOption="{Binding Density, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  Content="Compact"
+                  Value="{x:Static root:DevToolsDensity.Compact}"/>
+                <controls:SegmentedControlItem
+                  Content="Comfortable"
+                  Value="{x:Static root:DevToolsDensity.Comfortable}"/>
+                <controls:SegmentedControlItem
+                  Content="Large"
+                  Value="{x:Static root:DevToolsDensity.Large}"/>
+              </controls:SegmentedControl>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock FontWeight="SemiBold" Text="Alternating rows"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Subtle zebra tint per property group"/>
+              </StackPanel>
+              <CheckBox
+                Grid.Column="1" VerticalAlignment="Center"
+                Content="Enable alternating row colors in Properties"
+                IsChecked="{Binding AlternatingPropertyRows, Mode=TwoWay}"/>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock FontWeight="SemiBold" Text="Default tree mode"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Initial tree view in Elements"/>
+              </StackPanel>
+              <controls:SegmentedControl
+                Grid.Column="1" VerticalAlignment="Center"
+                SelectedOption="{Binding PreferredTreeMode, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  Content="Hybrid"
+                  Value="{x:Static trees:ElementsTreeMode.Hybrid}"/>
+                <controls:SegmentedControlItem
+                  Content="Visual"
+                  Value="{x:Static trees:ElementsTreeMode.Visual}"/>
+                <controls:SegmentedControlItem
+                  Content="Logical"
+                  Value="{x:Static trees:ElementsTreeMode.Logical}"/>
+              </controls:SegmentedControl>
+            </Grid>
+          </Border>
+
+          <Border
+            Classes="dev-section"
+            BorderThickness="0">
+            <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock FontWeight="SemiBold" Text="Default properties mode"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Drill-In stack or Miller columns"/>
+              </StackPanel>
+              <controls:SegmentedControl
+                Grid.Column="1" VerticalAlignment="Center"
+                SelectedOption="{Binding PreferredPropertiesMode, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  Content="Drill-In"
+                  Value="{x:Static props:PropertiesExplorerMode.DrillIn}"/>
+                <controls:SegmentedControlItem
+                  Content="Columns"
+                  Value="{x:Static props:PropertiesExplorerMode.Columns}"/>
+              </controls:SegmentedControl>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!--  Inspector & Renderer Overlays  -->
+      <Border
+        Background="{DynamicResource DevHeaderBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" CornerRadius="6">
+        <StackPanel Spacing="0">
+          <Border
+            Classes="dev-section-header"
+            Background="Transparent">
+            <TextBlock
+              Classes="dev-label" Text="INSPECTOR &amp; RENDERER OVERLAYS"/>
+          </Border>
+
+          <Border
+            Classes="dev-section"
+            BorderThickness="0">
+            <StackPanel Spacing="7">
+              <CheckBox
+                Content="Show implemented interfaces in property inspector"
+                IsChecked="{Binding ShowImplementedInterfaces, Mode=TwoWay}"/>
+              <CheckBox
+                Content="Renderer Debug Overlay: FPS"
+                IsChecked="{Binding ShowFpsOverlay, Mode=TwoWay}"/>
+              <CheckBox
+                Content="Renderer Debug Overlay: Dirty Rects"
+                IsChecked="{Binding ShowDirtyRectsOverlay, Mode=TwoWay}"/>
+              <CheckBox
+                Content="Renderer Debug Overlay: Layout Time Graph"
+                IsChecked="{Binding ShowLayoutTimeGraphOverlay, Mode=TwoWay}"/>
+              <CheckBox
+                Content="Renderer Debug Overlay: Render Time Graph"
+                IsChecked="{Binding ShowRenderTimeGraphOverlay, Mode=TwoWay}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+
+      <!--  Storage  -->
+      <Border
+        Background="{DynamicResource DevHeaderBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" CornerRadius="6">
+        <StackPanel Spacing="0">
+          <Border
+            Classes="dev-section-header"
+            Background="Transparent">
+            <TextBlock
+              Classes="dev-label" Text="STORAGE"/>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+              <TextBlock
+                Grid.Column="0" VerticalAlignment="Center"
+                FontWeight="SemiBold" Text="Mode"/>
+              <TextBlock
+                Classes="muted" Grid.Column="1"
+                VerticalAlignment="Center"
+                Text="{Binding StorageStatusText}"/>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+              <TextBlock
+                Grid.Column="0" VerticalAlignment="Center"
+                FontWeight="SemiBold" Text="Profile"/>
+              <TextBlock
+                Grid.Column="1" VerticalAlignment="Center"
+                Text="{Binding ProfileDisplayName}"/>
+            </Grid>
+          </Border>
+
+          <Border
+            Classes="dev-section"
+            IsVisible="{Binding IsPersistenceEnabled}">
+            <Grid ColumnDefinitions="200,*" ColumnSpacing="12">
+              <TextBlock
+                Grid.Column="0" VerticalAlignment="Center"
+                FontWeight="SemiBold" Text="Settings file"/>
+              <Grid
+                Grid.Column="1" ColumnDefinitions="*,Auto"
+                ColumnSpacing="4">
+                <TextBox
+                  Classes="dev-inline-input" Grid.Column="0"
+                  IsReadOnly="True"
+                  Text="{Binding SettingsFilePath}"
+                  ToolTip.Tip="{Binding SettingsFilePath}"/>
+                <Button
+                  Classes="dev-icon-btn" Grid.Column="1"
+                  Command="{Binding CopySettingsPathCommand}"
+                  ToolTip.Tip="Copy settings file path">
+                  <controls:DevIcon Kind="Copy" Size="12"/>
+                </Button>
+              </Grid>
+            </Grid>
+          </Border>
+
+          <Border
+            Classes="dev-section"
+            BorderThickness="0">
+            <DockPanel LastChildFill="False">
+              <TextBlock
+                Classes="muted" DockPanel.Dock="Left"
+                VerticalAlignment="Center" FontSize="11"
+                Text="Restore all DevTools preferences to their defaults."/>
+              <Button
+                Classes="dev-small-btn" DockPanel.Dock="Right"
+                Command="{Binding ResetToDefaultsCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <controls:DevIcon Kind="Reset" Size="11"/>
+                  <TextBlock VerticalAlignment="Center" Text="Reset to Defaults"/>
+                </StackPanel>
+              </Button>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1013,6 +1013,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         {
             var entry = entries[i];
             entry.IsFirstInGroup = i == 0;
+            entry.IsAlternateRow = (i & 1) == 1;
             entry.GroupHeaderText = header;
             VisibleEntries.Add(entry);
         }

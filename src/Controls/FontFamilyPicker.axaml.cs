@@ -1,7 +1,10 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 
@@ -50,15 +53,21 @@ internal sealed class FontFamilyPicker : TemplatedControl
 
     public RelayCommand ExpandCommand { get; }
 
+    public RelayCommand ToggleDropDownCommand { get; }
+
     public RelayCommand ResetCommand { get; }
 
     private readonly FontFamilyCatalog _catalog;
     private readonly ObservableCollection<FontFamilyCatalog.Item> _items;
     private AutoCompleteBox? _autoCompleteBox;
+    private ListBox? _dropDownListBox;
     private FontFamilyCatalog.Item? _committedItem;
+    private FontFamilyCatalog.Item? _pendingDropDownItem;
     private FontFamilyCatalog.Item? _transientItem;
     private string? _lastFilterText;
     private string _normalizedFilterText = string.Empty;
+    private string? _bypassFilterText;
+    private bool _bypassFilterOnOpen;
     private bool _isSynchronizing;
     private bool _cancelPendingSelection;
 
@@ -72,14 +81,17 @@ internal sealed class FontFamilyPicker : TemplatedControl
         _catalog = catalog;
         _items = [.. catalog.Items];
         ExpandCommand = new RelayCommand(Expand);
+        ToggleDropDownCommand = new RelayCommand(ToggleDropDown);
         ResetCommand = new RelayCommand(Reset);
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
+        DetachDropDownListBox();
         if (_autoCompleteBox is not null)
         {
             _autoCompleteBox.SelectionChanged -= HandleSelectionChanged;
+            _autoCompleteBox.DropDownOpened -= HandleDropDownOpened;
             _autoCompleteBox.DropDownClosed -= HandleDropDownClosed;
             _autoCompleteBox.KeyDown -= HandleKeyDown;
             _autoCompleteBox.LostFocus -= HandleLostFocus;
@@ -97,6 +109,7 @@ internal sealed class FontFamilyPicker : TemplatedControl
         _autoCompleteBox.ValueMemberBinding = CompiledBinding.Create((FontFamilyCatalog.Item i) => i.DisplayName);
         _autoCompleteBox.ItemFilter = FilterItem;
         _autoCompleteBox.SelectionChanged += HandleSelectionChanged;
+        _autoCompleteBox.DropDownOpened += HandleDropDownOpened;
         _autoCompleteBox.DropDownClosed += HandleDropDownClosed;
         _autoCompleteBox.KeyDown += HandleKeyDown;
         _autoCompleteBox.LostFocus += HandleLostFocus;
@@ -125,6 +138,23 @@ internal sealed class FontFamilyPicker : TemplatedControl
         }
     }
 
+    internal void ToggleDropDown()
+    {
+        if (_autoCompleteBox is null)
+        {
+            return;
+        }
+
+        if (_autoCompleteBox.IsDropDownOpen)
+        {
+            _autoCompleteBox.SetCurrentValue(AutoCompleteBox.IsDropDownOpenProperty, false);
+        }
+        else
+        {
+            Expand();
+        }
+    }
+
     internal void Expand()
     {
         if (_autoCompleteBox is not { IsDropDownOpen: false })
@@ -132,8 +162,9 @@ internal sealed class FontFamilyPicker : TemplatedControl
             return;
         }
 
-        _autoCompleteBox.SetCurrentValue(AutoCompleteBox.SelectedItemProperty, null);
-        _autoCompleteBox.SetCurrentValue(AutoCompleteBox.TextProperty, string.Empty);
+        // Preserve the committed display name so opening the list never flashes the placeholder.
+        _bypassFilterText = _autoCompleteBox.Text;
+        _bypassFilterOnOpen = true;
         _autoCompleteBox.SetCurrentValue(AutoCompleteBox.IsDropDownOpenProperty, true);
     }
 
@@ -141,6 +172,9 @@ internal sealed class FontFamilyPicker : TemplatedControl
     {
         RemoveTransientItem();
         _cancelPendingSelection = false;
+        _pendingDropDownItem = null;
+        _bypassFilterOnOpen = false;
+        _bypassFilterText = null;
         _autoCompleteBox?.SetCurrentValue(AutoCompleteBox.IsDropDownOpenProperty, false);
 
         var resetValue = AllowNull ? null : FontFamily.Default;
@@ -166,6 +200,17 @@ internal sealed class FontFamilyPicker : TemplatedControl
             return false;
         }
 
+        if (_bypassFilterOnOpen)
+        {
+            if (string.Equals(searchText, _bypassFilterText, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            _bypassFilterOnOpen = false;
+            _bypassFilterText = null;
+        }
+
         if (!string.Equals(searchText, _lastFilterText, StringComparison.Ordinal))
         {
             _lastFilterText = searchText;
@@ -182,14 +227,65 @@ internal sealed class FontFamilyPicker : TemplatedControl
             return;
         }
 
+        _pendingDropDownItem = item;
         ToolTip.SetTip(_autoCompleteBox, item.ToolTip);
+
+        if (!_autoCompleteBox.IsDropDownOpen)
+        {
+            Commit(item);
+        }
+    }
+
+    private void HandleDropDownOpened(object? sender, EventArgs e)
+    {
+        DetachDropDownListBox();
+        if (_autoCompleteBox is null)
+        {
+            return;
+        }
+
+        var popup = _autoCompleteBox.GetTemplateChildren().OfType<Popup>().FirstOrDefault(p => p.Name == "PART_Popup");
+        if (popup?.Child?.FindDescendantOfType<ListBox>() is { } listBox)
+        {
+            _dropDownListBox = listBox;
+            _dropDownListBox.AddHandler(PointerReleasedEvent, HandleDropDownListBoxPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        }
+    }
+
+    private void DetachDropDownListBox()
+    {
+        if (_dropDownListBox is not null)
+        {
+            _dropDownListBox.RemoveHandler(PointerReleasedEvent, HandleDropDownListBoxPointerReleased);
+            _dropDownListBox = null;
+        }
+    }
+
+    private void HandleDropDownListBoxPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Left || _isSynchronizing)
+        {
+            return;
+        }
+
+        var itemContainer = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBoxItem>().FirstOrDefault();
+        if (itemContainer?.DataContext is FontFamilyCatalog.Item clickedItem)
+        {
+            _pendingDropDownItem = clickedItem;
+            Commit(clickedItem);
+            _autoCompleteBox?.SetCurrentValue(AutoCompleteBox.IsDropDownOpenProperty, false);
+        }
     }
 
     private void HandleDropDownClosed(object? sender, EventArgs e)
     {
+        DetachDropDownListBox();
+        _bypassFilterOnOpen = false;
+        _bypassFilterText = null;
         if (_cancelPendingSelection)
         {
             _cancelPendingSelection = false;
+            _pendingDropDownItem = null;
             RestoreCommittedSelection();
             return;
         }
@@ -203,13 +299,14 @@ internal sealed class FontFamilyPicker : TemplatedControl
         {
             case Key.Escape when _autoCompleteBox?.IsDropDownOpen == false:
                 _cancelPendingSelection = false;
+                _pendingDropDownItem = null;
                 RestoreCommittedSelection();
                 e.Handled = true;
                 break;
             case Key.Escape:
                 _cancelPendingSelection = true;
                 break;
-            case Key.Enter:
+            case Key.Enter when _autoCompleteBox?.IsDropDownOpen == false:
                 CommitCurrentSelectionOrRestore(allowCustomParse: true);
                 e.Handled = true;
                 break;
@@ -227,6 +324,7 @@ internal sealed class FontFamilyPicker : TemplatedControl
     private void ApplyExternalValue(FontFamily? value)
     {
         RemoveTransientItem();
+        _pendingDropDownItem = null;
 
         if (value is null)
         {
@@ -278,12 +376,14 @@ internal sealed class FontFamilyPicker : TemplatedControl
         if (_committedItem is not null &&
             string.Equals(rawText, _committedItem.DisplayName, StringComparison.CurrentCultureIgnoreCase))
         {
+            _pendingDropDownItem = null;
             RestoreCommittedSelection();
             return;
         }
 
         if (_committedItem is null && rawText.Length == 0)
         {
+            _pendingDropDownItem = null;
             return;
         }
 
@@ -294,37 +394,42 @@ internal sealed class FontFamilyPicker : TemplatedControl
             return;
         }
 
-        if (allowCustomParse && rawText.Length > 0)
+        if (_pendingDropDownItem is { } pendingItem &&
+            string.Equals(rawText, pendingItem.DisplayName, StringComparison.CurrentCultureIgnoreCase))
         {
-            var matchedInstalled = _catalog.Find(rawText);
-            if (matchedInstalled is not null)
+            Commit(pendingItem);
+            return;
+        }
+
+        if (rawText.Length > 0 && _catalog.Find(rawText) is { } matchedInstalled)
+        {
+            Commit(matchedInstalled);
+            return;
+        }
+
+        if (allowCustomParse && rawText.Length > 0 && LooksLikeExplicitFontExpression(rawText))
+        {
+            try
             {
-                Commit(matchedInstalled);
+                var parsed = FontFamily.Parse(rawText);
+                RemoveTransientItem();
+                var customItem = ResolveItem(parsed, insertIfTransient: true);
+                Commit(customItem);
                 return;
             }
-
-            if (LooksLikeExplicitFontExpression(rawText))
+            catch
             {
-                try
-                {
-                    var parsed = FontFamily.Parse(rawText);
-                    RemoveTransientItem();
-                    var customItem = ResolveItem(parsed, insertIfTransient: true);
-                    Commit(customItem);
-                    return;
-                }
-                catch
-                {
-                    // Fall through to restore committed selection on invalid syntax.
-                }
+                // Fall through to restore committed selection on invalid syntax.
             }
         }
 
+        _pendingDropDownItem = null;
         RestoreCommittedSelection();
     }
 
     private void Commit(FontFamilyCatalog.Item item)
     {
+        _pendingDropDownItem = null;
         if (!ReferenceEquals(item, _transientItem))
         {
             RemoveTransientItem();

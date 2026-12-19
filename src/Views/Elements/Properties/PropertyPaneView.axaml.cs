@@ -120,6 +120,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         var nextHeaderOffset = double.PositiveInfinity;
         var foundTop = false;
 
+        var stickyHeight = GetStickyHeaderHeight();
         foreach (var item in PropertyList.GetRealizedContainers().OfType<ListBoxItem>().OrderBy(i => i.TranslatePoint(default, scrollViewer)?.Y ?? double.MaxValue))
         {
             if (item.DataContext is not PropertyEntry entry)
@@ -141,13 +142,13 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
                 continue;
             }
 
-            if (foundTop && entry.IsFirstInGroup && point.Y > 0 && point.Y < StickyHeaderHeight)
+            if (foundTop && entry.IsFirstInGroup && point.Y > 0 && point.Y < stickyHeight)
             {
                 nextHeaderOffset = point.Y;
                 break;
             }
 
-            if (point.Y >= StickyHeaderHeight)
+            if (point.Y >= stickyHeight)
             {
                 break;
             }
@@ -162,12 +163,17 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         {
             StickyGroupHeaderText.Text = topGroupTitle;
             StickyGroupHeader.IsVisible = true;
-            StickyGroupHeader.RenderTransform = nextHeaderOffset < StickyHeaderHeight
-                ? new TranslateTransform(0, nextHeaderOffset - StickyHeaderHeight)
+            StickyGroupHeader.RenderTransform = nextHeaderOffset < stickyHeight
+                ? new TranslateTransform(0, nextHeaderOffset - stickyHeight)
                 : null;
         }
 
         UpdateColumnResizerPosition();
+    }
+
+    private double GetStickyHeaderHeight()
+    {
+        return StickyGroupHeader is { Bounds.Height: > 0 } header ? header.Bounds.Height : StickyHeaderHeight;
     }
 
     private void UpdateColumnResizerPosition()
@@ -178,7 +184,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         }
 
         var nameWidth = ViewModel?.NameColumnWidth ?? PropertiesExplorerViewModel.DefaultNameColumnWidth;
-        var topMargin = StickyGroupHeader?.IsVisible == true ? StickyHeaderHeight : 0.0;
+        var topMargin = StickyGroupHeader?.IsVisible is true ? GetStickyHeaderHeight() : 0.0;
         // Align the 7px hit strip centered over the 6px gap between Name (x = 6 + nameWidth) and Value.
         ColumnResizer.Margin = new Thickness(6.0 + nameWidth - 0.5, topMargin, 0, 0);
     }

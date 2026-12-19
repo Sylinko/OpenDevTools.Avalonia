@@ -297,7 +297,7 @@ public class PropertiesExplorerTests
                 return;
             }
 
-            using var session = new DevToolsSession(application, new DevToolsOptions());
+            using var session = new DevToolsSession(application, new DevToolsOptions { PersistSettings = false });
             using var vm = new ElementsViewModel(session);
 
             Assert.That(vm.TreeMode, Is.EqualTo(ElementsTreeMode.Hybrid));

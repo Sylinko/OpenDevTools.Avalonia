@@ -8,9 +8,9 @@
     <Setter Property="Template">
       <ControlTemplate TargetType="controls:FontFamilyPicker">
         <AutoCompleteBox
-          Name="PART_AutoCompleteBox" Height="22"
-          MinHeight="22" Padding="6,0"
-          FilterMode="Custom" FontSize="11.5"
+          Name="PART_AutoCompleteBox"
+          Padding="6,0,0,0"
+          FilterMode="Custom"
           MaxDropDownHeight="260" MinimumPopulateDelay="0"
           MinimumPrefixLength="0" PlaceholderText="Default font">
           <AutoCompleteBox.ItemTemplate>
@@ -38,26 +38,32 @@
           </AutoCompleteBox.ItemTemplate>
           <AutoCompleteBox.InnerRightContent>
             <StackPanel
-              Margin="0,0,2,0" VerticalAlignment="Center"
-              Orientation="Horizontal" Spacing="1">
+              Margin="0" VerticalAlignment="Stretch"
+              Orientation="Horizontal" Spacing="0">
               <Button
-                Name="PART_ClearButton" Classes="dev-icon-btn"
-                Width="16" Height="16"
+                Name="PART_ClearButton" Classes="dev-font-clear-btn"
+                Margin="0,0,1,0" VerticalAlignment="Center"
                 Command="{Binding $parent[controls:FontFamilyPicker].ResetCommand}"
                 Focusable="False"
                 IsVisible="{Binding $parent[controls:FontFamilyPicker].HasExplicitFontFamily}"
                 ToolTip.Tip="Reset font family">
                 <controls:DevIcon
-                  Kind="Close" Size="10"/>
+                  Kind="Close" Size="9"/>
               </Button>
-              <Button
-                Classes="dev-icon-btn" Width="16"
-                Height="16"
-                Command="{Binding $parent[controls:FontFamilyPicker].ExpandCommand}"
-                Focusable="False" ToolTip.Tip="Browse installed fonts">
-                <controls:DevIcon
-                  Kind="ChevronDown" Size="10"/>
-              </Button>
+              <ToggleButton
+                Name="PART_DropDownToggle" Classes="dev-combo-toggle"
+                VerticalAlignment="Stretch" ClickMode="Press"
+                Command="{Binding $parent[controls:FontFamilyPicker].ToggleDropDownCommand}"
+                Focusable="False"
+                IsChecked="{Binding #PART_AutoCompleteBox.IsDropDownOpen, Mode=OneWay}"
+                ToolTip.Tip="Browse installed fonts">
+                <Path
+                  Width="8" Height="4"
+                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                  Data="F1 M 301.14,-189.041L 311.57,-189.041L 306.355,-182.942L 301.14,-189.041 Z"
+                  Fill="{DynamicResource DevChevronBrush}"
+                  Stretch="Uniform"/>
+              </ToggleButton>
             </StackPanel>
           </AutoCompleteBox.InnerRightContent>
         </AutoCompleteBox>

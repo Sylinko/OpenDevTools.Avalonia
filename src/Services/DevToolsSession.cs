@@ -23,6 +23,7 @@ internal sealed class DevToolsSession : IDisposable
             ?? throw new InvalidOperationException("IGlobalClock is not registered on AvaloniaLocator. AttachDevTools must be called after framework initialization.");
 
         ClockService = new ControllableClockService(realGlobalClock, registerAsGlobal: true);
+        Settings = new DevToolsSettingsService(Options);
         RootRegistry = new DevToolsRootRegistry(Application);
         PopupFreezeService = new PopupFreezeService(RootRegistry);
         SourceLocator = new CompositeSourceLocator([new XamlSourceInfoLocator()]);
@@ -36,6 +37,7 @@ internal sealed class DevToolsSession : IDisposable
         _disposables.Add(PickerService);
         _disposables.Add(PopupFreezeService);
         _disposables.Add(RootRegistry);
+        _disposables.Add(Settings);
         _disposables.Add(ClockService);
 
         if (AvaloniaInternals.GetInputManager() is { } inputManager)
@@ -58,6 +60,8 @@ internal sealed class DevToolsSession : IDisposable
     public DevToolsOptions Options { get; }
 
     public ControllableClockService ClockService { get; }
+
+    public DevToolsSettingsService Settings { get; }
 
     public DevToolsRootRegistry RootRegistry { get; }
 
@@ -93,11 +97,6 @@ internal sealed class DevToolsSession : IDisposable
             Width = Options.Size.Width,
             Height = Options.Size.Height,
         };
-
-        if (Options.ThemeVariant is { } themeVariant)
-        {
-            window.RequestedThemeVariant = themeVariant;
-        }
 
         window.Closed += OnWindowClosed;
         _window = window;

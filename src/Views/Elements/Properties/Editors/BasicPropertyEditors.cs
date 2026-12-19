@@ -1,5 +1,7 @@
+using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using ClassicDiagnostics.Avalonia.Controls;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
@@ -317,16 +319,35 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
         {
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            FontSize = 11.5,
         };
+
+        var chevron = new global::Avalonia.Controls.Shapes.Path
+        {
+            Width = 8,
+            Height = 4,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Data = Geometry.Parse("F1 M 301.14,-189.041L 311.57,-189.041L 306.355,-182.942L 301.14,-189.041 Z"),
+            Stretch = Stretch.Uniform,
+            [!Shape.FillProperty] = new DynamicResourceExtension("DevChevronBrush"),
+        };
+
+        var contentGrid = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,18"),
+        };
+        Grid.SetColumn(label, 0);
+        Grid.SetColumn(chevron, 1);
+        contentGrid.Children.Add(label);
+        contentGrid.Children.Add(chevron);
 
         var button = new Button
         {
-            Classes = { "dev-small-btn" },
+            Classes = { "dev-inline-picker" },
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
             IsEnabled = !entry.IsReadOnly,
-            Content = label,
+            Content = contentGrid,
         };
 
         void SyncLabel()

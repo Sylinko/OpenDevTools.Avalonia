@@ -1,0 +1,32 @@
+using System.Text.Json.Serialization;
+using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using ClassicDiagnostics.Avalonia.Inspection.Trees;
+
+namespace ClassicDiagnostics.Avalonia.Services;
+
+internal sealed class DevToolsSettingsData
+{
+    public int SchemaVersion { get; set; } = 1;
+
+    public DevToolsThemePreference? Theme { get; set; }
+
+    public DevToolsDensity? Density { get; set; }
+
+    public bool? AlternatingPropertyRows { get; set; }
+
+    public bool? ShowImplementedInterfaces { get; set; }
+
+    public ElementsTreeMode? PreferredTreeMode { get; set; }
+
+    public PropertiesExplorerMode? PreferredPropertiesMode { get; set; }
+
+    public double? PropertyNameColumnWidth { get; set; }
+}
+
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    UseStringEnumConverter = true)]
+[JsonSerializable(typeof(DevToolsSettingsData))]
+internal sealed partial class DevToolsSettingsJsonContext : JsonSerializerContext;
