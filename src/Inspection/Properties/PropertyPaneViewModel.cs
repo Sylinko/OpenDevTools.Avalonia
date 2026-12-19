@@ -17,6 +17,20 @@ internal enum PropertyPaneKind
     Dictionary,
 }
 
+internal sealed record PropertyPaneFilterState(
+    FilterMatcherState Filter,
+    bool ShowUnsetProperties = true,
+    bool ShowReadOnlyProperties = true,
+    bool ShowAttachedProperties = true,
+    bool ShowClrMembers = true,
+    bool ShowNonPublicMembers = false,
+    bool ShowOnlyModified = false)
+{
+    public static PropertyPaneFilterState Default { get; } = new(FilterMatcherState.Default);
+
+    public PropertyPaneFilterState ForChildPane() => this with { Filter = Filter.WithoutText() };
+}
+
 internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 {
     private const BindingFlags MemberFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
@@ -34,8 +48,11 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     private bool _isDisposed;
     private PropertyEntry? _selectedEntry;
     private bool _showUnsetProperties = true;
+    private bool _showReadOnlyProperties = true;
     private bool _showNonPublicMembers;
     private bool _showAttachedProperties = true;
+    private bool _showClrMembers = true;
+    private bool _showOnlyModified;
     private string _newItemText = string.Empty;
     private string _newDictionaryKeyText = string.Empty;
     private InstantiableTypeOption? _selectedAddType;
@@ -47,7 +64,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         object target,
         PropertyPathSegment segment,
         IReadOnlyList<PropertyPathSegment> pathFromRoot,
-        bool isCloseable)
+        bool isCloseable,
+        PropertyPaneFilterState? initialFilterState = null)
     {
         _explorer = explorer ?? throw new ArgumentNullException(nameof(explorer));
         Target = target ?? throw new ArgumentNullException(nameof(target));
@@ -56,6 +74,17 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         _isCloseable = isCloseable;
 
         Filter = new FilterMatcher();
+        if (initialFilterState is not null)
+        {
+            _showUnsetProperties = initialFilterState.ShowUnsetProperties;
+            _showReadOnlyProperties = initialFilterState.ShowReadOnlyProperties;
+            _showAttachedProperties = initialFilterState.ShowAttachedProperties;
+            _showClrMembers = initialFilterState.ShowClrMembers;
+            _showNonPublicMembers = initialFilterState.ShowNonPublicMembers;
+            _showOnlyModified = initialFilterState.ShowOnlyModified;
+            Filter.ApplyState(initialFilterState.Filter, notify: false);
+        }
+
         Filter.FilterChanged += OnFilterChanged;
         _subscriptions.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
 
@@ -74,6 +103,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         ToggleUnsetCommand = new RelayCommand(() => ShowUnsetProperties = !ShowUnsetProperties);
         ToggleNonPublicCommand = new RelayCommand(() => ShowNonPublicMembers = !ShowNonPublicMembers);
         ToggleAttachedCommand = new RelayCommand(() => ShowAttachedProperties = !ShowAttachedProperties);
+        ResetFilterOptionsCommand = new RelayCommand(ResetFilterOptions, () => HasCustomFilterOptions);
 
         _refreshTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -118,7 +148,13 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     public bool ShowPaneHeader => _explorer.IsColumnsMode;
 
-    public bool HasCustomFilterOptions => !ShowUnsetProperties || !ShowAttachedProperties || ShowNonPublicMembers;
+    public bool HasCustomFilterOptions =>
+        !ShowUnsetProperties ||
+        !ShowReadOnlyProperties ||
+        !ShowAttachedProperties ||
+        !ShowClrMembers ||
+        ShowNonPublicMembers ||
+        ShowOnlyModified;
 
     public string Title => Segment.DisplayLabel;
 
@@ -137,6 +173,18 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     }
 
     public FilterMatcher Filter { get; }
+
+    public PropertyPaneFilterState CaptureFilterState()
+    {
+        return new PropertyPaneFilterState(
+            Filter.CaptureState(),
+            _showUnsetProperties,
+            _showReadOnlyProperties,
+            _showAttachedProperties,
+            _showClrMembers,
+            _showNonPublicMembers,
+            _showOnlyModified);
+    }
 
     public ObservableCollection<PropertyEntry> VisibleEntries { get; } = [];
 
@@ -182,6 +230,22 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _showUnsetProperties, value))
             {
                 RaisePropertyChanged(nameof(HasCustomFilterOptions));
+                RaisePropertyChanged(nameof(UnsetIconKind));
+                ResetFilterOptionsCommand.RaiseCanExecuteChanged();
+                RebuildVisibleEntries();
+            }
+        }
+    }
+
+    public bool ShowReadOnlyProperties
+    {
+        get => _showReadOnlyProperties;
+        set
+        {
+            if (SetProperty(ref _showReadOnlyProperties, value))
+            {
+                RaisePropertyChanged(nameof(HasCustomFilterOptions));
+                ResetFilterOptionsCommand.RaiseCanExecuteChanged();
                 RebuildVisibleEntries();
             }
         }
@@ -195,6 +259,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _showNonPublicMembers, value))
             {
                 RaisePropertyChanged(nameof(HasCustomFilterOptions));
+                ResetFilterOptionsCommand.RaiseCanExecuteChanged();
                 RebuildVisibleEntries();
             }
         }
@@ -208,6 +273,35 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _showAttachedProperties, value))
             {
                 RaisePropertyChanged(nameof(HasCustomFilterOptions));
+                ResetFilterOptionsCommand.RaiseCanExecuteChanged();
+                RebuildVisibleEntries();
+            }
+        }
+    }
+
+    public bool ShowClrMembers
+    {
+        get => _showClrMembers;
+        set
+        {
+            if (SetProperty(ref _showClrMembers, value))
+            {
+                RaisePropertyChanged(nameof(HasCustomFilterOptions));
+                ResetFilterOptionsCommand.RaiseCanExecuteChanged();
+                RebuildVisibleEntries();
+            }
+        }
+    }
+
+    public bool ShowOnlyModified
+    {
+        get => _showOnlyModified;
+        set
+        {
+            if (SetProperty(ref _showOnlyModified, value))
+            {
+                RaisePropertyChanged(nameof(HasCustomFilterOptions));
+                ResetFilterOptionsCommand.RaiseCanExecuteChanged();
                 RebuildVisibleEntries();
             }
         }
@@ -234,6 +328,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     public RelayCommand CloseCommand { get; }
 
     public ICommand ForceRefreshCommand { get; }
+
+    public RelayCommand ResetFilterOptionsCommand { get; }
 
     public RelayCommand AddCollectionItemCommand { get; }
 
@@ -401,11 +497,26 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 RaisePropertyChanged(nameof(UnsetIconKind));
             }
 
+            if (entry.IsReadOnly && !_showReadOnlyProperties)
+            {
+                _showReadOnlyProperties = true;
+                RaisePropertyChanged(nameof(ShowReadOnlyProperties));
+            }
+
             if (entry.IsAttached && !_showAttachedProperties)
             {
                 _showAttachedProperties = true;
                 RaisePropertyChanged(nameof(ShowAttachedProperties));
             }
+
+            if (_showOnlyModified && !entry.IsSessionModified)
+            {
+                _showOnlyModified = false;
+                RaisePropertyChanged(nameof(ShowOnlyModified));
+            }
+
+            RaisePropertyChanged(nameof(HasCustomFilterOptions));
+            ResetFilterOptionsCommand.RaiseCanExecuteChanged();
 
             if (Filter.HasActiveFilter)
             {
@@ -937,6 +1048,27 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void ResetFilterOptions()
+    {
+        _showUnsetProperties = true;
+        _showReadOnlyProperties = true;
+        _showAttachedProperties = true;
+        _showClrMembers = true;
+        _showNonPublicMembers = false;
+        _showOnlyModified = false;
+
+        RaisePropertyChanged(nameof(ShowUnsetProperties));
+        RaisePropertyChanged(nameof(ShowReadOnlyProperties));
+        RaisePropertyChanged(nameof(ShowAttachedProperties));
+        RaisePropertyChanged(nameof(ShowClrMembers));
+        RaisePropertyChanged(nameof(ShowNonPublicMembers));
+        RaisePropertyChanged(nameof(ShowOnlyModified));
+        RaisePropertyChanged(nameof(UnsetIconKind));
+        RaisePropertyChanged(nameof(HasCustomFilterOptions));
+        ResetFilterOptionsCommand.RaiseCanExecuteChanged();
+        RebuildVisibleEntries();
+    }
+
     private void RebuildVisibleEntries(PropertyEntryKey? preserveKey = null)
     {
         var keyToPreserve = preserveKey ?? _selectedEntry?.Key;
@@ -962,6 +1094,26 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             }
 
             if (entry.IsUnset && !_showUnsetProperties && !entry.IsPinned)
+            {
+                continue;
+            }
+
+            if (entry.IsReadOnly &&
+                !_showReadOnlyProperties &&
+                !entry.IsPinned &&
+                entry.Kind is PropertyEntryKind.Avalonia or PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField)
+            {
+                continue;
+            }
+
+            if (!_showClrMembers &&
+                !entry.IsPinned &&
+                entry.Kind is PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField)
+            {
+                continue;
+            }
+
+            if (_showOnlyModified && !entry.IsSessionModified)
             {
                 continue;
             }

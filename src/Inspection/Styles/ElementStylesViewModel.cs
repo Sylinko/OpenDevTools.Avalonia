@@ -11,6 +11,13 @@ using ClassicDiagnostics.Avalonia.Services.SourceMapping;
 
 namespace ClassicDiagnostics.Avalonia.Inspection.Styles;
 
+internal sealed record StylesFilterState(
+    FilterMatcherState Filter,
+    bool ShowInactiveFrames = false)
+{
+    public static StylesFilterState Default { get; } = new(FilterMatcherState.Default);
+}
+
 internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 {
     private readonly AvaloniaObject _target;
@@ -29,7 +36,8 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         IClipboard? clipboard,
         Action<AvaloniaProperty> navigateToProperty,
         IPropertyMutationRecorder? mutationRecorder = null,
-        ISourceNavigationService? sourceNavigator = null)
+        ISourceNavigationService? sourceNavigator = null,
+        StylesFilterState? initialFilterState = null)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         _styledElement = target as StyledElement;
@@ -50,6 +58,12 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
             : null;
 
         Filter = new FilterMatcher();
+        if (initialFilterState is not null)
+        {
+            Filter.ApplyState(initialFilterState.Filter, notify: false);
+            ShowInactiveFrames = initialFilterState.ShowInactiveFrames;
+        }
+
         Filter.FilterChanged += OnFilterChanged;
         _subscriptions.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
 
@@ -92,6 +106,11 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
     public ObservableCollection<ValueFrameItem> AppliedFrames { get; } = [];
 
     public FilterMatcher Filter { get; }
+
+    public StylesFilterState CaptureFilterState()
+    {
+        return new StylesFilterState(Filter.CaptureState(), ShowInactiveFrames);
+    }
 
     public bool FreezeFrames
     {

@@ -110,13 +110,35 @@
                   IsChecked="{Binding ShowUnsetProperties, Mode=TwoWay}"
                   StaysOpenOnClick="True" ToggleType="CheckBox"/>
                 <MenuItem
+                  Header="Show read-only properties"
+                  IsChecked="{Binding ShowReadOnlyProperties, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
                   Header="Show attached properties"
                   IsChecked="{Binding ShowAttachedProperties, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Show CLR properties &amp; fields"
+                  IsChecked="{Binding ShowClrMembers, Mode=TwoWay}"
                   StaysOpenOnClick="True" ToggleType="CheckBox"/>
                 <MenuItem
                   Header="Show non-public members"
                   IsChecked="{Binding ShowNonPublicMembers, Mode=TwoWay}"
                   StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <Separator/>
+                <MenuItem
+                  Header="Only modified in session"
+                  IsChecked="{Binding ShowOnlyModified, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <Separator/>
+                <MenuItem
+                  Command="{Binding ResetFilterOptionsCommand}"
+                  Header="Reset filter options">
+                  <MenuItem.Icon>
+                    <controls:DevIcon
+                      Kind="Reset" Size="12"/>
+                  </MenuItem.Icon>
+                </MenuItem>
               </MenuFlyout>
             </Button.Flyout>
           </Button>

@@ -36,6 +36,8 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     private bool _isSyncingSettings;
     private bool _isDisposed;
     private SourceLocation? _selectedSourceLocation;
+    private PropertyPaneFilterState _savedPropertyFilterState = PropertyPaneFilterState.Default;
+    private StylesFilterState _savedStylesFilterState = StylesFilterState.Default;
 
     public ElementsViewModel(DevToolsSession session)
     {
@@ -381,7 +383,8 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 _preferredPropertiesMode,
                 () => GetClipboard(clipboardTarget),
                 _session.Settings.PropertyNameColumnWidth,
-                _session.Settings.PropertyValueColumnWidth);
+                _session.Settings.PropertyValueColumnWidth,
+                _savedPropertyFilterState);
             properties.ModeChanged += OnPropertiesModeChanged;
             properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
             properties.ValueColumnWidthChanged += OnPropertiesValueColumnWidthChanged;
@@ -397,7 +400,8 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 clipboard,
                 NavigateToProperty,
                 _session.MutationRecorder,
-                _session.SourceNavigationService);
+                _session.SourceNavigationService,
+                _savedStylesFilterState);
 
             CurrentLayout = avaloniaObject is Visual visual ? new ElementLayoutViewModel(visual) : null;
 
@@ -451,6 +455,7 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     {
         if (CurrentProperties is { } properties)
         {
+            _savedPropertyFilterState = properties.CaptureRootFilterState();
             properties.ModeChanged -= OnPropertiesModeChanged;
             properties.NameColumnWidthChanged -= OnPropertiesNameColumnWidthChanged;
             properties.ValueColumnWidthChanged -= OnPropertiesValueColumnWidthChanged;
@@ -458,8 +463,13 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
             CurrentProperties = null;
         }
 
-        CurrentStyles?.Dispose();
-        CurrentStyles = null;
+        if (CurrentStyles is { } styles)
+        {
+            _savedStylesFilterState = styles.CaptureFilterState();
+            styles.Dispose();
+            CurrentStyles = null;
+        }
+
         CurrentLayout?.Dispose();
         CurrentLayout = null;
     }

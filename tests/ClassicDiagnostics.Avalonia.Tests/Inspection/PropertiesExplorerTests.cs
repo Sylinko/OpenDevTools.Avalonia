@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Threading;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Inspection.Trees;
 using ClassicDiagnostics.Avalonia.Services;
@@ -305,6 +306,163 @@ public class PropertiesExplorerTests
             Assert.That(vm.IsVisualMode, Is.False);
             Assert.That(vm.IsLogicalMode, Is.False);
             Assert.That(vm.TreeTitle, Is.EqualTo("Hybrid Tree"));
+        });
+    }
+
+    [Test]
+    public void ElementsViewModel_PreservesPropertiesAndStylesFiltersAcrossSelection_AndDrillInOmitsStaleText()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var application = Application.Current;
+            Assert.That(application, Is.Not.Null);
+            if (application is null)
+            {
+                return;
+            }
+
+            var button = new Button { Margin = new Thickness(4) };
+            var border = new Border
+            {
+                Margin = new Thickness(8),
+                Background = new SolidColorBrush(Colors.SteelBlue),
+            };
+            var hostWindow = new Window
+            {
+                Width = 300,
+                Height = 200,
+                Content = new StackPanel { Children = { button, border } },
+            };
+
+            // Create session BEFORE Show() so DevToolsRootRegistry captures hostWindow via WindowOpenedEvent in headless mode.
+            using var session = new DevToolsSession(application, new DevToolsOptions { PersistSettings = false });
+            hostWindow.Show();
+
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                hostWindow.UpdateLayout();
+                session.RootRegistry.RefreshHostTopLevels();
+                using var vm = new ElementsViewModel(session);
+                Dispatcher.UIThread.RunJobs();
+
+                vm.SelectTarget(button);
+                var btnRoot = vm.CurrentProperties?.NavigationFrames[0];
+                var btnStyles = vm.CurrentStyles;
+                Assert.That(btnRoot, Is.Not.Null);
+                Assert.That(btnStyles, Is.Not.Null);
+                if (btnRoot is null || btnStyles is null)
+                {
+                    return;
+                }
+
+                // Verify read-only and CLR filters work and ResetFilterOptionsCommand restores defaults.
+                Assert.That(btnRoot.VisibleEntries.Any(e => e.Name == nameof(Visual.Bounds) && e.IsReadOnly), Is.True);
+                btnRoot.ShowReadOnlyProperties = false;
+                Assert.That(btnRoot.VisibleEntries.Any(e => e.Name == nameof(Visual.Bounds)), Is.False);
+                btnRoot.ShowClrMembers = false;
+                Assert.That(btnRoot.VisibleEntries.Any(e => e.Kind is PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField), Is.False);
+                Assert.That(btnRoot.HasCustomFilterOptions, Is.True);
+                Assert.That(btnRoot.ResetFilterOptionsCommand.CanExecute(null), Is.True);
+
+                btnRoot.ResetFilterOptionsCommand.Execute(null);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(btnRoot.HasCustomFilterOptions, Is.False);
+                    Assert.That(btnRoot.ShowReadOnlyProperties, Is.True);
+                    Assert.That(btnRoot.ShowClrMembers, Is.True);
+                    Assert.That(btnRoot.VisibleEntries.Any(e => e.Name == nameof(Visual.Bounds)), Is.True);
+                });
+
+                btnRoot.Filter.FilterText = "Margin";
+                btnRoot.Filter.UseCaseSensitive = true;
+                btnRoot.Filter.UseWholeWord = true;
+                btnRoot.ShowUnsetProperties = false;
+                btnRoot.ShowReadOnlyProperties = false;
+                btnRoot.ShowAttachedProperties = false;
+                btnRoot.ShowClrMembers = false;
+                btnRoot.ShowNonPublicMembers = true;
+
+                btnStyles.Filter.FilterText = "Background";
+                btnStyles.Filter.UseRegex = true;
+                btnStyles.ShowInactiveFrames = true;
+
+                // Switch selection to Border: all Properties & Styles filter states persist.
+                vm.SelectTarget(border);
+                var borderRoot = vm.CurrentProperties?.NavigationFrames[0];
+                var borderStyles = vm.CurrentStyles;
+                Assert.That(borderRoot, Is.Not.Null);
+                Assert.That(borderStyles, Is.Not.Null);
+                if (borderRoot is null || borderStyles is null)
+                {
+                    return;
+                }
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(borderRoot.Filter.FilterText, Is.EqualTo("Margin"));
+                    Assert.That(borderRoot.Filter.UseCaseSensitive, Is.True);
+                    Assert.That(borderRoot.Filter.UseWholeWord, Is.True);
+                    Assert.That(borderRoot.Filter.UseRegex, Is.False);
+                    Assert.That(borderRoot.ShowUnsetProperties, Is.False);
+                    Assert.That(borderRoot.ShowReadOnlyProperties, Is.False);
+                    Assert.That(borderRoot.ShowAttachedProperties, Is.False);
+                    Assert.That(borderRoot.ShowClrMembers, Is.False);
+                    Assert.That(borderRoot.ShowNonPublicMembers, Is.True);
+                    Assert.That(borderRoot.ShowOnlyModified, Is.False);
+                    Assert.That(borderRoot.VisibleEntries.Any(e => e.Name == nameof(Border.Margin)), Is.True);
+                    Assert.That(borderRoot.VisibleEntries.All(e => e.Name.Contains("Margin", StringComparison.Ordinal)), Is.True);
+
+                    Assert.That(borderStyles.Filter.FilterText, Is.EqualTo("Background"));
+                    Assert.That(borderStyles.Filter.UseRegex, Is.True);
+                    Assert.That(borderStyles.ShowInactiveFrames, Is.True);
+                });
+
+                // Only modified in session filters down to session-edited properties and persists on drill-in.
+                var marginEntry = borderRoot.VisibleEntries.First(e => e.Name == nameof(Border.Margin));
+                Assert.That(marginEntry.TrySetValue(new Thickness(16), out _), Is.True);
+                borderRoot.Filter.FilterText = string.Empty;
+                borderRoot.ShowOnlyModified = true;
+                Assert.Multiple(() =>
+                {
+                    Assert.That(borderRoot.VisibleEntries.Count, Is.EqualTo(1));
+                    Assert.That(borderRoot.VisibleEntries[0].Name, Is.EqualTo(nameof(Border.Margin)));
+                });
+
+                // Disable ShowOnlyModified temporarily to open Background sub-object, then re-enable before drilling in.
+                borderRoot.ShowOnlyModified = false;
+                var bgEntry = borderRoot.VisibleEntries.First(e => e.Name == nameof(Border.Background));
+                borderRoot.Filter.FilterText = "Background";
+                borderRoot.ShowOnlyModified = true;
+                vm.CurrentProperties?.OpenEntry(borderRoot, bgEntry);
+
+                var childPane = vm.CurrentProperties?.CurrentFrame;
+                Assert.That(childPane, Is.Not.Null);
+                Assert.That(childPane, Is.Not.SameAs(borderRoot));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(childPane?.Filter.FilterText, Is.Empty);
+                    Assert.That(childPane?.Filter.UseCaseSensitive, Is.True);
+                    Assert.That(childPane?.Filter.UseWholeWord, Is.True);
+                    Assert.That(childPane?.ShowUnsetProperties, Is.False);
+                    Assert.That(childPane?.ShowReadOnlyProperties, Is.False);
+                    Assert.That(childPane?.ShowAttachedProperties, Is.False);
+                    Assert.That(childPane?.ShowClrMembers, Is.False);
+                    Assert.That(childPane?.ShowNonPublicMembers, Is.True);
+                    Assert.That(childPane?.ShowOnlyModified, Is.True);
+                });
+
+                // Clearing ShowOnlyModified on child pane reveals SolidColorBrush entries.
+                if (childPane is not null)
+                {
+                    childPane.ShowOnlyModified = false;
+                    Assert.That(childPane.VisibleEntries.Count, Is.GreaterThan(0));
+                }
+            }
+            finally
+            {
+                hostWindow.Close();
+            }
         });
     }
 

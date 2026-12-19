@@ -41,7 +41,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         PropertiesExplorerMode initialMode = PropertiesExplorerMode.DrillIn,
         Func<IClipboard?>? clipboardProvider = null,
         double initialNameColumnWidth = DefaultNameColumnWidth,
-        double initialValueColumnWidth = DefaultValueColumnWidth)
+        double initialValueColumnWidth = DefaultValueColumnWidth,
+        PropertyPaneFilterState? initialRootFilterState = null)
     {
         RootTarget = rootTarget ?? throw new ArgumentNullException(nameof(rootTarget));
         RootLabel = string.IsNullOrWhiteSpace(rootLabel) ? rootTarget.GetType().Name : rootLabel;
@@ -68,7 +69,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
             RootTarget,
             rootSegment,
             [rootSegment],
-            isCloseable: false);
+            isCloseable: false,
+            initialRootFilterState);
         NavigationFrames.Add(rootPane);
         SyncNavigationDerivedState();
     }
@@ -90,6 +92,11 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public ObservableCollection<AddressBreadcrumbSegment> Breadcrumbs { get; } = [];
 
     public PropertyPaneViewModel? CurrentFrame => NavigationFrames.Count > 0 ? NavigationFrames[^1] : null;
+
+    public PropertyPaneFilterState CaptureRootFilterState()
+    {
+        return NavigationFrames.Count > 0 ? NavigationFrames[0].CaptureFilterState() : PropertyPaneFilterState.Default;
+    }
 
     public PropertiesExplorerMode Mode
     {
@@ -258,7 +265,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
             targetValue,
             nextSegment,
             nextPath,
-            isCloseable: true);
+            isCloseable: true,
+            sourcePane.CaptureFilterState().ForChildPane());
 
         NavigationFrames.Add(nextPane);
         AddressError = null;
@@ -466,12 +474,14 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         {
             var (segment, target) = chain[i];
             pathSoFar.Add(segment);
+            var parentFilter = i > 0 ? NavigationFrames[i - 1].CaptureFilterState().ForChildPane() : null;
             var pane = new PropertyPaneViewModel(
                 this,
                 target,
                 segment,
                 pathSoFar.ToList(),
-                isCloseable: i > 0);
+                isCloseable: i > 0,
+                parentFilter);
             NavigationFrames.Add(pane);
         }
 
