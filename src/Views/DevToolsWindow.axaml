@@ -29,10 +29,10 @@
       FontSize="12" FontWeight="Bold"
       Foreground="#746D44" NavigateUri="https://avaloniaui.net/accelerate"/>
 
-    <!--  28px Edge/Chrome DevTools Top Bar  -->
+    <!--  28px Edge/Chrome DevTools Top Bar with OverflowTabBar  -->
     <Border
       Classes="dev-topbar" Grid.Row="1">
-      <DockPanel LastChildFill="False">
+      <DockPanel LastChildFill="True">
         <StackPanel
           DockPanel.Dock="Left" VerticalAlignment="Center"
           Orientation="Horizontal" Spacing="2">
@@ -47,33 +47,6 @@
           <Border
             Width="1" Margin="4,5"
             Background="{DynamicResource DevBorderBrush}"/>
-
-          <ItemsControl ItemsSource="{Binding Tabs}">
-            <ItemsControl.ItemsPanel>
-              <ItemsPanelTemplate>
-                <StackPanel
-                  Orientation="Horizontal" Spacing="0"/>
-              </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="views:DevToolsShellViewModel+NavTabItem">
-                <Button
-                  Classes="dev-tab"
-                  Classes.active="{Binding IsSelected}"
-                  Command="{Binding SelectCommand}">
-                  <StackPanel
-                    Orientation="Horizontal" Spacing="5">
-                    <controls:DevIcon
-                      Kind="{Binding IconKind}"
-                      Size="13"/>
-                    <TextBlock
-                      VerticalAlignment="Center"
-                      Text="{Binding Title}"/>
-                  </StackPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
         </StackPanel>
 
         <StackPanel
@@ -161,22 +134,16 @@
                   <StackPanel Spacing="4">
                     <TextBlock
                       Classes="dev-label" Text="Speed Scale"/>
-                    <ItemsControl ItemsSource="{Binding SpeedPresets}">
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <WrapPanel Orientation="Horizontal"/>
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
+                    <controls:SegmentedControl
+                      HorizontalAlignment="Left"
+                      ItemsSource="{Binding SpeedPresets}"
+                      SelectedOption="{Binding SelectedSpeedPreset, Mode=TwoWay}">
+                      <controls:SegmentedControl.ItemTemplate>
                         <DataTemplate x:DataType="views:DevToolsShellViewModel+SpeedPresetItem">
-                          <Button
-                            Classes="dev-speed" Margin="0,0,4,4"
-                            Classes.active="{Binding IsSelected}"
-                            Command="{Binding SelectCommand}"
-                            Content="{Binding Label}"/>
+                          <TextBlock Text="{Binding Label}"/>
                         </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                      </controls:SegmentedControl.ItemTemplate>
+                    </controls:SegmentedControl>
                   </StackPanel>
                 </StackPanel>
               </Flyout>
@@ -192,6 +159,10 @@
               Size="13"/>
           </Button>
         </StackPanel>
+
+        <controls:OverflowTabBar
+          VerticalAlignment="Stretch"
+          ItemsSource="{Binding Tabs}"/>
       </DockPanel>
     </Border>
 

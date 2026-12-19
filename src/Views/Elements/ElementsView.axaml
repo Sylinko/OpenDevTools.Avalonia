@@ -1,15 +1,17 @@
 <UserControl
   x:Class="ClassicDiagnostics.Avalonia.Views.Elements.ElementsView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:trees="using:ClassicDiagnostics.Avalonia.Inspection.Trees"
+  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:properties="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties"
+  xmlns:trees="using:ClassicDiagnostics.Avalonia.Inspection.Trees"
   x:DataType="elements:ElementsViewModel" KeyDown="OnViewKeyDown">
 
   <Grid ColumnDefinitions="*,Auto,*">
     <!--  Left Pane: Live Tree + Search + Bottom Breadcrumbs  -->
     <DockPanel Grid.Column="0">
-      <!--  28px Tree Header  -->
-      <Border
-        Classes="dev-pane-header" DockPanel.Dock="Top">
+      <!--  28px Tree Header (adaptive labels collapse to icons when narrow)  -->
+      <controls:AdaptiveBar
+        Classes="dev-pane-header" DockPanel.Dock="Top"
+        CompactThreshold="340">
         <DockPanel>
           <TextBlock
             DockPanel.Dock="Left" VerticalAlignment="Center"
@@ -18,36 +20,36 @@
 
           <StackPanel
             DockPanel.Dock="Right" HorizontalAlignment="Right"
-            Orientation="Horizontal" Spacing="2">
-            <ToggleButton
-              Classes="dev-icon-btn"
-              Command="{Binding SelectTreeModeCommand}"
-              CommandParameter="{x:Static trees:ElementsTreeMode.Logical}"
-              IsChecked="{Binding IsLogicalMode, Mode=OneWay}"
-              ToolTip.Tip="Logical Tree">
-              <controls:DevIcon
-                Kind="LogicalTree" Size="13"/>
-            </ToggleButton>
-            <ToggleButton
-              Classes="dev-icon-btn"
-              Command="{Binding SelectTreeModeCommand}"
-              CommandParameter="{x:Static trees:ElementsTreeMode.Visual}"
-              IsChecked="{Binding IsVisualMode, Mode=OneWay}"
-              ToolTip.Tip="Visual Tree">
-              <controls:DevIcon
-                Kind="VisualTree" Size="13"/>
-            </ToggleButton>
-            <ToggleButton
-              Classes="dev-icon-btn"
-              Command="{Binding SelectTreeModeCommand}"
-              CommandParameter="{x:Static trees:ElementsTreeMode.Hybrid}"
-              IsChecked="{Binding IsHybridMode, Mode=OneWay}"
-              ToolTip.Tip="Hybrid Tree (Logical + Template Parts)">
-              <controls:DevIcon
-                Kind="HybridTree" Size="13"/>
-            </ToggleButton>
+            Orientation="Horizontal" Spacing="4">
+            <controls:SegmentedControl
+              SelectedOption="{Binding TreeMode, Mode=TwoWay}">
+              <controls:SegmentedControlItem
+                ToolTip.Tip="Hybrid Tree (Logical + Template Parts)"
+                Value="{x:Static trees:ElementsTreeMode.Hybrid}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <controls:DevIcon Kind="HybridTree" Size="12"/>
+                  <TextBlock Classes="adaptive-label" VerticalAlignment="Center" Text="Hybrid"/>
+                </StackPanel>
+              </controls:SegmentedControlItem>
+              <controls:SegmentedControlItem
+                ToolTip.Tip="Visual Tree"
+                Value="{x:Static trees:ElementsTreeMode.Visual}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <controls:DevIcon Kind="VisualTree" Size="12"/>
+                  <TextBlock Classes="adaptive-label" VerticalAlignment="Center" Text="Visual"/>
+                </StackPanel>
+              </controls:SegmentedControlItem>
+              <controls:SegmentedControlItem
+                ToolTip.Tip="Logical Tree"
+                Value="{x:Static trees:ElementsTreeMode.Logical}">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <controls:DevIcon Kind="LogicalTree" Size="12"/>
+                  <TextBlock Classes="adaptive-label" VerticalAlignment="Center" Text="Logical"/>
+                </StackPanel>
+              </controls:SegmentedControlItem>
+            </controls:SegmentedControl>
             <Border
-              Width="1" Margin="2,4"
+              Width="1" Margin="1,4"
               Background="{DynamicResource DevBorderBrush}"/>
             <ToggleButton
               Classes="dev-icon-btn"
@@ -58,7 +60,7 @@
             </ToggleButton>
           </StackPanel>
         </DockPanel>
-      </Border>
+      </controls:AdaptiveBar>
 
       <!--  Collapsible Search Bar  -->
       <Border
@@ -102,6 +104,7 @@
       <Border
         Classes="dev-breadcrumb-bar" DockPanel.Dock="Bottom">
         <ScrollViewer
+          Classes="dev-compact-scroll"
           HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
           <ItemsControl ItemsSource="{Binding Breadcrumbs}">
             <ItemsControl.ItemsPanel>
@@ -246,21 +249,9 @@
             <elements:StylesView DataContext="{Binding CurrentStyles}"/>
           </Panel>
 
-          <Border
-            Padding="12"
-            IsVisible="{Binding IsPropertiesTab}">
-            <StackPanel Spacing="6">
-              <TextBlock
-                FontWeight="SemiBold"
-                Text="{Binding SelectedTypeSummary}"/>
-              <TextBlock
-                Classes="muted"
-                Text="{Binding SelectedSourceSummary}"/>
-              <TextBlock
-                Classes="muted" Margin="0,6,0,0"
-                Text="Full Properties explorer (Explorer path bar, Drill In / Columns modes, polymorphic Type Switcher, Brush/Transform editors, and List/Dictionary editing) is scheduled for Phase 2B." TextWrapping="Wrap"/>
-            </StackPanel>
-          </Border>
+          <Panel IsVisible="{Binding IsPropertiesTab}">
+            <properties:PropertiesView DataContext="{Binding CurrentProperties}"/>
+          </Panel>
 
           <Panel IsVisible="{Binding IsLayoutTab}">
             <elements:LayoutView DataContext="{Binding CurrentLayout}"/>

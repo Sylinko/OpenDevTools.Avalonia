@@ -1,0 +1,480 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using Avalonia.Input.Platform;
+using ClassicDiagnostics.Avalonia.Common;
+
+namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+
+internal enum PropertiesExplorerMode
+{
+    DrillIn,
+    Columns,
+}
+
+internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposable
+{
+    private readonly Stack<string> _backStack = new();
+    private readonly Stack<string> _forwardStack = new();
+    private readonly HashSet<PropertyEntryKey> _pinnedKeys;
+    private readonly Func<bool> _showImplementedInterfacesProvider;
+
+    private PropertiesExplorerMode _mode;
+    private bool _isEditingAddress;
+    private string _editableAddressText = string.Empty;
+    private string? _addressError;
+    private bool _isDisposed;
+
+    public PropertiesExplorerViewModel(
+        object rootTarget,
+        string rootLabel,
+        PropertyEditorRegistry editorRegistry,
+        IPropertyMutationRecorder mutationRecorder,
+        HashSet<PropertyEntryKey> pinnedKeys,
+        Func<bool> showImplementedInterfacesProvider,
+        PropertiesExplorerMode initialMode = PropertiesExplorerMode.DrillIn,
+        Func<IClipboard?>? clipboardProvider = null)
+    {
+        RootTarget = rootTarget ?? throw new ArgumentNullException(nameof(rootTarget));
+        RootLabel = string.IsNullOrWhiteSpace(rootLabel) ? rootTarget.GetType().Name : rootLabel;
+        EditorRegistry = editorRegistry ?? throw new ArgumentNullException(nameof(editorRegistry));
+        MutationRecorder = mutationRecorder ?? throw new ArgumentNullException(nameof(mutationRecorder));
+        _pinnedKeys = pinnedKeys ?? throw new ArgumentNullException(nameof(pinnedKeys));
+        _showImplementedInterfacesProvider = showImplementedInterfacesProvider;
+        _mode = initialMode;
+        ClipboardProvider = clipboardProvider;
+
+        SetModeCommand = new RelayCommand<PropertiesExplorerMode>(m => Mode = m);
+        GoBackCommand = new RelayCommand(NavigateBack, () => CanGoBack);
+        GoForwardCommand = new RelayCommand(NavigateForward, () => CanGoForward);
+        GoUpCommand = new RelayCommand(NavigateUp, () => CanGoUp);
+        BeginEditAddressCommand = new RelayCommand(BeginEditAddress);
+        CommitAddressCommand = new RelayCommand(CommitAddressEdit);
+        CancelAddressEditCommand = new RelayCommand(CancelAddressEdit);
+
+        var rootSegment = new PropertyPathSegment(PropertyPathSegmentKind.Root, RootLabel, RootLabel);
+        var rootPane = new PropertyPaneViewModel(
+            this,
+            RootTarget,
+            rootSegment,
+            [rootSegment],
+            isCloseable: false);
+        NavigationFrames.Add(rootPane);
+        SyncNavigationDerivedState();
+    }
+
+    public object RootTarget { get; }
+
+    public string RootLabel { get; }
+
+    public PropertyEditorRegistry EditorRegistry { get; }
+
+    public IPropertyMutationRecorder MutationRecorder { get; }
+
+    public Func<IClipboard?>? ClipboardProvider { get; }
+
+    public bool ShowImplementedInterfaces => _showImplementedInterfacesProvider();
+
+    public ObservableCollection<PropertyPaneViewModel> NavigationFrames { get; } = [];
+
+    public ObservableCollection<AddressBreadcrumbSegment> Breadcrumbs { get; } = [];
+
+    public PropertyPaneViewModel? CurrentFrame => NavigationFrames.Count > 0 ? NavigationFrames[^1] : null;
+
+    public PropertiesExplorerMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (SetProperty(ref _mode, value))
+            {
+                RaisePropertyChanged(nameof(IsDrillInMode));
+                RaisePropertyChanged(nameof(IsColumnsMode));
+                foreach (var frame in NavigationFrames)
+                {
+                    frame.NotifyExplorerModeChanged();
+                }
+
+                ModeChanged?.Invoke(this, value);
+            }
+        }
+    }
+
+    public bool IsDrillInMode => _mode == PropertiesExplorerMode.DrillIn;
+
+    public bool IsColumnsMode => _mode == PropertiesExplorerMode.Columns;
+
+    public string AddressText { get; private set; } = string.Empty;
+
+    public bool IsEditingAddress
+    {
+        get => _isEditingAddress;
+        set => SetProperty(ref _isEditingAddress, value);
+    }
+
+    public string EditableAddressText
+    {
+        get => _editableAddressText;
+        set => SetProperty(ref _editableAddressText, value);
+    }
+
+    public string? AddressError
+    {
+        get => _addressError;
+        private set
+        {
+            if (SetProperty(ref _addressError, value))
+            {
+                RaisePropertyChanged(nameof(HasAddressError));
+            }
+        }
+    }
+
+    public bool HasAddressError => !string.IsNullOrEmpty(_addressError);
+
+    public bool CanGoBack => _backStack.Count > 0;
+
+    public bool CanGoForward => _forwardStack.Count > 0;
+
+    public bool CanGoUp => NavigationFrames.Count > 1;
+
+    public ICommand SetModeCommand { get; }
+
+    public RelayCommand GoBackCommand { get; }
+
+    public RelayCommand GoForwardCommand { get; }
+
+    public RelayCommand GoUpCommand { get; }
+
+    public ICommand BeginEditAddressCommand { get; }
+
+    public ICommand CommitAddressCommand { get; }
+
+    public ICommand CancelAddressEditCommand { get; }
+
+    public event EventHandler<PropertiesExplorerMode>? ModeChanged;
+
+    public bool IsPinned(PropertyEntryKey key)
+    {
+        return _pinnedKeys.Contains(key);
+    }
+
+    public void TogglePin(PropertyEntry entry)
+    {
+        if (!_pinnedKeys.Add(entry.Key))
+        {
+            _pinnedKeys.Remove(entry.Key);
+        }
+
+        foreach (var frame in NavigationFrames)
+        {
+            frame.RefreshPinnedStatesAndGroup();
+        }
+    }
+
+    public void OpenEntry(PropertyPaneViewModel sourcePane, PropertyEntry entry)
+    {
+        if (_isDisposed || !entry.CanDrillIn || entry.Value is not { } targetValue)
+        {
+            return;
+        }
+
+        var sourceIndex = NavigationFrames.IndexOf(sourcePane);
+        if (sourceIndex < 0)
+        {
+            return;
+        }
+
+        PushBackSnapshot();
+        _forwardStack.Clear();
+
+        TrimFramesAfter(sourceIndex);
+
+        var nextSegment = entry.ToPathSegment();
+        var nextPath = new List<PropertyPathSegment>(sourcePane.PathFromRoot.Count + 1);
+        nextPath.AddRange(sourcePane.PathFromRoot);
+        nextPath.Add(nextSegment);
+
+        var nextPane = new PropertyPaneViewModel(
+            this,
+            targetValue,
+            nextSegment,
+            nextPath,
+            isCloseable: true);
+
+        NavigationFrames.Add(nextPane);
+        AddressError = null;
+        IsEditingAddress = false;
+        SyncNavigationDerivedState();
+    }
+
+    public void NavigateToFrame(int frameIndex)
+    {
+        if (_isDisposed || frameIndex < 0 || frameIndex >= NavigationFrames.Count - 1)
+        {
+            return;
+        }
+
+        PushBackSnapshot();
+        _forwardStack.Clear();
+
+        TrimFramesAfter(frameIndex);
+        AddressError = null;
+        IsEditingAddress = false;
+        SyncNavigationDerivedState();
+    }
+
+    public void CloseFrame(PropertyPaneViewModel pane)
+    {
+        var index = NavigationFrames.IndexOf(pane);
+        if (index <= 0)
+        {
+            return;
+        }
+
+        NavigateToFrame(index - 1);
+    }
+
+    public void NavigateUp()
+    {
+        if (NavigationFrames.Count <= 1)
+        {
+            return;
+        }
+
+        NavigateToFrame(NavigationFrames.Count - 2);
+    }
+
+    public void NavigateBack()
+    {
+        if (_backStack.Count == 0)
+        {
+            return;
+        }
+
+        var currentPath = AddressText;
+        var targetPath = _backStack.Pop();
+        if (TryApplyPath(targetPath, out _))
+        {
+            _forwardStack.Push(currentPath);
+            AddressError = null;
+            IsEditingAddress = false;
+            SyncNavigationDerivedState();
+        }
+    }
+
+    public void NavigateForward()
+    {
+        if (_forwardStack.Count == 0)
+        {
+            return;
+        }
+
+        var currentPath = AddressText;
+        var targetPath = _forwardStack.Pop();
+        if (TryApplyPath(targetPath, out _))
+        {
+            _backStack.Push(currentPath);
+            AddressError = null;
+            IsEditingAddress = false;
+            SyncNavigationDerivedState();
+        }
+    }
+
+    public bool NavigateByPath(string pathText)
+    {
+        if (_isDisposed)
+        {
+            return false;
+        }
+
+        var previousPath = AddressText;
+        if (!TryApplyPath(pathText, out var error))
+        {
+            AddressError = error;
+            return false;
+        }
+
+        if (!string.Equals(previousPath, AddressText, StringComparison.Ordinal))
+        {
+            _backStack.Push(previousPath);
+            _forwardStack.Clear();
+        }
+
+        AddressError = null;
+        IsEditingAddress = false;
+        SyncNavigationDerivedState();
+        return true;
+    }
+
+    public void NavigateToProperty(AvaloniaProperty property)
+    {
+        if (_isDisposed || NavigationFrames.Count == 0)
+        {
+            return;
+        }
+
+        if (NavigationFrames.Count > 1)
+        {
+            PushBackSnapshot();
+            _forwardStack.Clear();
+            TrimFramesAfter(0);
+            SyncNavigationDerivedState();
+        }
+
+        NavigationFrames[0].FocusAvaloniaProperty(property);
+    }
+
+    public void BeginEditAddress()
+    {
+        EditableAddressText = AddressText;
+        AddressError = null;
+        IsEditingAddress = true;
+    }
+
+    public void CommitAddressEdit()
+    {
+        if (NavigateByPath(EditableAddressText))
+        {
+            IsEditingAddress = false;
+        }
+    }
+
+    public void CancelAddressEdit()
+    {
+        IsEditingAddress = false;
+        AddressError = null;
+        EditableAddressText = AddressText;
+    }
+
+    public void RefreshImplementedInterfacesVisibility()
+    {
+        foreach (var frame in NavigationFrames)
+        {
+            frame.RebuildForOptionsChange();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        foreach (var frame in NavigationFrames)
+        {
+            frame.Dispose();
+        }
+
+        NavigationFrames.Clear();
+        Breadcrumbs.Clear();
+    }
+
+    private void PushBackSnapshot()
+    {
+        if (!string.IsNullOrEmpty(AddressText))
+        {
+            _backStack.Push(AddressText);
+        }
+    }
+
+    private bool TryApplyPath(string pathText, out string? error)
+    {
+        if (!PropertyPathResolver.TryResolve(RootTarget, RootLabel, pathText, out var chain, out error))
+        {
+            return false;
+        }
+
+        // Preserve existing panes where target matches along the prefix to avoid unnecessary teardown.
+        var sharedCount = 0;
+        var maxShared = Math.Min(NavigationFrames.Count, chain.Count);
+        while (sharedCount < maxShared &&
+               ReferenceEquals(NavigationFrames[sharedCount].Target, chain[sharedCount].Target))
+        {
+            sharedCount++;
+        }
+
+        TrimFramesAfter(Math.Max(0, sharedCount - 1));
+
+        var pathSoFar = new List<PropertyPathSegment>(chain.Count);
+        for (var i = 0; i < sharedCount; i++)
+        {
+            pathSoFar.Add(chain[i].Segment);
+        }
+
+        for (var i = sharedCount; i < chain.Count; i++)
+        {
+            var (segment, target) = chain[i];
+            pathSoFar.Add(segment);
+            var pane = new PropertyPaneViewModel(
+                this,
+                target,
+                segment,
+                pathSoFar.ToList(),
+                isCloseable: i > 0);
+            NavigationFrames.Add(pane);
+        }
+
+        UpdateAddressTextOnly();
+        return true;
+    }
+
+    private void TrimFramesAfter(int lastIndexToKeep)
+    {
+        while (NavigationFrames.Count > lastIndexToKeep + 1)
+        {
+            var last = NavigationFrames[^1];
+            NavigationFrames.RemoveAt(NavigationFrames.Count - 1);
+            last.Dispose();
+        }
+    }
+
+    private void UpdateAddressTextOnly()
+    {
+        AddressText = CurrentFrame is { } frame
+            ? PropertyPathResolver.FormatPath(frame.PathFromRoot)
+            : RootLabel;
+    }
+
+    private void SyncNavigationDerivedState()
+    {
+        UpdateAddressTextOnly();
+        if (!_isEditingAddress)
+        {
+            EditableAddressText = AddressText;
+        }
+
+        RaisePropertyChanged(nameof(CurrentFrame));
+        RaisePropertyChanged(nameof(AddressText));
+        RaisePropertyChanged(nameof(CanGoBack));
+        RaisePropertyChanged(nameof(CanGoForward));
+        RaisePropertyChanged(nameof(CanGoUp));
+
+        GoBackCommand.RaiseCanExecuteChanged();
+        GoForwardCommand.RaiseCanExecuteChanged();
+        GoUpCommand.RaiseCanExecuteChanged();
+
+        Breadcrumbs.Clear();
+        for (var i = 0; i < NavigationFrames.Count; i++)
+        {
+            var frame = NavigationFrames[i];
+            var frameIndex = i;
+            Breadcrumbs.Add(new AddressBreadcrumbSegment(
+                frame.Title,
+                i > 0,
+                i == NavigationFrames.Count - 1,
+                new RelayCommand(() => NavigateToFrame(frameIndex))));
+
+            // Highlight which row in pane i leads into pane i + 1 (purely visual cue).
+            var nextToken = i + 1 < NavigationFrames.Count ? NavigationFrames[i + 1].Segment.PathToken : null;
+            frame.UpdateActiveDrillInHighlight(nextToken);
+        }
+    }
+
+    internal sealed record AddressBreadcrumbSegment(
+        string Label,
+        bool ShowSeparator,
+        bool IsCurrent,
+        ICommand SelectCommand);
+}

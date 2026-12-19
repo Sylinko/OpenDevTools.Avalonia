@@ -59,7 +59,9 @@ internal sealed class CommitTextBox : TextBox
                 e.Handled = true;
                 return;
             case Key.Up or Key.Down when IsNumericStepEnabled:
-                if (TryStepNumeric(e.Key == Key.Up ? 1 : -1, e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+                var scale = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10.0 :
+                    e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? 0.1 : 1.0;
+                if (TryStepNumeric(e.Key == Key.Up ? 1 : -1, scale))
                 {
                     e.Handled = true;
                     return;
@@ -71,22 +73,38 @@ internal sealed class CommitTextBox : TextBox
         base.OnKeyDown(e);
     }
 
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        if (IsNumericStepEnabled && IsFocused && Math.Abs(e.Delta.Y) > double.Epsilon)
+        {
+            var direction = e.Delta.Y > 0 ? 1 : -1;
+            var scale = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10.0 :
+                e.KeyModifiers.HasFlag(KeyModifiers.Alt) ? 0.1 : 1.0;
+            if (TryStepNumeric(direction, scale))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+
+        base.OnPointerWheelChanged(e);
+    }
+
     protected override void OnLostFocus(FocusChangedEventArgs e)
     {
         base.OnLostFocus(e);
         TryCommit();
     }
 
-    private bool TryStepNumeric(int direction, bool isLargeStep)
+    private bool TryStepNumeric(int direction, double step)
     {
         if (!double.TryParse(Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var current))
         {
             return false;
         }
 
-        var step = isLargeStep ? 10.0 : 1.0;
         var next = current + direction * step;
-        Text = next.ToString("0.##", CultureInfo.InvariantCulture);
+        Text = next.ToString("0.###", CultureInfo.InvariantCulture);
         TryCommit();
         SelectAll();
         return true;

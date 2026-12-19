@@ -1,0 +1,371 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertyPaneView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties"
+  xmlns:views="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties"
+  x:DataType="props:PropertyPaneViewModel">
+
+  <DockPanel>
+    <!--  Pane Header (shown in Columns mode; hidden in Drill-In to avoid duplicate bar)  -->
+    <Border
+      Classes="dev-pane-header" DockPanel.Dock="Top"
+      Height="24"
+      IsVisible="{Binding ShowPaneHeader}">
+      <DockPanel>
+        <StackPanel
+          DockPanel.Dock="Right" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="4">
+          <Border
+            Padding="4,0" VerticalAlignment="Center"
+            Background="{DynamicResource DevWarnTintBrush}"
+            BorderBrush="{DynamicResource DevWarnBorderBrush}"
+            BorderThickness="1" CornerRadius="2"
+            IsVisible="{Binding ShowReadOnlyBadge}">
+            <TextBlock
+              FontSize="10"
+              Foreground="{DynamicResource DevWarnBrush}"
+              Text="ReadOnly"/>
+          </Border>
+          <TextBlock
+            Classes="muted" VerticalAlignment="Center"
+            FontSize="10.5"
+            Text="{Binding CountText}"/>
+          <Button
+            Classes="dev-icon-btn" Width="18"
+            Height="18"
+            Command="{Binding CloseCommand}"
+            IsVisible="{Binding IsCloseable}"
+            ToolTip.Tip="Close column">
+            <controls:DevIcon Kind="Close" Size="11"/>
+          </Button>
+        </StackPanel>
+
+        <StackPanel
+          VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="6">
+          <TextBlock
+            VerticalAlignment="Center" FontSize="11.5"
+            FontWeight="SemiBold"
+            controls:ToolTipAssist.ShowWhenTrimmed="True"
+            Text="{Binding Title}"
+            TextTrimming="CharacterEllipsis"/>
+          <TextBlock
+            Classes="muted" VerticalAlignment="Center"
+            FontSize="10.5"
+            controls:ToolTipAssist.ShowWhenTrimmed="True"
+            Text="{Binding TypeSubtitle}"
+            TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!--  Filter & Options Toolbar  -->
+    <Border
+      DockPanel.Dock="Top" Padding="6,3"
+      Background="{DynamicResource DevHeaderBrush}"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="0,0,0,1">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+        <controls:FilterTextBox
+          x:Name="PaneFilterBox" Grid.Column="0"
+          PlaceholderText="Filter properties..."
+          Text="{Binding Filter.FilterText, Mode=TwoWay}"
+          UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
+          UseRegexFilter="{Binding Filter.UseRegex}"
+          UseWholeWordFilter="{Binding Filter.UseWholeWord}"/>
+        <StackPanel
+          Grid.Column="1" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="2">
+          <Border
+            Padding="4,0" VerticalAlignment="Center"
+            Background="{DynamicResource DevWarnTintBrush}"
+            BorderBrush="{DynamicResource DevWarnBorderBrush}"
+            BorderThickness="1" CornerRadius="2">
+            <Border.IsVisible>
+              <MultiBinding Converter="{x:Static BoolConverters.And}">
+                <Binding Path="!ShowPaneHeader"/>
+                <Binding Path="ShowReadOnlyBadge"/>
+              </MultiBinding>
+            </Border.IsVisible>
+            <TextBlock
+              FontSize="10"
+              Foreground="{DynamicResource DevWarnBrush}"
+              Text="ReadOnly"/>
+          </Border>
+          <TextBlock
+            Classes="muted" Margin="2,0"
+            VerticalAlignment="Center" FontSize="10.5"
+            IsVisible="{Binding !ShowPaneHeader}"
+            Text="{Binding CountText}"/>
+          <Button
+            Classes="dev-icon-btn"
+            Classes.active="{Binding HasCustomFilterOptions}"
+            Width="22" Height="22"
+            ToolTip.Tip="Filter options">
+            <controls:DevIcon Kind="Sliders" Size="12"/>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="210" Spacing="6">
+                  <DockPanel>
+                    <TextBlock
+                      Classes="dev-label" DockPanel.Dock="Left"
+                      VerticalAlignment="Center" Text="Filter Options"/>
+                    <TextBlock
+                      Classes="muted" DockPanel.Dock="Right"
+                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                      FontSize="10.5"
+                      Text="{Binding TypeSubtitle}"
+                      TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                  <CheckBox
+                    Content="Show unset properties" FontSize="11.5"
+                    IsChecked="{Binding ShowUnsetProperties, Mode=TwoWay}"/>
+                  <CheckBox
+                    Content="Show attached properties" FontSize="11.5"
+                    IsChecked="{Binding ShowAttachedProperties, Mode=TwoWay}"/>
+                  <CheckBox
+                    Content="Show non-public members" FontSize="11.5"
+                    IsChecked="{Binding ShowNonPublicMembers, Mode=TwoWay}"/>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button
+            Classes="dev-icon-btn" Width="22"
+            Height="22"
+            Command="{Binding ForceRefreshCommand}"
+            ToolTip.Tip="Refresh values now">
+            <controls:DevIcon Kind="Refresh" Size="11"/>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!--  Collection / Dictionary Add Bar  -->
+    <Border
+      DockPanel.Dock="Top" Padding="6,4"
+      Background="{DynamicResource DevHeaderBrush}"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="0,0,0,1"
+      IsVisible="{Binding ShowAddBar}">
+      <StackPanel Spacing="3">
+        <!--  Collection Add Row  -->
+        <Grid
+          ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4"
+          IsVisible="{Binding CanAddCollectionItem}">
+          <ComboBox
+            Classes="dev-inline-combo" Grid.Column="0"
+            MaxWidth="130"
+            ItemsSource="{Binding AddableTypes}"
+            SelectedItem="{Binding SelectedAddType, Mode=TwoWay}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="props:InstantiableTypeOption">
+                <TextBlock FontSize="11" Text="{Binding DisplayName}"/>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBox
+            Classes="dev-inline-input" Grid.Column="1"
+            PlaceholderText="Optional value (Enter)"
+            Text="{Binding NewItemText, Mode=TwoWay}"/>
+          <Button
+            Classes="dev-small-btn" Grid.Column="2"
+            Command="{Binding AddCollectionItemCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="3">
+              <controls:DevIcon Kind="Plus" Size="11"/>
+              <TextBlock VerticalAlignment="Center" Text="Add"/>
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <!--  Dictionary Add Row  -->
+        <Grid
+          ColumnDefinitions="90,Auto,*,Auto" ColumnSpacing="4"
+          IsVisible="{Binding CanAddDictionaryEntry}">
+          <TextBox
+            Classes="dev-inline-input" Grid.Column="0"
+            PlaceholderText="Key"
+            Text="{Binding NewDictionaryKeyText, Mode=TwoWay}"/>
+          <ComboBox
+            Classes="dev-inline-combo" Grid.Column="1"
+            MaxWidth="110"
+            ItemsSource="{Binding AddableTypes}"
+            SelectedItem="{Binding SelectedAddType, Mode=TwoWay}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="props:InstantiableTypeOption">
+                <TextBlock FontSize="11" Text="{Binding DisplayName}"/>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+          <TextBox
+            Classes="dev-inline-input" Grid.Column="2"
+            PlaceholderText="Value (optional)"
+            Text="{Binding NewItemText, Mode=TwoWay}"/>
+          <Button
+            Classes="dev-small-btn" Grid.Column="3"
+            Command="{Binding AddDictionaryEntryCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="3">
+              <controls:DevIcon Kind="Plus" Size="11"/>
+              <TextBlock VerticalAlignment="Center" Text="Add"/>
+            </StackPanel>
+          </Button>
+        </Grid>
+
+        <TextBlock
+          FontSize="10.5"
+          Foreground="{DynamicResource DevWarnBrush}"
+          IsVisible="{Binding HasMutationError}"
+          Text="{Binding MutationError}"
+          TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+    </Border>
+
+    <!--  Virtualized Property List (Pure visual selection; explicit navigation only)  -->
+    <ListBox
+      x:Name="PropertyList"
+      Classes="dev-prop-list"
+      DoubleTapped="OnPropertyListDoubleTapped"
+      ItemsSource="{Binding VisibleEntries}"
+      KeyDown="OnPropertyListKeyDown"
+      SelectedItem="{Binding SelectedEntry, Mode=TwoWay}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="props:PropertyEntry">
+          <StackPanel Spacing="0">
+            <!--  Group Header  -->
+            <Border
+              Classes="dev-prop-group"
+              IsVisible="{Binding IsFirstInGroup}">
+              <TextBlock
+                Classes="muted" VerticalAlignment="Center"
+                FontSize="10.5" FontWeight="SemiBold"
+                Text="{Binding GroupHeaderText}"/>
+            </Border>
+
+            <!--  24px Property Row  -->
+            <Border
+              Height="24" Padding="6,0,4,0"
+              Classes.drill-active="{Binding IsActiveDrillIn}"
+              BorderBrush="{DynamicResource DevBorderBrush}"
+              BorderThickness="0,0,0,0.5"
+              Tag="{Binding}">
+              <Border.ContextMenu>
+                <ContextMenu>
+                  <MenuItem
+                    Command="{Binding OpenEntryCommand}"
+                    Header="Drill in"
+                    IsVisible="{Binding CanDrillIn}"/>
+                  <MenuItem
+                    Command="{Binding TogglePinCommand}"
+                    Header="{Binding PinToolTip}"/>
+                  <MenuItem
+                    Command="{Binding ClearValueCommand}"
+                    Header="Reset value (ClearValue)"
+                    IsVisible="{Binding CanClearValue}"/>
+                  <MenuItem Header="-"/>
+                  <MenuItem
+                    Command="{Binding CopyNameCommand}"
+                    Header="Copy name"/>
+                  <MenuItem
+                    Command="{Binding CopyValueCommand}"
+                    Header="Copy value"/>
+                  <MenuItem
+                    Command="{Binding CopyPathCommand}"
+                    Header="Copy path"/>
+                  <MenuItem
+                    Header="-"
+                    IsVisible="{Binding CanRemove}"/>
+                  <MenuItem
+                    Command="{Binding RemoveItemCommand}"
+                    Header="Remove item"
+                    IsVisible="{Binding CanRemove}"/>
+                </ContextMenu>
+              </Border.ContextMenu>
+
+              <Grid ColumnDefinitions="155,*,Auto" ColumnSpacing="6">
+                <!--  Col 0: Property Name & Priority Indicator  -->
+                <DockPanel Grid.Column="0" VerticalAlignment="Center">
+                  <TextBlock
+                    Classes="muted" DockPanel.Dock="Right"
+                    Margin="4,0,0,0" VerticalAlignment="Center"
+                    FontSize="9.5"
+                    IsVisible="{Binding HasPriorityBadge}"
+                    Text="{Binding PriorityText}"/>
+                  <TextBlock
+                    VerticalAlignment="Center"
+                    FontSize="11.5"
+                    controls:ToolTipAssist.ShowWhenTrimmed="True"
+                    Opacity="{Binding LabelOpacity}"
+                    Text="{Binding Name}"
+                    TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+
+                <!--  Col 1: Inline Editor Host  -->
+                <views:PropertyRowEditorHost
+                  Grid.Column="1"
+                  VerticalAlignment="Center"
+                  Entry="{Binding}"/>
+
+                <!--  Col 2: Trailing Row Actions  -->
+                <StackPanel
+                  Grid.Column="2" MinWidth="38"
+                  HorizontalAlignment="Right" VerticalAlignment="Center"
+                  Orientation="Horizontal" Spacing="1">
+                  <Button
+                    Classes="dev-icon-btn" Width="18"
+                    Height="18"
+                    Command="{Binding TogglePinCommand}"
+                    IsVisible="{Binding IsPinned}"
+                    ToolTip.Tip="{Binding PinToolTip}">
+                    <controls:DevIcon Kind="PinOff" Size="10"/>
+                  </Button>
+                  <Button
+                    Classes="dev-icon-btn" Width="18"
+                    Height="18"
+                    Command="{Binding ClearValueCommand}"
+                    IsVisible="{Binding CanClearValue}"
+                    ToolTip.Tip="Reset to default (ClearValue)">
+                    <controls:DevIcon Kind="Reset" Size="10"/>
+                  </Button>
+                  <Button
+                    Classes="dev-icon-btn" Width="16"
+                    Height="18"
+                    Command="{Binding MoveUpCommand}"
+                    IsVisible="{Binding IsReorderable}"
+                    ToolTip.Tip="Move up">
+                    <controls:DevIcon Kind="ChevronUp" Size="10"/>
+                  </Button>
+                  <Button
+                    Classes="dev-icon-btn" Width="16"
+                    Height="18"
+                    Command="{Binding MoveDownCommand}"
+                    IsVisible="{Binding IsReorderable}"
+                    ToolTip.Tip="Move down">
+                    <controls:DevIcon Kind="ChevronDown" Size="10"/>
+                  </Button>
+                  <Button
+                    Classes="dev-icon-btn" Width="18"
+                    Height="18"
+                    Command="{Binding RemoveItemCommand}"
+                    IsVisible="{Binding CanRemove}"
+                    ToolTip.Tip="Remove">
+                    <controls:DevIcon Kind="Trash" Size="10"/>
+                  </Button>
+                  <Button
+                    Classes="dev-icon-btn" Width="18"
+                    Height="18"
+                    Command="{Binding OpenEntryCommand}"
+                    IsVisible="{Binding CanDrillIn}"
+                    ToolTip.Tip="Open / drill in (Enter or Right)">
+                    <controls:DevIcon Kind="ChevronRight" Size="12"/>
+                  </Button>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

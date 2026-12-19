@@ -157,6 +157,18 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
     public string ClockChipLabel => Clock.IsFrozen ? "Frozen" : $"{Clock.SpeedScale:0.##}x";
 
+    public SpeedPresetItem? SelectedSpeedPreset
+    {
+        get => SpeedPresets.FirstOrDefault(p => p.IsSelected);
+        set
+        {
+            if (value is not null && Math.Abs(Clock.SpeedScale - value.Scale) >= 0.001)
+            {
+                SelectSpeed(value.Scale);
+            }
+        }
+    }
+
     public bool ShowImplementedInterfaces
     {
         get => _showImplementedInterfaces;
@@ -165,6 +177,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _showImplementedInterfaces, value))
             {
                 _session.Options.ShowImplementedInterfaces = value;
+                Elements.RefreshImplementedInterfacesVisibility();
             }
         }
     }
@@ -273,6 +286,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
             case nameof(ControllableClockService.SpeedScale):
                 UpdateSpeedSelection();
                 RaisePropertyChanged(nameof(ClockChipLabel));
+                RaisePropertyChanged(nameof(SelectedSpeedPreset));
                 break;
         }
     }
@@ -285,7 +299,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         RaisePropertyChanged(nameof(ThemeIconKind));
     }
 
-    internal sealed class NavTabItem : ObservableObject
+    internal sealed class NavTabItem : ObservableObject, IOverflowTabItem
     {
         public NavTabItem(DevToolsViewKind kind, string title, DevIconKind iconKind, Action<DevToolsViewKind> selectAction)
         {

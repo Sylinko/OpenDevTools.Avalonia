@@ -3,6 +3,7 @@ using System.Windows.Input;
 using Avalonia.Input.Platform;
 using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Controls;
+using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Inspection.Styles;
 using ClassicDiagnostics.Avalonia.Inspection.Trees;
 using ClassicDiagnostics.Avalonia.Services;
@@ -23,11 +24,13 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     private readonly BoxModelAdorner _treeHoverAdorner = new();
     private readonly List<ElementTreeNode> _searchMatches = [];
     private int _searchMatchIndex = -1;
-    private ElementsTreeMode _treeMode = ElementsTreeMode.Logical;
+    private ElementsTreeMode _treeMode = ElementsTreeMode.Hybrid;
     private ElementsDetailsTab _selectedDetailsTab = ElementsDetailsTab.Styles;
+    private PropertiesExplorerMode _preferredPropertiesMode = PropertiesExplorerMode.DrillIn;
     private ElementTreeNode? _rootNode;
     private ElementTreeNode? _selectedNode;
     private ElementLayoutViewModel? _currentLayout;
+    private PropertiesExplorerViewModel? _currentProperties;
     private string _findStatusText = string.Empty;
     private bool _isSyncingSelection;
     private bool _isDisposed;
@@ -176,6 +179,12 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
     public bool HasLayout => _currentLayout is not null;
 
+    public PropertiesExplorerViewModel? CurrentProperties
+    {
+        get => _currentProperties;
+        private set => SetProperty(ref _currentProperties, value);
+    }
+
     public string SelectedTypeSummary => SelectedNode?.TypeName ?? "No element selected";
 
     public string SelectedSourceSummary =>
@@ -263,6 +272,11 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         }
     }
 
+    public void RefreshImplementedInterfacesVisibility()
+    {
+        CurrentProperties?.RefreshImplementedInterfacesVisibility();
+    }
+
     public void Dispose()
     {
         if (_isDisposed)
@@ -310,6 +324,26 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
         RebuildBreadcrumbs(node);
         DisposeCurrentDetails();
+
+        if (node?.Target is { } target)
+        {
+            var rootLabel = string.IsNullOrEmpty(node.ElementName)
+                ? node.TypeName
+                : $"{node.TypeName}#{node.ElementName}";
+            var clipboardTarget = target as AvaloniaObject;
+
+            var properties = new PropertiesExplorerViewModel(
+                target,
+                rootLabel,
+                _session.EditorRegistry,
+                _session.MutationRecorder,
+                _session.PinnedPropertyKeys,
+                () => _session.Options.ShowImplementedInterfaces,
+                _preferredPropertiesMode,
+                () => GetClipboard(clipboardTarget));
+            properties.ModeChanged += OnPropertiesModeChanged;
+            CurrentProperties = properties;
+        }
 
         if (node?.Target is AvaloniaObject avaloniaObject)
         {
@@ -370,15 +404,28 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
     private void DisposeCurrentDetails()
     {
+        if (CurrentProperties is { } properties)
+        {
+            properties.ModeChanged -= OnPropertiesModeChanged;
+            properties.Dispose();
+            CurrentProperties = null;
+        }
+
         CurrentStyles?.Dispose();
         CurrentStyles = null;
         CurrentLayout?.Dispose();
         CurrentLayout = null;
     }
 
-    private void NavigateToProperty(AvaloniaProperty _)
+    private void OnPropertiesModeChanged(object? sender, PropertiesExplorerMode mode)
+    {
+        _preferredPropertiesMode = mode;
+    }
+
+    private void NavigateToProperty(AvaloniaProperty property)
     {
         SelectedDetailsTab = ElementsDetailsTab.Properties;
+        CurrentProperties?.NavigateToProperty(property);
     }
 
     private void ToggleSearch()

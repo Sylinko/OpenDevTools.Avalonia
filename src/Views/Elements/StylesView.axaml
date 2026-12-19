@@ -217,7 +217,10 @@
                                 ToolTip.Tip="{Binding KindTooltip}"/>
                               <TextBlock
                                 Classes.inactive="{Binding !IsActive}"
-                                Text="{Binding Path}"/>
+                                MaxWidth="340" MaxLines="1"
+                                controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                Text="{Binding Path}"
+                                TextTrimming="CharacterEllipsis"/>
                               <TextBlock
                                 Classes="muted" Text="}"/>
                             </StackPanel>
@@ -255,7 +258,33 @@
                                 Classes="muted" Text=":"/>
                               <TextBlock
                                 Classes.inactive="{Binding !IsActive}"
-                                Text="{Binding ValueText}"/>
+                                MaxWidth="340" MaxLines="1"
+                                controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                Text="{Binding DisplayValueText}"
+                                TextTrimming="CharacterEllipsis"/>
+                              <Button
+                                Classes="dev-icon-btn" Width="18"
+                                Height="16"
+                                IsVisible="{Binding IsLongValue}"
+                                ToolTip.Tip="View full value">
+                                <controls:DevIcon Kind="Dots" Size="10"/>
+                                <Button.Flyout>
+                                  <Flyout Placement="BottomEdgeAlignedRight">
+                                    <StackPanel Width="380" Spacing="6">
+                                      <TextBox
+                                        MaxHeight="240" FontSize="11.5"
+                                        IsReadOnly="True"
+                                        Text="{Binding ValueText, Mode=OneWay}"
+                                        TextWrapping="Wrap"/>
+                                      <Button
+                                        Classes="dev-small-btn"
+                                        HorizontalAlignment="Right"
+                                        Command="{Binding CopyValueCommand}"
+                                        Content="Copy"/>
+                                    </StackPanel>
+                                  </Flyout>
+                                </Button.Flyout>
+                              </Button>
                               <TextBlock
                                 Classes="muted" Text="("/>
                               <Ellipse
@@ -301,7 +330,33 @@
                                 Classes="muted" Text=":"/>
                               <TextBlock
                                 Classes.inactive="{Binding !IsActive}"
-                                Text="{Binding ValueText}"/>
+                                MaxWidth="340" MaxLines="1"
+                                controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                Text="{Binding DisplayValueText}"
+                                TextTrimming="CharacterEllipsis"/>
+                              <Button
+                                Classes="dev-icon-btn" Width="18"
+                                Height="16"
+                                IsVisible="{Binding IsLongValue}"
+                                ToolTip.Tip="View full value">
+                                <controls:DevIcon Kind="Dots" Size="10"/>
+                                <Button.Flyout>
+                                  <Flyout Placement="BottomEdgeAlignedRight">
+                                    <StackPanel Width="380" Spacing="6">
+                                      <TextBox
+                                        MaxHeight="240" FontSize="11.5"
+                                        IsReadOnly="True"
+                                        Text="{Binding ValueText, Mode=OneWay}"
+                                        TextWrapping="Wrap"/>
+                                      <Button
+                                        Classes="dev-small-btn"
+                                        HorizontalAlignment="Right"
+                                        Command="{Binding CopyValueCommand}"
+                                        Content="Copy"/>
+                                    </StackPanel>
+                                  </Flyout>
+                                </Button.Flyout>
+                              </Button>
                             </StackPanel>
                           </Panel>
                         </DataTemplate>

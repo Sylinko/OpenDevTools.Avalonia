@@ -1,26 +1,23 @@
 <ResourceDictionary
-  xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:converters="using:Avalonia.Controls.Converters"
-  x:ClassModifier="internal">
+  xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls" xmlns:converters="using:Avalonia.Controls.Converters"
+  xmlns:sys="using:System" x:ClassModifier="internal">
+
+  <converters:PlatformKeyGestureConverter x:Key="DevKeyGestureConverter"/>
 
   <x:Double x:Key="TreeViewItemIndent">12</x:Double>
 
-  <!-- Compact TreeViewItem Toggle Chevron -->
+  <!--  Compact TreeViewItem Toggle Chevron  -->
   <ControlTheme
-    x:Key="DevTreeViewItemToggleButtonTheme"
-    TargetType="ToggleButton">
+    x:Key="DevTreeViewItemToggleButtonTheme" TargetType="ToggleButton">
     <Setter Property="Template">
       <ControlTemplate>
         <Border
-          Width="14"
-          Height="14"
-          HorizontalAlignment="Center"
-          VerticalAlignment="Center"
+          Width="14" Height="14"
+          HorizontalAlignment="Center" VerticalAlignment="Center"
           Background="Transparent">
           <Path
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
+            HorizontalAlignment="Center" VerticalAlignment="Center"
             Data="M 0 1 L 4 5 L 0 9 Z"
             Fill="{DynamicResource DevChevronBrush}"/>
         </Border>
@@ -34,7 +31,7 @@
     </Style>
   </ControlTheme>
 
-  <!-- Chrome/Edge DevTools Compact TreeViewItem -->
+  <!--  Chrome/Edge DevTools Compact TreeViewItem  -->
   <ControlTheme
     x:Key="{x:Type TreeViewItem}"
     TargetType="TreeViewItem">
@@ -53,28 +50,27 @@
             BorderBrush="{TemplateBinding BorderBrush}"
             BorderThickness="{TemplateBinding BorderThickness}"
             CornerRadius="{TemplateBinding CornerRadius}"
-            Focusable="True"
-            TemplatedControl.IsTemplateFocusTarget="True">
-            <Grid Name="PART_Header" ColumnDefinitions="14,*">
+            Focusable="True" TemplatedControl.IsTemplateFocusTarget="True">
+            <Grid
+              Name="PART_Header" ColumnDefinitions="14,*">
               <Grid.Margin>
                 <MultiBinding Converter="{x:Static converters:TreeViewItemIndentConverter.Instance}">
-                  <Binding Path="Level" RelativeSource="{RelativeSource TemplatedParent}"/>
+                  <Binding
+                    Path="Level"
+                    RelativeSource="{RelativeSource TemplatedParent}"/>
                   <DynamicResource ResourceKey="TreeViewItemIndent"/>
                 </MultiBinding>
               </Grid.Margin>
               <ToggleButton
-                Name="PART_ExpandCollapseChevron"
-                Background="Transparent"
+                Name="PART_ExpandCollapseChevron" Background="Transparent"
                 Focusable="False"
                 IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
                 Theme="{StaticResource DevTreeViewItemToggleButtonTheme}"/>
               <ContentPresenter
-                Name="PART_HeaderPresenter"
-                Grid.Column="1"
+                Name="PART_HeaderPresenter" Grid.Column="1"
                 Padding="{TemplateBinding Padding}"
                 HorizontalContentAlignment="{TemplateBinding HorizontalAlignment}"
-                VerticalContentAlignment="Center"
-                Background="Transparent"
+                VerticalContentAlignment="Center" Background="Transparent"
                 Content="{TemplateBinding Header}"
                 ContentTemplate="{TemplateBinding HeaderTemplate}"
                 Focusable="False"/>
@@ -107,7 +103,7 @@
     </Style>
   </ControlTheme>
 
-  <!-- Modern Chrome 13x13 CheckBox -->
+  <!--  Modern Chrome 13x13 CheckBox  -->
   <ControlTheme
     x:Key="{x:Type CheckBox}"
     TargetType="CheckBox">
@@ -125,38 +121,27 @@
       <ControlTemplate>
         <Grid ColumnDefinitions="Auto,*">
           <Border
-            Name="border"
-            Width="13"
-            Height="13"
-            VerticalAlignment="Center"
+            Name="PART_Border" Width="13"
+            Height="13" VerticalAlignment="Center"
             Background="{TemplateBinding Background}"
             BorderBrush="{TemplateBinding BorderBrush}"
             BorderThickness="{TemplateBinding BorderThickness}"
             CornerRadius="{TemplateBinding CornerRadius}">
             <Panel>
               <Path
-                Name="checkMark"
-                Width="9"
-                Height="8"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Data="M 1 4.5 L 3.8 7.3 L 8.5 1.5"
-                Stroke="White"
-                StrokeThickness="1.6"
-                StrokeLineCap="Round"
-                StrokeJoin="Round"/>
+                Name="PART_CheckMark" Width="9"
+                Height="8" HorizontalAlignment="Center"
+                VerticalAlignment="Center" Data="M 1 4.5 L 3.8 7.3 L 8.5 1.5"
+                Stroke="White" StrokeJoin="Round"
+                StrokeLineCap="Round" StrokeThickness="1.6"/>
               <Rectangle
-                Name="indeterminateMark"
-                Width="7"
-                Height="2"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Fill="White"/>
+                Name="PART_IndeterminateMark" Width="7"
+                Height="2" HorizontalAlignment="Center"
+                VerticalAlignment="Center" Fill="White"/>
             </Panel>
           </Border>
           <ContentPresenter
-            Name="PART_ContentPresenter"
-            Grid.Column="1"
+            Name="PART_ContentPresenter" Grid.Column="1"
             Margin="{TemplateBinding Padding}"
             HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
             VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -171,23 +156,23 @@
     <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="RecognizesAccessKey" Value="True"/>
     </Style>
-    <Style Selector="^ /template/ Path#checkMark">
+    <Style Selector="^ /template/ Path#PART_CheckMark">
       <Setter Property="IsVisible" Value="False"/>
     </Style>
-    <Style Selector="^ /template/ Rectangle#indeterminateMark">
+    <Style Selector="^ /template/ Rectangle#PART_IndeterminateMark">
       <Setter Property="IsVisible" Value="False"/>
     </Style>
-    <Style Selector="^:pointerover /template/ Border#border">
+    <Style Selector="^:pointerover /template/ Border#PART_Border">
       <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
     </Style>
-    <Style Selector="^:checked /template/ Border#border, ^:indeterminate /template/ Border#border">
+    <Style Selector="^:checked /template/ Border#PART_Border, ^:indeterminate /template/ Border#PART_Border">
       <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
     </Style>
-    <Style Selector="^:checked /template/ Path#checkMark">
+    <Style Selector="^:checked /template/ Path#PART_CheckMark">
       <Setter Property="IsVisible" Value="True"/>
     </Style>
-    <Style Selector="^:indeterminate /template/ Rectangle#indeterminateMark">
+    <Style Selector="^:indeterminate /template/ Rectangle#PART_IndeterminateMark">
       <Setter Property="IsVisible" Value="True"/>
     </Style>
     <Style Selector="^:disabled">
@@ -195,7 +180,7 @@
     </Style>
   </ControlTheme>
 
-  <!-- Slim 8px Chrome-Style ScrollBar -->
+  <!--  Slim 8px Chrome-Style ScrollBar  -->
   <ControlTheme
     x:Key="{x:Type ScrollBar}"
     TargetType="ScrollBar">
@@ -205,19 +190,22 @@
       <Setter Property="Height" Value="8"/>
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Background="Transparent" UseLayoutRounding="False">
+          <Border
+            Background="Transparent" UseLayoutRounding="False">
             <Track
+              DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
               Maximum="{TemplateBinding Maximum}"
               Minimum="{TemplateBinding Minimum}"
               Orientation="{TemplateBinding Orientation}"
               ViewportSize="{TemplateBinding ViewportSize}"
-              DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
               Value="{TemplateBinding Value, Mode=TwoWay}">
               <Track.DecreaseButton>
-                <RepeatButton Classes="repeattrack" Focusable="False"/>
+                <RepeatButton
+                  Classes="repeattrack" Focusable="False"/>
               </Track.DecreaseButton>
               <Track.IncreaseButton>
-                <RepeatButton Classes="repeattrack" Focusable="False"/>
+                <RepeatButton
+                  Classes="repeattrack" Focusable="False"/>
               </Track.IncreaseButton>
               <Thumb Name="thumb"/>
             </Track>
@@ -230,20 +218,23 @@
       <Setter Property="Width" Value="8"/>
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Background="Transparent" UseLayoutRounding="False">
+          <Border
+            Background="Transparent" UseLayoutRounding="False">
             <Track
+              DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
               IsDirectionReversed="True"
               Maximum="{TemplateBinding Maximum}"
               Minimum="{TemplateBinding Minimum}"
               Orientation="{TemplateBinding Orientation}"
               ViewportSize="{TemplateBinding ViewportSize}"
-              DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
               Value="{TemplateBinding Value, Mode=TwoWay}">
               <Track.DecreaseButton>
-                <RepeatButton Classes="repeattrack" Focusable="False"/>
+                <RepeatButton
+                  Classes="repeattrack" Focusable="False"/>
               </Track.DecreaseButton>
               <Track.IncreaseButton>
-                <RepeatButton Classes="repeattrack" Focusable="False"/>
+                <RepeatButton
+                  Classes="repeattrack" Focusable="False"/>
               </Track.IncreaseButton>
               <Thumb Name="thumb"/>
             </Track>
@@ -289,10 +280,9 @@
     </Style>
   </ControlTheme>
 
-  <!-- Compact Chrome-Style Expander -->
+  <!--  Compact Chrome-Style Expander  -->
   <ControlTheme
-    x:Key="DevExpanderToggleButtonTheme"
-    TargetType="ToggleButton">
+    x:Key="DevExpanderToggleButtonTheme" TargetType="ToggleButton">
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Cursor" Value="Hand"/>
@@ -304,15 +294,12 @@
           CornerRadius="2">
           <Grid ColumnDefinitions="14,*">
             <Path
-              Name="PART_Chevron"
-              Grid.Column="0"
-              HorizontalAlignment="Center"
-              VerticalAlignment="Center"
+              Name="PART_Chevron" Grid.Column="0"
+              HorizontalAlignment="Center" VerticalAlignment="Center"
               Data="M 0 1 L 4 5 L 0 9 Z"
               Fill="{DynamicResource DevChevronBrush}"/>
             <ContentPresenter
-              Name="PART_ContentPresenter"
-              Grid.Column="1"
+              Name="PART_ContentPresenter" Grid.Column="1"
               VerticalAlignment="Center"
               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
               Background="Transparent"
@@ -348,15 +335,13 @@
           CornerRadius="{TemplateBinding CornerRadius}">
           <Grid RowDefinitions="Auto,*">
             <ToggleButton
-              Name="PART_toggle"
-              Grid.Row="0"
+              Name="PART_Toggle" Grid.Row="0"
               HorizontalAlignment="Stretch"
               Content="{TemplateBinding Header}"
               IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"
               Theme="{StaticResource DevExpanderToggleButtonTheme}"/>
             <ContentPresenter
-              Name="PART_ContentPresenter"
-              Grid.Row="1"
+              Name="PART_ContentPresenter" Grid.Row="1"
               Padding="{TemplateBinding Padding}"
               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -364,6 +349,431 @@
               ContentTemplate="{TemplateBinding ContentTemplate}"
               IsVisible="{TemplateBinding IsExpanded}"/>
           </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!--  Rounded Mouse-Passthrough ToolTip  -->
+  <ControlTheme
+    x:Key="{x:Type ToolTip}"
+    TargetType="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource DevPopupBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="Padding" Value="7,4"/>
+    <Setter Property="MaxWidth" Value="360"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="IsHitTestVisible" Value="False"/>
+    <Setter Property="controls:ToolTipAssist.IsPassThrough" Value="True"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Margin="6"
+          Background="{TemplateBinding Background}"
+          BorderBrush="{TemplateBinding BorderBrush}"
+          BorderThickness="{TemplateBinding BorderThickness}"
+          BoxShadow="{DynamicResource DevPopupShadow}"
+          CornerRadius="{TemplateBinding CornerRadius}"
+          IsHitTestVisible="False">
+          <ContentPresenter
+            Name="PART_ContentPresenter"
+            Margin="{TemplateBinding Padding}"
+            Content="{TemplateBinding Content}"
+            ContentTemplate="{TemplateBinding ContentTemplate}"
+            TextBlock.TextWrapping="Wrap"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!--  Rounded FlyoutPresenter  -->
+  <ControlTheme
+    x:Key="{x:Type FlyoutPresenter}"
+    TargetType="FlyoutPresenter">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    <Setter Property="Background" Value="{DynamicResource DevPopupBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="8"/>
+    <Setter Property="Cursor" Value="Arrow"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Name="ShadowRoot" Margin="6"
+          BoxShadow="{DynamicResource DevPopupShadow}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+          <Border
+            Name="LayoutRoot"
+            Background="{TemplateBinding Background}"
+            BorderBrush="{TemplateBinding BorderBrush}"
+            BorderThickness="{TemplateBinding BorderThickness}"
+            ClipToBounds="True"
+            CornerRadius="{TemplateBinding CornerRadius}">
+            <ScrollViewer
+              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+              <ContentPresenter
+                Name="PART_ContentPresenter"
+                Margin="{TemplateBinding Padding}"
+                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                Content="{TemplateBinding Content}"
+                ContentTemplate="{TemplateBinding ContentTemplate}"/>
+            </ScrollViewer>
+          </Border>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <!--  Rounded MenuFlyoutPresenter & ContextMenu  -->
+  <ControlTheme
+    x:Key="DevPopupMenuTheme" TargetType="MenuBase">
+    <Setter Property="Background" Value="{DynamicResource DevPopupBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="3"/>
+    <Setter Property="Cursor" Value="Arrow"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Name="ShadowRoot" Margin="6"
+          BoxShadow="{DynamicResource DevPopupShadow}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+          <Border
+            Name="LayoutRoot"
+            Background="{TemplateBinding Background}"
+            BorderBrush="{TemplateBinding BorderBrush}"
+            BorderThickness="{TemplateBinding BorderThickness}"
+            ClipToBounds="True"
+            CornerRadius="{TemplateBinding CornerRadius}">
+            <ScrollViewer
+              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+              <ItemsPresenter
+                Name="PART_ItemsPresenter"
+                Margin="{TemplateBinding Padding}"
+                Grid.IsSharedSizeScope="True"
+                ItemsPanel="{TemplateBinding ItemsPanel}"
+                KeyboardNavigation.TabNavigation="Continue"/>
+            </ScrollViewer>
+          </Border>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </ControlTheme>
+
+  <ControlTheme
+    x:Key="{x:Type MenuFlyoutPresenter}"
+    BasedOn="{StaticResource DevPopupMenuTheme}"
+    TargetType="MenuFlyoutPresenter"/>
+
+  <ControlTheme
+    x:Key="{x:Type ContextMenu}"
+    BasedOn="{StaticResource DevPopupMenuTheme}"
+    TargetType="ContextMenu">
+    <Setter Property="Focusable" Value="True"/>
+  </ControlTheme>
+
+  <!--  Compact Rounded MenuItem  -->
+  <ControlTheme
+    x:Key="{x:Type MenuItem}"
+    TargetType="MenuItem">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="Padding" Value="6,4"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Name="root"
+          Background="{TemplateBinding Background}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+          <Grid ColumnDefinitions="20,*,Auto,16">
+            <ContentControl
+              Name="PART_IconPresenter" Grid.Column="0"
+              Width="14" Height="14"
+              Margin="4,0,2,0" HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              Content="{TemplateBinding Icon}"/>
+            <ContentPresenter
+              Name="PART_HeaderPresenter" Grid.Column="1"
+              Margin="{TemplateBinding Padding}"
+              VerticalAlignment="Center"
+              Content="{TemplateBinding Header}"
+              ContentTemplate="{TemplateBinding HeaderTemplate}">
+              <ContentPresenter.DataTemplates>
+                <DataTemplate DataType="sys:String">
+                  <AccessText Text="{Binding}"/>
+                </DataTemplate>
+              </ContentPresenter.DataTemplates>
+            </ContentPresenter>
+            <TextBlock
+              Name="PART_InputGestureText" Grid.Column="2"
+              Margin="12,0,4,0" VerticalAlignment="Center"
+              FontSize="10.5"
+              Foreground="{DynamicResource DevMutedTextBrush}"
+              Text="{TemplateBinding InputGesture, Converter={StaticResource DevKeyGestureConverter}}"/>
+            <Path
+              Name="rightArrow" Grid.Column="3"
+              Margin="4,0" VerticalAlignment="Center"
+              Data="M 0 0 L 4 3.5 L 0 7 Z"
+              Fill="{DynamicResource DevChevronBrush}"
+              IsVisible="False"/>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:selected /template/ Border#root">
+      <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="^:separator">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border
+            Height="1" Margin="6,3"
+            Background="{DynamicResource DevBorderBrush}"/>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+  </ControlTheme>
+
+  <!--  Rounded ComboBox & ComboBoxItem  -->
+  <ControlTheme
+    x:Key="{x:Type ComboBoxItem}"
+    TargetType="ComboBoxItem">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="Padding" Value="6,3"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Name="root"
+          Padding="{TemplateBinding Padding}"
+          Background="{TemplateBinding Background}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter
+            Name="PART_ContentPresenter"
+            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+            Content="{TemplateBinding Content}"
+            ContentTemplate="{TemplateBinding ContentTemplate}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#root">
+      <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    </Style>
+    <Style Selector="^:selected /template/ Border#root">
+      <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme
+    x:Key="{x:Type ComboBox}"
+    TargetType="ComboBox">
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Padding" Value="6,2"/>
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Name="border"
+          Background="{TemplateBinding Background}"
+          BorderBrush="{TemplateBinding BorderBrush}"
+          BorderThickness="{TemplateBinding BorderThickness}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock
+              Name="PlaceholderTextBlock" Grid.Column="0"
+              Margin="{TemplateBinding Padding}"
+              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+              Foreground="{DynamicResource DevMutedTextBrush}"
+              Text="{TemplateBinding PlaceholderText}">
+              <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding
+                    Converter="{x:Static ObjectConverters.IsNull}"
+                    Path="SelectionBoxItem"
+                    RelativeSource="{RelativeSource TemplatedParent}"/>
+                  <Binding
+                    Path="!IsEditable"
+                    RelativeSource="{RelativeSource TemplatedParent}"/>
+                </MultiBinding>
+              </TextBlock.IsVisible>
+            </TextBlock>
+            <ContentControl
+              Grid.Column="0"
+              Margin="{TemplateBinding Padding}"
+              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+              Content="{TemplateBinding SelectionBoxItem}"
+              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+              IsVisible="{TemplateBinding IsEditable, Converter={x:Static BoolConverters.Not}}"/>
+            <ToggleButton
+              Name="PART_Toggle" Grid.Column="1"
+              Width="18" Background="Transparent"
+              BorderThickness="0" ClickMode="Press"
+              Focusable="False"
+              IsChecked="{TemplateBinding IsDropDownOpen, Mode=TwoWay}">
+              <Path
+                Width="8" Height="4"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Data="F1 M 301.14,-189.041L 311.57,-189.041L 306.355,-182.942L 301.14,-189.041 Z"
+                Fill="{DynamicResource DevChevronBrush}"
+                Stretch="Uniform"/>
+            </ToggleButton>
+            <Popup
+              Name="PART_Popup" Grid.Column="0"
+              MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+              MaxHeight="{TemplateBinding MaxDropDownHeight}"
+              InheritsTransform="True" IsLightDismissEnabled="True"
+              IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+              PlacementTarget="{TemplateBinding}"
+              VerticalOffset="2" WindowManagerAddShadowHint="False">
+              <Border
+                Margin="6"
+                BoxShadow="{DynamicResource DevPopupShadow}"
+                CornerRadius="6">
+                <Border
+                  Background="{DynamicResource DevPopupBgBrush}"
+                  BorderBrush="{DynamicResource DevBorderBrush}"
+                  BorderThickness="1" ClipToBounds="True"
+                  CornerRadius="6">
+                  <ScrollViewer
+                    HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                    IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
+                    IsScrollChainingEnabled="False"
+                    VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                    <ItemsPresenter
+                      Name="PART_ItemsPresenter" Margin="3"
+                      ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                  </ScrollViewer>
+                </Border>
+              </Border>
+            </Popup>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#border">
+      <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.5"/>
+    </Style>
+  </ControlTheme>
+
+  <!--  Lightweight SegmentedControl & SegmentedControlItem  -->
+  <ControlTheme
+    x:Key="{x:Type controls:SegmentedControlItem}"
+    TargetType="controls:SegmentedControlItem">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="CornerRadius" Value="2.5"/>
+    <Setter Property="Padding" Value="6,0"/>
+    <Setter Property="MinHeight" Value="17"/>
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Name="PART_Root"
+          Padding="{TemplateBinding Padding}"
+          Background="{TemplateBinding Background}"
+          BorderBrush="{TemplateBinding BorderBrush}"
+          BorderThickness="{TemplateBinding BorderThickness}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter
+            Name="PART_ContentPresenter"
+            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+            Content="{TemplateBinding Content}"
+            ContentTemplate="{TemplateBinding ContentTemplate}"
+            TextElement.Foreground="{TemplateBinding Foreground}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover">
+      <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    </Style>
+    <Style Selector="^:pointerover /template/ Border#PART_Root">
+      <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    </Style>
+    <Style Selector="^:selected">
+      <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+    </Style>
+    <Style Selector="^:selected /template/ Border#PART_Root">
+      <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+    </Style>
+    <Style Selector="^:selected:pointerover /template/ Border#PART_Root">
+      <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+    </Style>
+  </ControlTheme>
+
+  <ControlTheme
+    x:Key="{x:Type controls:SegmentedControl}"
+    TargetType="controls:SegmentedControl">
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Padding" Value="1"/>
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel
+          Orientation="Horizontal" Spacing="1"/>
+      </ItemsPanelTemplate>
+    </Setter>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Padding="{TemplateBinding Padding}"
+          Background="{TemplateBinding Background}"
+          BorderBrush="{TemplateBinding BorderBrush}"
+          BorderThickness="{TemplateBinding BorderThickness}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+          <ItemsPresenter
+            Name="PART_ItemsPresenter"
+            ItemsPanel="{TemplateBinding ItemsPanel}"/>
         </Border>
       </ControlTemplate>
     </Setter>

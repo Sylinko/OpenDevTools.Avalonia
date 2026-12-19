@@ -105,6 +105,10 @@ internal class SetterItem : ObservableObject
 
     public virtual string ValueText { get; }
 
+    public string DisplayValueText => ValueText.Replace("\r\n", " ↵ ", StringComparison.Ordinal).Replace("\n", " ↵ ", StringComparison.Ordinal);
+
+    public bool IsLongValue => ValueText.Length > 60 || ValueText.Contains('\n');
+
     public bool IsActive
     {
         get => _isActive;

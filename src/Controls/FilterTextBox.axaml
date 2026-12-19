@@ -66,6 +66,7 @@
     <Setter Property="Width" Value="17"/>
     <Setter Property="Height" Value="17"/>
     <Setter Property="Padding" Value="1"/>
+    <Setter Property="CornerRadius" Value="2"/>
     <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
@@ -78,6 +79,7 @@
   <Style Selector="TextBox.filter-text-box Button.filter-clear-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="2"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
   </Style>
 
@@ -85,7 +87,10 @@
     <Setter Property="Width" Value="18"/>
     <Setter Property="Height" Value="17"/>
     <Setter Property="Padding" Value="1"/>
+    <Setter Property="CornerRadius" Value="2"/>
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
@@ -93,11 +98,13 @@
   <Style Selector="ToggleButton.filter-text-box-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="2"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
   </Style>
   <Style Selector="ToggleButton.filter-text-box-toggle:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
     <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+    <Setter Property="CornerRadius" Value="2"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
   </Style>
 </Styles>

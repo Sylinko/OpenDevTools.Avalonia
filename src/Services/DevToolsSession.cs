@@ -1,6 +1,7 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Raw;
 using ClassicDiagnostics.Avalonia.Common;
+using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Internals;
 using ClassicDiagnostics.Avalonia.Services.SourceMapping;
 using ClassicDiagnostics.Avalonia.Views;
@@ -63,6 +64,12 @@ internal sealed class DevToolsSession : IDisposable
     public PopupFreezeService PopupFreezeService { get; }
 
     public ISourceLocator SourceLocator { get; }
+
+    public IPropertyMutationRecorder MutationRecorder { get; } = new InMemoryPropertyMutationRecorder();
+
+    public PropertyEditorRegistry EditorRegistry { get; } = PropertyEditorRegistry.CreateDefault();
+
+    public HashSet<PropertyEntryKey> PinnedPropertyKeys { get; } = [];
 
     public ElementPickerService PickerService { get; }
 

@@ -119,33 +119,13 @@
               Classes="muted" DockPanel.Dock="Left"
               Width="120" VerticalAlignment="Center"
               Text="Horizontal"/>
-            <StackPanel
-              Orientation="Horizontal" Spacing="2">
-              <ToggleButton
-                Classes="dev-seg"
-                Command="{Binding SetHorizontalAlignmentCommand}"
-                CommandParameter="{x:Static layout:HorizontalAlignment.Left}"
-                Content="Left"
-                IsChecked="{Binding IsHLeft, Mode=OneWay}"/>
-              <ToggleButton
-                Classes="dev-seg"
-                Command="{Binding SetHorizontalAlignmentCommand}"
-                CommandParameter="{x:Static layout:HorizontalAlignment.Center}"
-                Content="Center"
-                IsChecked="{Binding IsHCenter, Mode=OneWay}"/>
-              <ToggleButton
-                Classes="dev-seg"
-                Command="{Binding SetHorizontalAlignmentCommand}"
-                CommandParameter="{x:Static layout:HorizontalAlignment.Right}"
-                Content="Right"
-                IsChecked="{Binding IsHRight, Mode=OneWay}"/>
-              <ToggleButton
-                Classes="dev-seg"
-                Command="{Binding SetHorizontalAlignmentCommand}"
-                CommandParameter="{x:Static layout:HorizontalAlignment.Stretch}"
-                Content="Stretch"
-                IsChecked="{Binding IsHStretch, Mode=OneWay}"/>
-            </StackPanel>
+            <controls:SegmentedControl
+              SelectedOption="{Binding HorizontalAlignment, Mode=TwoWay}">
+              <controls:SegmentedControlItem Content="Left" Value="{x:Static layout:HorizontalAlignment.Left}"/>
+              <controls:SegmentedControlItem Content="Center" Value="{x:Static layout:HorizontalAlignment.Center}"/>
+              <controls:SegmentedControlItem Content="Right" Value="{x:Static layout:HorizontalAlignment.Right}"/>
+              <controls:SegmentedControlItem Content="Stretch" Value="{x:Static layout:HorizontalAlignment.Stretch}"/>
+            </controls:SegmentedControl>
           </DockPanel>
 
           <DockPanel>
@@ -153,33 +133,13 @@
               Classes="muted" DockPanel.Dock="Left"
               Width="120" VerticalAlignment="Center"
               Text="Vertical"/>
-            <StackPanel
-              Orientation="Horizontal" Spacing="2">
-              <ToggleButton
-                Classes="dev-seg"
-                Command="{Binding SetVerticalAlignmentCommand}"
-                CommandParameter="{x:Static layout:VerticalAlignment.Top}"
-                Content="Top"
-                IsChecked="{Binding IsVTop, Mode=OneWay}"/>
-              <ToggleButton
-                Classes="dev-seg"
-                Command="{Binding SetVerticalAlignmentCommand}"
-                CommandParameter="{x:Static layout:VerticalAlignment.Center}"
-                Content="Center"
-                IsChecked="{Binding IsVCenter, Mode=OneWay}"/>
-              <ToggleButton
-                Classes="dev-seg"
-                Command="{Binding SetVerticalAlignmentCommand}"
-                CommandParameter="{x:Static layout:VerticalAlignment.Bottom}"
-                Content="Bottom"
-                IsChecked="{Binding IsVBottom, Mode=OneWay}"/>
-              <ToggleButton
-                Classes="dev-seg"
-                Command="{Binding SetVerticalAlignmentCommand}"
-                CommandParameter="{x:Static layout:VerticalAlignment.Stretch}"
-                Content="Stretch"
-                IsChecked="{Binding IsVStretch, Mode=OneWay}"/>
-            </StackPanel>
+            <controls:SegmentedControl
+              SelectedOption="{Binding VerticalAlignment, Mode=TwoWay}">
+              <controls:SegmentedControlItem Content="Top" Value="{x:Static layout:VerticalAlignment.Top}"/>
+              <controls:SegmentedControlItem Content="Center" Value="{x:Static layout:VerticalAlignment.Center}"/>
+              <controls:SegmentedControlItem Content="Bottom" Value="{x:Static layout:VerticalAlignment.Bottom}"/>
+              <controls:SegmentedControlItem Content="Stretch" Value="{x:Static layout:VerticalAlignment.Stretch}"/>
+            </controls:SegmentedControl>
           </DockPanel>
         </StackPanel>
       </Border>

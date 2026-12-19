@@ -1,0 +1,51 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertiesView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties"
+  xmlns:views="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties"
+  x:DataType="props:PropertiesExplorerViewModel"
+  KeyDown="OnViewKeyDown">
+
+  <DockPanel>
+    <!--  Windows Explorer-Style Address Bar  -->
+    <views:PropertyAddressBar
+      x:Name="AddressBar"
+      DockPanel.Dock="Top"/>
+
+    <!--  Content Area: Drill-In (default) | Columns  -->
+    <Panel>
+      <!--  Drill-In Mode: Single Active Frame  -->
+      <Panel IsVisible="{Binding IsDrillInMode}">
+        <views:PropertyPaneView
+          x:Name="DrillInPane"
+          DataContext="{Binding CurrentFrame}"/>
+      </Panel>
+
+      <!--  Columns Mode: Side-by-Side Miller Columns  -->
+      <ScrollViewer
+        x:Name="ColumnsScroller"
+        HorizontalScrollBarVisibility="Auto"
+        IsVisible="{Binding IsColumnsMode}"
+        VerticalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding NavigationFrames}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="0"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="props:PropertyPaneViewModel">
+              <Border
+                Width="318"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="0,0,1,0">
+                <views:PropertyPaneView/>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Panel>
+  </DockPanel>
+</UserControl>

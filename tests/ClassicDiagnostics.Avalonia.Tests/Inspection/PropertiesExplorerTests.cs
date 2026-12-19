@@ -1,0 +1,324 @@
+using System.Collections.ObjectModel;
+using Avalonia;
+using Avalonia.Collections;
+using Avalonia.Controls;
+using Avalonia.Data;
+using Avalonia.Input;
+using Avalonia.Media;
+using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using ClassicDiagnostics.Avalonia.Inspection.Trees;
+using ClassicDiagnostics.Avalonia.Services;
+using ClassicDiagnostics.Avalonia.Views.Elements;
+using ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors;
+
+namespace ClassicDiagnostics.Avalonia.Tests.Inspection;
+
+[TestFixture]
+public class PropertiesExplorerTests
+{
+    private sealed class SampleObject
+    {
+        private string _secret = "hidden-value";
+
+        public string Title { get; set; } = "Initial";
+
+        public bool IsEnabledFlag { get; set; } = true;
+
+        public int Count { get; set; } = 3;
+
+        private int HiddenNumber { get; set; } = 42;
+
+        public string ReadSecret() => _secret;
+
+        public int ReadHiddenNumber() => HiddenNumber;
+    }
+
+    private sealed class CustomEditorProvider : IPropertyEditorProvider
+    {
+        public int Priority => 500;
+
+        public bool CanEdit(PropertyEntry entry) => entry.Name == "Title";
+
+        public Control CreateInlineView(PropertyEditorContext context) => new TextBlock { Text = "CUSTOM" };
+    }
+
+    [Test]
+    public void AvaloniaProperty_EditRecordsMutationAndClearValueRestoresDefault()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var recorder = new InMemoryPropertyMutationRecorder();
+            var button = new Button { Width = 100 };
+            using var explorer = CreateExplorer(button, "Button", recorder);
+            var pane = explorer.NavigationFrames[0];
+
+            var widthEntry = pane.VisibleEntries.First(e => e.Name == nameof(Control.Width));
+            Assert.That(widthEntry.Priority, Is.EqualTo(BindingPriority.LocalValue));
+            Assert.That(widthEntry.CanClearValue, Is.True);
+
+            var ok = widthEntry.TrySetValue(240.0, out var error);
+            Assert.That(ok, Is.True, error);
+            Assert.That(button.Width, Is.EqualTo(240.0));
+            Assert.That(recorder.Records, Has.Count.EqualTo(1));
+            Assert.That(recorder.Records[0].OldValue, Is.EqualTo(100.0));
+            Assert.That(recorder.Records[0].NewValue, Is.EqualTo(240.0));
+
+            widthEntry.ClearValue();
+            Assert.That(double.IsNaN(button.Width), Is.True);
+            Assert.That(widthEntry.CanClearValue, Is.False);
+            Assert.That(recorder.Records, Has.Count.EqualTo(2));
+
+            var directEntry = pane.VisibleEntries.First(e => e.AvaloniaProperty is { IsDirect: true });
+            Assert.That(directEntry.CanClearValue, Is.False);
+        });
+    }
+
+    [Test]
+    public void NonPublicMembersAndInterfaces_ToggleCleanly()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var showInterfaces = false;
+            var sample = new SampleObject();
+            using var explorer = new PropertiesExplorerViewModel(
+                sample,
+                "SampleObject",
+                PropertyEditorRegistry.CreateDefault(),
+                NullPropertyMutationRecorder.Instance,
+                [],
+                () => showInterfaces);
+            var pane = explorer.NavigationFrames[0];
+
+            Assert.That(pane.VisibleEntries.Any(e => e.Name == "_secret"), Is.False);
+            Assert.That(pane.VisibleEntries.Any(e => e.Name == "HiddenNumber"), Is.False);
+
+            pane.ShowNonPublicMembers = true;
+            Assert.That(pane.VisibleEntries.Any(e => e.Name == "_secret"), Is.True);
+            Assert.That(pane.VisibleEntries.Any(e => e.Name == "HiddenNumber"), Is.True);
+
+            var button = new Button();
+            using var btnExplorer = new PropertiesExplorerViewModel(
+                button,
+                "Button",
+                PropertyEditorRegistry.CreateDefault(),
+                NullPropertyMutationRecorder.Instance,
+                [],
+                () => showInterfaces);
+            Assert.That(btnExplorer.NavigationFrames[0].VisibleEntries.Any(e => e.Kind == PropertyEntryKind.InterfaceInfo), Is.False);
+
+            showInterfaces = true;
+            btnExplorer.RefreshImplementedInterfacesVisibility();
+            Assert.That(btnExplorer.NavigationFrames[0].VisibleEntries.Any(e => e.Kind == PropertyEntryKind.InterfaceInfo), Is.True);
+        });
+    }
+
+    [Test]
+    public void Collection_AddReorderRemove_AndReadOnlyDetection()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var list = new AvaloniaList<string> { "Alpha", "Beta" };
+            using var explorer = CreateExplorer(list, "Items");
+            var pane = explorer.NavigationFrames[0];
+
+            Assert.That(pane.PaneKind, Is.EqualTo(PropertyPaneKind.Collection));
+            Assert.That(pane.IsReadOnlyCollection, Is.False);
+            Assert.That(pane.VisibleEntries.Count(e => e.Kind == PropertyEntryKind.CollectionItem), Is.EqualTo(2));
+
+            pane.NewItemText = "Gamma";
+            pane.AddCollectionItemCommand.Execute(null);
+            Assert.That(list, Is.EqualTo(new[] { "Alpha", "Beta", "Gamma" }));
+
+            var gammaEntry = pane.VisibleEntries.First(e => e.Name == "[2]");
+            gammaEntry.MoveUpCommand.Execute(null);
+            Assert.That(list, Is.EqualTo(new[] { "Alpha", "Gamma", "Beta" }));
+
+            var firstEntry = pane.VisibleEntries.First(e => e.Name == "[0]");
+            firstEntry.RemoveItemCommand.Execute(null);
+            Assert.That(list, Is.EqualTo(new[] { "Gamma", "Beta" }));
+
+            var readOnly = new ReadOnlyCollection<string>(["One", "Two"]);
+            using var roExplorer = CreateExplorer(readOnly, "ReadOnlyItems");
+            Assert.That(roExplorer.NavigationFrames[0].IsReadOnlyCollection, Is.True);
+            Assert.That(roExplorer.NavigationFrames[0].CanAddCollectionItem, Is.False);
+        });
+    }
+
+    [Test]
+    public void Dictionary_AddEditRemove_WorksOnResourceDictionary()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var dict = new ResourceDictionary
+            {
+                ["Primary"] = new SolidColorBrush(Colors.Blue),
+            };
+            using var explorer = CreateExplorer(dict, "Resources");
+            var pane = explorer.NavigationFrames[0];
+
+            Assert.That(pane.PaneKind, Is.EqualTo(PropertyPaneKind.Dictionary));
+            Assert.That(pane.IsReadOnlyCollection, Is.False);
+            Assert.That(pane.VisibleEntries.Any(e => e.Kind == PropertyEntryKind.DictionaryEntry && e.Name == "Primary"), Is.True);
+
+            pane.NewDictionaryKeyText = "Label";
+            pane.NewItemText = "Hello";
+            pane.AddDictionaryEntryCommand.Execute(null);
+            Assert.That(dict.ContainsKey("Label"), Is.True);
+            Assert.That(dict["Label"], Is.EqualTo("Hello"));
+
+            var labelEntry = pane.VisibleEntries.First(e => e.Kind == PropertyEntryKind.DictionaryEntry && e.Name == "Label");
+            Assert.That(labelEntry.TrySetValue("Updated", out var err), Is.True, err);
+            Assert.That(dict["Label"], Is.EqualTo("Updated"));
+
+            labelEntry.RemoveItemCommand.Execute(null);
+            Assert.That(dict.ContainsKey("Label"), Is.False);
+        });
+    }
+
+    [Test]
+    public void NavigationSafety_SelectedEntryHasZeroSideEffects_AndFilteringPreservesChildFrame()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var transform = new RotateTransform(30);
+            var button = new Button { RenderTransform = transform };
+            using var explorer = CreateExplorer(button, "Button");
+            var rootPane = explorer.NavigationFrames[0];
+
+            Assert.That(explorer.Mode, Is.EqualTo(PropertiesExplorerMode.DrillIn));
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(1));
+
+            var transformEntry = rootPane.VisibleEntries.First(e => e.Name == nameof(Visual.RenderTransform));
+            Assert.That(transformEntry.CanDrillIn, Is.True);
+
+            // Setting SelectedEntry programmatically MUST NOT open a child frame.
+            rootPane.SelectedEntry = transformEntry;
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(1));
+
+            // Explicit user intent opens child frame.
+            rootPane.RequestOpenEntry(transformEntry);
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(2));
+            Assert.That(explorer.CurrentFrame?.Target, Is.SameAs(transform));
+            Assert.That(explorer.AddressText, Is.EqualTo("Button.RenderTransform"));
+
+            // Filtering pane 0 so RenderTransform disappears MUST NOT close pane 1.
+            rootPane.Filter.FilterText = "ZZZZ_NO_MATCH";
+            Assert.That(rootPane.VisibleEntries, Is.Empty);
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(2));
+            Assert.That(explorer.CurrentFrame?.Target, Is.SameAs(transform));
+
+            // Switching Drill-In <-> Columns MUST preserve NavigationFrames stack.
+            explorer.Mode = PropertiesExplorerMode.Columns;
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(2));
+            explorer.Mode = PropertiesExplorerMode.DrillIn;
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(2));
+
+            // Auto-refresh MUST preserve depth.
+            button.Content = "Changed";
+            rootPane.FlushPendingRefresh();
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(2));
+
+            // Back / Forward / Up / NavigateByPath / NavigateToProperty
+            explorer.NavigateBack();
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(1));
+            Assert.That(explorer.CanGoForward, Is.True);
+
+            explorer.NavigateForward();
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(2));
+
+            explorer.NavigateUp();
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(1));
+
+            Assert.That(explorer.NavigateByPath("Button.RenderTransform"), Is.True);
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(2));
+
+            rootPane.Filter.FilterText = string.Empty;
+            explorer.NavigateToProperty(Control.WidthProperty);
+            Assert.That(explorer.NavigationFrames, Has.Count.EqualTo(1));
+            Assert.That(explorer.NavigationFrames[0].SelectedEntry?.AvaloniaProperty, Is.SameAs(Control.WidthProperty));
+        });
+    }
+
+    [Test]
+    public void EditorRegistry_PriorityOverrideAndBuiltInEditors_InstantiateCleanly()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var registry = PropertyEditorRegistry.CreateDefault();
+            var sample = new SampleObject();
+            using var explorer = new PropertiesExplorerViewModel(
+                sample,
+                "SampleObject",
+                registry,
+                NullPropertyMutationRecorder.Instance,
+                [],
+                () => false);
+
+            var titleEntry = explorer.NavigationFrames[0].VisibleEntries.First(e => e.Name == nameof(SampleObject.Title));
+            var defaultProvider = registry.Resolve(titleEntry);
+            Assert.That(defaultProvider, Is.InstanceOf<StringAndUriPropertyEditorProvider>());
+
+            registry.Register(new CustomEditorProvider());
+            var overriddenProvider = registry.Resolve(titleEntry);
+            Assert.That(overriddenProvider, Is.InstanceOf<CustomEditorProvider>());
+
+            // Verify all built-in inline editors construct without throwing for Button.
+            var button = new Button
+            {
+                Background = new SolidColorBrush(Colors.CornflowerBlue),
+                Padding = new Thickness(8, 4),
+                CornerRadius = new CornerRadius(4),
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Content = "OK",
+            };
+            using var btnExplorer = CreateExplorer(button, "Button");
+            foreach (var entry in btnExplorer.NavigationFrames[0].VisibleEntries.Take(40))
+            {
+                var provider = btnExplorer.EditorRegistry.Resolve(entry);
+                var control = provider.CreateInlineView(new PropertyEditorContext(
+                    entry,
+                    btnExplorer,
+                    () => { },
+                    v => (entry.TrySetValue(v, out var err), err)));
+                Assert.That(control, Is.Not.Null, $"Expected editor control for {entry.Name}");
+            }
+        });
+    }
+
+    [Test]
+    public void ElementsViewModel_DefaultsToHybridTreeMode()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var application = Application.Current;
+            Assert.That(application, Is.Not.Null);
+            if (application is null)
+            {
+                return;
+            }
+
+            using var session = new DevToolsSession(application, new DevToolsOptions());
+            using var vm = new ElementsViewModel(session);
+
+            Assert.That(vm.TreeMode, Is.EqualTo(ElementsTreeMode.Hybrid));
+            Assert.That(vm.IsHybridMode, Is.True);
+            Assert.That(vm.IsVisualMode, Is.False);
+            Assert.That(vm.IsLogicalMode, Is.False);
+            Assert.That(vm.TreeTitle, Is.EqualTo("Hybrid Tree"));
+        });
+    }
+
+    private static PropertiesExplorerViewModel CreateExplorer(
+        object target,
+        string label,
+        IPropertyMutationRecorder? recorder = null)
+    {
+        return new PropertiesExplorerViewModel(
+            target,
+            label,
+            PropertyEditorRegistry.CreateDefault(),
+            recorder ?? NullPropertyMutationRecorder.Instance,
+            [],
+            () => false);
+    }
+}
