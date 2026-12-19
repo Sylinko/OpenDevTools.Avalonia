@@ -2,6 +2,7 @@ using System.Windows.Input;
 using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Controls;
 using ClassicDiagnostics.Avalonia.Services;
+using ClassicDiagnostics.Avalonia.Views.Changes;
 using ClassicDiagnostics.Avalonia.Views.Elements;
 using ClassicDiagnostics.Avalonia.Views.Settings;
 
@@ -23,10 +24,13 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         _selectedViewKind = session.Options.LaunchView;
 
         Elements = new ElementsViewModel(session);
+        Changes = new ChangesViewModel(session, () => window.Clipboard, NavigateToElement);
         Settings = new SettingsViewModel(session, () => window.Clipboard);
 
-        var changesTab = new NavTabItem(DevToolsViewKind.Changes, "Changes", DevIconKind.Changes, SelectView);
-        changesTab.BadgeCount = _session.ChangeLedger.PendingCount;
+        var changesTab = new NavTabItem(DevToolsViewKind.Changes, "Changes", DevIconKind.Changes, SelectView)
+        {
+            BadgeCount = _session.ChangeLedger.PendingCount,
+        };
 
         Tabs =
         [
@@ -98,6 +102,8 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public DevToolsWindow Window { get; }
 
     public ElementsViewModel Elements { get; }
+
+    public ChangesViewModel Changes { get; }
 
     public SettingsViewModel Settings { get; }
 
@@ -198,8 +204,15 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
         _isDisposed = true;
         Elements.Dispose();
+        Changes.Dispose();
         Settings.Dispose();
         _subscriptions.Dispose();
+    }
+
+    private void NavigateToElement(object target)
+    {
+        SelectView(DevToolsViewKind.Elements);
+        Elements.SelectTarget(target);
     }
 
     private void SelectView(DevToolsViewKind kind)

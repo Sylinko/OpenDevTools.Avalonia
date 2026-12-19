@@ -27,8 +27,11 @@ internal sealed class DevToolsSession : IDisposable
         Settings = new DevToolsSettingsService(Options);
         RootRegistry = new DevToolsRootRegistry(Application);
         PopupFreezeService = new PopupFreezeService(RootRegistry);
-        SourceLocator = new CompositeSourceLocator([new XamlSourceInfoLocator()]);
+        SourceLocator = new CompositeSourceLocator([new XamlSourceInfoLocator(), new PdbTypeSourceLocator()]);
         ChangeLedger = new DevToolsChangeLedger(SourceLocator);
+        XamlValueSerializer = new DefaultXamlValueSerializer();
+        SourceSnippetReader = new SourceSnippetReader();
+        ChangeExportService = new ChangeExportService(XamlValueSerializer, SourceSnippetReader);
         SourceNavigationService = new SourceNavigationService(Options, Settings);
         PickerService = new ElementPickerService(RootRegistry, ClockService, PopupFreezeService, SourceLocator, Options.HotKeys);
 
@@ -70,6 +73,12 @@ internal sealed class DevToolsSession : IDisposable
     public ISourceNavigationService SourceNavigationService { get; }
 
     public DevToolsChangeLedger ChangeLedger { get; }
+
+    public IXamlValueSerializer XamlValueSerializer { get; }
+
+    public SourceSnippetReader SourceSnippetReader { get; }
+
+    public ChangeExportService ChangeExportService { get; }
 
     public IPropertyMutationRecorder MutationRecorder => ChangeLedger;
 

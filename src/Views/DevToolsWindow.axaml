@@ -1,8 +1,8 @@
 <Window
   x:Class="ClassicDiagnostics.Avalonia.Views.DevToolsWindow" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:settings="using:ClassicDiagnostics.Avalonia.Views.Settings"
-  xmlns:views="using:ClassicDiagnostics.Avalonia.Views"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:changes="using:ClassicDiagnostics.Avalonia.Views.Changes"
+  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls" xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements"
+  xmlns:settings="using:ClassicDiagnostics.Avalonia.Views.Settings" xmlns:views="using:ClassicDiagnostics.Avalonia.Views"
   Title="Native DevTools Reborn in Avalonia 12" x:DataType="views:DevToolsShellViewModel">
   <Window.Styles>
     <SimpleTheme/>
@@ -172,16 +172,9 @@
         <elements:ElementsView DataContext="{Binding Elements}"/>
       </Panel>
 
-      <Border
-        Padding="12"
-        IsVisible="{Binding IsChangesView}">
-        <StackPanel Spacing="4">
-          <TextBlock
-            FontWeight="SemiBold" Text="Changes &amp; XAML Write-Back"/>
-          <TextBlock
-            Classes="muted" Text="Change ledger, XAML diff preview, and source write-back will be wired in Phase 3."/>
-        </StackPanel>
-      </Border>
+      <Panel IsVisible="{Binding IsChangesView}">
+        <changes:ChangesView DataContext="{Binding Changes}"/>
+      </Panel>
 
       <Border
         Padding="12"

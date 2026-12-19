@@ -104,31 +104,20 @@
             <controls:DevIcon
               Kind="Sliders" Size="14"/>
             <Button.Flyout>
-              <Flyout Placement="BottomEdgeAlignedRight">
-                <StackPanel
-                  Width="210" Spacing="6">
-                  <DockPanel>
-                    <TextBlock
-                      Classes="dev-label" DockPanel.Dock="Left"
-                      VerticalAlignment="Center" Text="Filter Options"/>
-                    <TextBlock
-                      Classes="muted" DockPanel.Dock="Right"
-                      HorizontalAlignment="Right" VerticalAlignment="Center"
-                      FontSize="10.5"
-                      Text="{Binding TypeSubtitle}"
-                      TextTrimming="CharacterEllipsis"/>
-                  </DockPanel>
-                  <CheckBox
-                    Content="Show unset properties" FontSize="11.5"
-                    IsChecked="{Binding ShowUnsetProperties, Mode=TwoWay}"/>
-                  <CheckBox
-                    Content="Show attached properties" FontSize="11.5"
-                    IsChecked="{Binding ShowAttachedProperties, Mode=TwoWay}"/>
-                  <CheckBox
-                    Content="Show non-public members" FontSize="11.5"
-                    IsChecked="{Binding ShowNonPublicMembers, Mode=TwoWay}"/>
-                </StackPanel>
-              </Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem
+                  Header="Show unset properties"
+                  IsChecked="{Binding ShowUnsetProperties, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Show attached properties"
+                  IsChecked="{Binding ShowAttachedProperties, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Show non-public members"
+                  IsChecked="{Binding ShowNonPublicMembers, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+              </MenuFlyout>
             </Button.Flyout>
           </Button>
           <Button

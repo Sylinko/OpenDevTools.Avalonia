@@ -230,6 +230,22 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
         }
     }
 
+    public int ClearApplied()
+    {
+        int removedCount;
+        lock (_sync)
+        {
+            removedCount = _entries.RemoveAll(static entry => entry.IsApplied);
+        }
+
+        if (removedCount > 0)
+        {
+            NotifyEntriesChanged();
+        }
+
+        return removedCount;
+    }
+
     public void PruneDeadTargets()
     {
         int removedCount;
@@ -386,6 +402,7 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
 
         var rootTarget = record.RootTarget ?? record.Target;
         var sourceLocation = _sourceLocator.Locate(rootTarget);
+        var context = ChangeContextCapture.Capture(record, rootTarget, _sourceLocator);
         var originalClassPresent = isStyleClass && record.MutationKind == PropertyMutationKind.StyleClassRemove;
         var currentClassPresent = isStyleClass && record.MutationKind == PropertyMutationKind.StyleClassAdd;
 
@@ -412,7 +429,9 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
             record.NewValue,
             isCleared: record.MutationKind == PropertyMutationKind.ClearValue,
             currentClassPresent,
-            record.Timestamp);
+            record.Timestamp,
+            rootTarget.GetType().Name,
+            context);
 
         _entries.Add(entry);
         return true;

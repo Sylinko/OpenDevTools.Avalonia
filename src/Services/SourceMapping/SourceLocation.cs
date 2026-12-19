@@ -20,9 +20,11 @@ internal sealed record SourceLocation(
     {
         get
         {
-            var location = LinePosition > 0
-                ? $"{FileName}:{LineNumber},{LinePosition}"
-                : $"{FileName}:{LineNumber}";
+            var location = LineNumber <= 0
+                ? FileName
+                : LinePosition > 0
+                    ? $"{FileName}:{LineNumber},{LinePosition}"
+                    : $"{FileName}:{LineNumber}";
 
             return string.IsNullOrEmpty(OwnerContext)
                 ? location

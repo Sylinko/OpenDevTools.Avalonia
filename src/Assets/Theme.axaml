@@ -42,6 +42,14 @@
           <SolidColorBrush
             x:Key="DevWarnBorderBrush" Color="#99D97706"/>
           <SolidColorBrush
+            x:Key="DevSuccessBrush" Color="#FF1A7F37"/>
+          <SolidColorBrush
+            x:Key="DevSuccessTintBrush" Color="#1A1A7F37"/>
+          <SolidColorBrush
+            x:Key="DevDangerBrush" Color="#FFCF222E"/>
+          <SolidColorBrush
+            x:Key="DevDangerTintBrush" Color="#1ACF222E"/>
+          <SolidColorBrush
             x:Key="SyntaxTypeBrush" Color="#FF0A4DA2"/>
           <SolidColorBrush
             x:Key="DevLinkBrush" Color="#FF0969DA"/>
@@ -100,6 +108,14 @@
             x:Key="DevWarnTintBrush" Color="#28F59E0B"/>
           <SolidColorBrush
             x:Key="DevWarnBorderBrush" Color="#99F5B841"/>
+          <SolidColorBrush
+            x:Key="DevSuccessBrush" Color="#FF4ADE80"/>
+          <SolidColorBrush
+            x:Key="DevSuccessTintBrush" Color="#244ADE80"/>
+          <SolidColorBrush
+            x:Key="DevDangerBrush" Color="#FFF87171"/>
+          <SolidColorBrush
+            x:Key="DevDangerTintBrush" Color="#24F87171"/>
           <SolidColorBrush
             x:Key="SyntaxTypeBrush" Color="#FFDCEBFB"/>
           <SolidColorBrush
@@ -887,5 +903,132 @@
         </Border>
       </ControlTemplate>
     </Setter>
+  </Style>
+
+  <!--  Changes View Styles  -->
+  <Style Selector="Button.dev-primary-btn">
+    <Setter Property="Height" Value="24"/>
+    <Setter Property="MinHeight" Value="24"/>
+    <Setter Property="Padding" Value="9,0"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Foreground" Value="#FFFFFFFF"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-primary-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Opacity" Value="0.88"/>
+  </Style>
+  <Style Selector="Button.dev-primary-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.78"/>
+  </Style>
+  <Style Selector="Button.dev-primary-btn:disabled">
+    <Setter Property="Opacity" Value="0.45"/>
+  </Style>
+
+  <Style Selector="Border.dev-change-card">
+    <Setter Property="Background" Value="{DynamicResource DevSurfaceBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Margin" Value="0,0,0,8"/>
+  </Style>
+
+  <Style Selector="Border.dev-change-card-header">
+    <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
+    <Setter Property="CornerRadius" Value="5,5,0,0"/>
+    <Setter Property="Padding" Value="8,5"/>
+  </Style>
+  <Style Selector="Border.dev-change-card-header.collapsed">
+    <Setter Property="CornerRadius" Value="5"/>
+  </Style>
+
+  <Style Selector="Border.dev-change-row">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,1,0,0"/>
+    <Setter Property="Padding" Value="8,6"/>
+  </Style>
+  <Style Selector="Border.dev-change-row:pointerover">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-change-row.focused">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+
+  <Style Selector="Border.dev-pill">
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Padding" Value="5,1"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill TextBlock">
+    <Setter Property="FontSize" Value="10"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.warn">
+    <Setter Property="Background" Value="{DynamicResource DevWarnTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.warn TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.info">
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.info TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.added">
+    <Setter Property="Background" Value="{DynamicResource DevSuccessTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.added TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevSuccessBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.removed">
+    <Setter Property="Background" Value="{DynamicResource DevDangerTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.removed TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.done">
+    <Setter Property="Background" Value="{DynamicResource DevSuccessTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-pill.done TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevSuccessBrush}"/>
+  </Style>
+
+  <Style Selector="Button.dev-icon-btn.done-active">
+    <Setter Property="Foreground" Value="{DynamicResource DevSuccessBrush}"/>
+  </Style>
+
+  <Style Selector="TextBox.dev-code-preview">
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="Padding" Value="8,6"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="TextBox.dev-code-preview /template/ ScrollViewer">
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="TextBox.dev-code-preview /template/ TextPresenter#PART_TextPresenter">
+    <Setter Property="VerticalAlignment" Value="Top"/>
+  </Style>
+
+  <Style Selector="Border.dev-source-line">
+    <Setter Property="Padding" Value="0,1"/>
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="Border.dev-source-line.target">
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
   </Style>
 </Styles>

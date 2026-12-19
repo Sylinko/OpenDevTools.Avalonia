@@ -1,0 +1,716 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Changes.ChangesView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:changes="using:ClassicDiagnostics.Avalonia.Views.Changes"
+  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls" xmlns:sm="using:ClassicDiagnostics.Avalonia.Services.SourceMapping"
+  x:DataType="changes:ChangesViewModel">
+
+  <Panel>
+    <!--  Empty State  -->
+    <StackPanel
+      MaxWidth="360" HorizontalAlignment="Center"
+      VerticalAlignment="Center"
+      IsVisible="{Binding !HasAnyChanges}"
+      Spacing="6">
+      <controls:DevIcon
+        HorizontalAlignment="Center"
+        Foreground="{DynamicResource DevMutedTextBrush}"
+        Kind="Changes" Opacity="0.65"
+        Size="28"/>
+      <TextBlock
+        HorizontalAlignment="Center" FontSize="13"
+        FontWeight="SemiBold" Text="No runtime changes recorded yet"/>
+      <TextBlock
+        Classes="muted" HorizontalAlignment="Center"
+        FontSize="11.5" Text="Edit any property or style class in the Elements tab to track it here, jump to its source location, or copy a summary for manual editing or AI agents."
+        TextAlignment="Center" TextWrapping="Wrap"/>
+    </StackPanel>
+
+    <!--  Full-Height Two-Pane Split Workspace  -->
+    <Grid
+      ColumnDefinitions="*,Auto,430"
+      IsVisible="{Binding HasAnyChanges}">
+      <!--  Left Pane: Header + Checklist  -->
+      <Grid
+        Grid.Column="0" RowDefinitions="Auto,*">
+        <Border
+          x:Name="LeftPaneHeader" Classes="dev-pane-header"
+          Grid.Row="0" Height="32"
+          Padding="10,0">
+          <DockPanel LastChildFill="True">
+            <Button
+              x:Name="MoreActionsButton" Classes="dev-icon-btn"
+              DockPanel.Dock="Right" Width="24"
+              Height="24" VerticalAlignment="Center"
+              ToolTip.Tip="More actions">
+              <controls:DevIcon
+                Kind="Dots" Size="14"/>
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                  <MenuItem
+                    Command="{Binding SelectAllCommand}"
+                    Header="Select All">
+                    <MenuItem.Icon>
+                      <controls:DevIcon
+                        Kind="Checks" Size="13"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem
+                    Command="{Binding SelectNoneCommand}"
+                    Header="Select None">
+                    <MenuItem.Icon>
+                      <controls:DevIcon
+                        Kind="Close" Size="13"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator/>
+                  <MenuItem
+                    Command="{Binding ClearDoneCommand}"
+                    Header="Clear Done">
+                    <MenuItem.Icon>
+                      <controls:DevIcon
+                        Kind="Check" Size="13"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem
+                    Command="{Binding PruneUnloadedCommand}"
+                    Header="Prune Unloaded">
+                    <MenuItem.Icon>
+                      <controls:DevIcon
+                        Kind="Brush" Size="13"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                  <Separator/>
+                  <MenuItem
+                    Command="{Binding RevertAllCommand}"
+                    Header="Revert All Live Changes">
+                    <MenuItem.Icon>
+                      <controls:DevIcon
+                        Kind="Undo" Size="13"/>
+                    </MenuItem.Icon>
+                  </MenuItem>
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
+
+            <StackPanel
+              DockPanel.Dock="Left" VerticalAlignment="Center"
+              Orientation="Horizontal" Spacing="6">
+              <controls:SegmentedControl
+                x:Name="GroupModeControl"
+                SelectedOption="{Binding GroupMode, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  ToolTip.Tip="Group changes by runtime element"
+                  Value="{x:Static changes:ChangesGroupMode.ByElement}">
+                  <TextBlock Text="Element"/>
+                </controls:SegmentedControlItem>
+                <controls:SegmentedControlItem
+                  ToolTip.Tip="Group changes by source XAML file"
+                  Value="{x:Static changes:ChangesGroupMode.ByFile}">
+                  <TextBlock Text="File"/>
+                </controls:SegmentedControlItem>
+              </controls:SegmentedControl>
+
+              <controls:FilterTextBox
+                Width="185" PlaceholderText="Filter changes..."
+                Text="{Binding Filter.FilterText, Mode=TwoWay}"
+                UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
+                UseRegexFilter="{Binding Filter.UseRegex}"
+                UseWholeWordFilter="{Binding Filter.UseWholeWord}"/>
+
+              <Button
+                Classes="dev-icon-btn" Width="24"
+                Height="24"
+                Classes.active="{Binding HasCustomFilterOptions}"
+                ToolTip.Tip="Filter options">
+                <controls:DevIcon
+                  Kind="Sliders" Size="14"/>
+                <Button.Flyout>
+                  <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                    <MenuItem
+                      Header="Show pending"
+                      IsChecked="{Binding ShowPending, Mode=TwoWay}"
+                      StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                    <MenuItem
+                      Header="Show done"
+                      IsChecked="{Binding ShowDone, Mode=TwoWay}"
+                      StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                    <MenuItem
+                      Header="Show conflicts"
+                      IsChecked="{Binding ShowConflicts, Mode=TwoWay}"
+                      StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                    <MenuItem
+                      Header="Show unloaded"
+                      IsChecked="{Binding ShowUnloaded, Mode=TwoWay}"
+                      StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+            </StackPanel>
+
+            <TextBlock
+              Classes="muted" Margin="8,0,6,0"
+              VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+              FontSize="11"
+              Text="{Binding SummaryText}"
+              TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+        </Border>
+
+        <ScrollViewer
+          Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto">
+          <StackPanel
+            Margin="10,8" Spacing="0">
+            <TextBlock
+              Classes="muted" Margin="4,16"
+              HorizontalAlignment="Center"
+              IsVisible="{Binding !HasVisibleGroups}"
+              Text="No matching changes."/>
+
+            <ItemsControl ItemsSource="{Binding Groups}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="changes:ChangeGroupViewModel">
+                  <Border Classes="dev-change-card">
+                    <StackPanel>
+                      <!--  Card Header  -->
+                      <Border
+                        Classes="dev-change-card-header"
+                        Classes.collapsed="{Binding !IsExpanded}"
+                        PointerPressed="OnGroupHeaderPointerPressed">
+                        <DockPanel LastChildFill="True">
+                          <CheckBox
+                            DockPanel.Dock="Left" MinWidth="0"
+                            MinHeight="0" Margin="0,0,8,0"
+                            Padding="0" VerticalAlignment="Center"
+                            IsChecked="{Binding IsGroupSelected, Mode=TwoWay}"
+                            IsThreeState="False" ToolTip.Tip="Include / exclude this group from exports"/>
+
+                          <StackPanel
+                            DockPanel.Dock="Right" Margin="6,0,0,0"
+                            VerticalAlignment="Center" Orientation="Horizontal"
+                            Spacing="0">
+                            <Button
+                              Classes="dev-icon-btn" Width="22"
+                              Height="22"
+                              Command="{Binding LocateElementCommand}"
+                              IsVisible="{Binding CanLocateElement}"
+                              ToolTip.Tip="Locate element in Elements tree">
+                              <controls:DevIcon
+                                Kind="Elements" Size="12"/>
+                            </Button>
+                            <Button
+                              Classes="dev-icon-btn" Width="22"
+                              Height="22"
+                              Command="{Binding CopyGroupXamlCommand}"
+                              ToolTip.Tip="Copy group XAML snippet">
+                              <controls:DevIcon
+                                Kind="FileCode" Size="12"/>
+                            </Button>
+                            <Button
+                              Classes="dev-icon-btn" Width="22"
+                              Height="22"
+                              Classes.done-active="{Binding AllDone}"
+                              Command="{Binding MarkGroupDoneCommand}"
+                              ToolTip.Tip="{Binding MarkGroupDoneToolTip}">
+                              <controls:DevIcon
+                                Kind="Checks" Size="13"/>
+                            </Button>
+                            <Button
+                              Classes="dev-icon-btn" Width="22"
+                              Height="22"
+                              Command="{Binding RevertGroupCommand}"
+                              IsEnabled="{Binding CanRevertGroup}"
+                              ToolTip.Tip="Revert live changes in this group">
+                              <controls:DevIcon
+                                Kind="Undo" Size="12"/>
+                            </Button>
+                            <Button
+                              Classes="dev-icon-btn" Width="22"
+                              Height="22"
+                              Command="{Binding ToggleExpandCommand}"
+                              ToolTip.Tip="Collapse / expand group">
+                              <Panel>
+                                <controls:DevIcon
+                                  IsVisible="{Binding IsExpanded}"
+                                  Kind="ChevronDown" Size="11"/>
+                                <controls:DevIcon
+                                  IsVisible="{Binding !IsExpanded}"
+                                  Kind="ChevronRight" Size="11"/>
+                              </Panel>
+                            </Button>
+                          </StackPanel>
+
+                          <DockPanel
+                            VerticalAlignment="Center" LastChildFill="True">
+                            <TextBlock
+                              DockPanel.Dock="Left" Margin="0,0,8,0"
+                              VerticalAlignment="Center" FontSize="12"
+                              FontWeight="SemiBold"
+                              Foreground="{DynamicResource SyntaxTypeBrush}"
+                              Text="{Binding Title}"/>
+
+                            <Border
+                              Classes="dev-pill warn" DockPanel.Dock="Left"
+                              Margin="0,0,6,0"
+                              IsVisible="{Binding HasConflicts}"
+                              ToolTip.Tip="Contains conflicting edits on the same source line">
+                              <TextBlock Text="Conflict"/>
+                            </Border>
+
+                            <TextBlock
+                              Classes="muted" DockPanel.Dock="Left"
+                              Margin="0,0,6,0" VerticalAlignment="Center"
+                              FontSize="10.5"
+                              IsVisible="{Binding HasSubtitle}"
+                              Text="{Binding Subtitle}"/>
+
+                            <Button
+                              Classes="dev-link-btn" HorizontalAlignment="Left"
+                              VerticalAlignment="Center" ClipToBounds="True"
+                              Command="{Binding OpenSourceCommand}"
+                              IsEnabled="{Binding CanOpenSource}"
+                              IsVisible="{Binding HasSourceLink}"
+                              ToolTip.Tip="{Binding SourceToolTip}">
+                              <Button.ContextMenu>
+                                <ContextMenu>
+                                  <MenuItem
+                                    Command="{Binding OpenSourceCommand}"
+                                    Header="Go to Source"
+                                    IsEnabled="{Binding CanOpenSource}">
+                                    <MenuItem.Icon>
+                                      <controls:DevIcon
+                                        Kind="ExternalLink" Size="12"/>
+                                    </MenuItem.Icon>
+                                  </MenuItem>
+                                  <MenuItem
+                                    Command="{Binding CopySourcePathCommand}"
+                                    Header="Copy source path">
+                                    <MenuItem.Icon>
+                                      <controls:DevIcon
+                                        Kind="Copy" Size="12"/>
+                                    </MenuItem.Icon>
+                                  </MenuItem>
+                                </ContextMenu>
+                              </Button.ContextMenu>
+                              <DockPanel LastChildFill="True">
+                                <controls:DevIcon
+                                  DockPanel.Dock="Left" Margin="0,0,3,0"
+                                  VerticalAlignment="Center"
+                                  IsVisible="{Binding CanOpenSource}"
+                                  Kind="ExternalLink" Size="10"/>
+                                <TextBlock
+                                  VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                  FontSize="11"
+                                  Text="{Binding SourceLinkText}"
+                                  TextTrimming="CharacterEllipsis"/>
+                              </DockPanel>
+                            </Button>
+                          </DockPanel>
+                        </DockPanel>
+                      </Border>
+
+                      <!--  Card Rows  -->
+                      <ItemsControl
+                        IsVisible="{Binding IsExpanded}"
+                        ItemsSource="{Binding Items}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="changes:ChangeItemViewModel">
+                            <Border
+                              Classes="dev-change-row"
+                              Classes.focused="{Binding IsFocused}"
+                              Opacity="{Binding RowOpacity}"
+                              PointerPressed="OnRowPointerPressed">
+                              <Grid
+                                ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <CheckBox
+                                  Grid.Column="0" MinWidth="0"
+                                  MinHeight="0" Margin="0,1,0,0"
+                                  Padding="0" VerticalAlignment="Top"
+                                  IsChecked="{Binding IsSelectedForExport, Mode=TwoWay}"
+                                  ToolTip.Tip="Include / exclude this change from exports"/>
+
+                                <StackPanel
+                                  Grid.Column="1" VerticalAlignment="Center"
+                                  Spacing="3">
+                                  <!--  Line 1: Identity + Badges  -->
+                                  <WrapPanel Orientation="Horizontal">
+                                    <TextBlock
+                                      Classes="muted" Margin="0,0,5,0"
+                                      VerticalAlignment="Center" FontSize="11"
+                                      IsVisible="{Binding ShowElementLabel}"
+                                      Text="{Binding ElementLabel}"/>
+
+                                    <TextBlock
+                                      Margin="0,0,6,0" VerticalAlignment="Center"
+                                      FontSize="11.5" FontWeight="SemiBold"
+                                      Text="{Binding PropertyDisplayName}"
+                                      TextDecorations="{Binding PropertyTextDecorations}"/>
+
+                                    <Border
+                                      Classes="dev-pill added" Margin="0,0,5,0"
+                                      IsVisible="{Binding IsClassAdded}">
+                                      <TextBlock Text="{Binding ClassDeltaText}"/>
+                                    </Border>
+
+                                    <Border
+                                      Classes="dev-pill removed" Margin="0,0,5,0"
+                                      IsVisible="{Binding IsClassRemoved}">
+                                      <TextBlock Text="{Binding ClassDeltaText}"/>
+                                    </Border>
+
+                                    <Border
+                                      Classes="dev-pill" Margin="0,0,5,0"
+                                      IsVisible="{Binding HasOriginLabel}"
+                                      ToolTip.Tip="{Binding OriginToolTip}">
+                                      <TextBlock Text="{Binding OriginLabel}"/>
+                                    </Border>
+
+                                    <Border
+                                      Classes="dev-pill warn" Margin="0,0,5,0"
+                                      IsVisible="{Binding HasConflict}"
+                                      ToolTip.Tip="{Binding ConflictToolTip}">
+                                      <TextBlock Text="Conflict"/>
+                                    </Border>
+
+                                    <Border
+                                      Classes="dev-pill info" Margin="0,0,5,0"
+                                      IsVisible="{Binding HasMarkupWarning}"
+                                      ToolTip.Tip="{Binding MarkupWarningToolTip}">
+                                      <TextBlock Text="Markup"/>
+                                    </Border>
+
+                                    <Border
+                                      Classes="dev-pill" Margin="0,0,5,0"
+                                      IsVisible="{Binding IsUnloaded}"
+                                      ToolTip.Tip="Target element has been closed or garbage-collected">
+                                      <TextBlock Text="Unloaded"/>
+                                    </Border>
+
+                                    <Border
+                                      Classes="dev-pill done" Margin="0,0,5,0"
+                                      IsVisible="{Binding IsDone}">
+                                      <TextBlock Text="Done"/>
+                                    </Border>
+                                  </WrapPanel>
+
+                                  <!--  Line 2: Old -> New with Swatches  -->
+                                  <Grid
+                                    ColumnDefinitions="Auto,Auto,*"
+                                    IsVisible="{Binding IsPropertyChange}">
+                                    <DockPanel
+                                      Grid.Column="0" MaxWidth="190"
+                                      VerticalAlignment="Center" ClipToBounds="True"
+                                      LastChildFill="True">
+                                      <Border
+                                        DockPanel.Dock="Left" Width="12"
+                                        Height="12" Margin="0,0,4,0"
+                                        VerticalAlignment="Center"
+                                        Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+                                        BorderBrush="{DynamicResource DevBorderBrush}"
+                                        BorderThickness="1" CornerRadius="3"
+                                        IsVisible="{Binding HasOldColorSwatch}">
+                                        <Border
+                                          Background="{Binding OldColorSwatch}"
+                                          CornerRadius="2"/>
+                                      </Border>
+                                      <TextBlock
+                                        Classes="muted" VerticalAlignment="Center"
+                                        controls:ToolTipAssist.ShowWhenTrimmed="True" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                                        FontSize="11"
+                                        Text="{Binding OldValueText}"
+                                        TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+
+                                    <TextBlock
+                                      Classes="muted" Grid.Column="1"
+                                      Margin="6,0" VerticalAlignment="Center"
+                                      FontSize="11" Text="→"/>
+
+                                    <DockPanel
+                                      Grid.Column="2" VerticalAlignment="Center"
+                                      ClipToBounds="True" LastChildFill="True">
+                                      <Border
+                                        DockPanel.Dock="Left" Width="12"
+                                        Height="12" Margin="0,0,4,0"
+                                        VerticalAlignment="Center"
+                                        Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+                                        BorderBrush="{DynamicResource DevBorderBrush}"
+                                        BorderThickness="1" CornerRadius="3"
+                                        IsVisible="{Binding HasNewColorSwatch}">
+                                        <Border
+                                          Background="{Binding NewColorSwatch}"
+                                          CornerRadius="2"/>
+                                      </Border>
+                                      <TextBlock
+                                        VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                        FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                                        Text="{Binding NewValueText}"
+                                        TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                  </Grid>
+                                </StackPanel>
+
+                                <!--  Row Actions (Zero Spacing, Right-Aligned)  -->
+                                <StackPanel
+                                  Grid.Column="2" VerticalAlignment="Center"
+                                  Orientation="Horizontal" Spacing="0">
+                                  <Button
+                                    Classes="dev-icon-btn" Width="22"
+                                    Height="22"
+                                    Command="{Binding CopyXamlCommand}"
+                                    ToolTip.Tip="Copy XAML snippet">
+                                    <controls:DevIcon
+                                      Kind="FileCode" Size="12"/>
+                                  </Button>
+                                  <Button
+                                    Classes="dev-icon-btn" Width="22"
+                                    Height="22"
+                                    Classes.done-active="{Binding IsDone}"
+                                    Command="{Binding ToggleDoneCommand}"
+                                    ToolTip.Tip="{Binding DoneToolTip}">
+                                    <controls:DevIcon
+                                      Kind="Check" Size="13"/>
+                                  </Button>
+                                  <Button
+                                    Classes="dev-icon-btn" Width="22"
+                                    Height="22"
+                                    Command="{Binding RevertCommand}"
+                                    IsEnabled="{Binding CanRevert}"
+                                    ToolTip.Tip="Undo live change">
+                                    <controls:DevIcon
+                                      Kind="Undo" Size="12"/>
+                                  </Button>
+                                </StackPanel>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+
+      <!--  Splitter (full height separating left and right panes)  -->
+      <GridSplitter
+        Classes="dev-splitter" Grid.Column="1"
+        ResizeDirection="Columns"/>
+
+      <!--  Right Pane: AI Prompt / XAML / Source Preview  -->
+      <Border
+        Grid.Column="2"
+        Background="{DynamicResource DevSurfaceBrush}">
+        <Grid RowDefinitions="Auto,*">
+          <Border
+            x:Name="RightPaneHeader" Classes="dev-pane-header"
+            Grid.Row="0" Height="32"
+            Padding="10,0">
+            <DockPanel LastChildFill="True">
+              <StackPanel
+                DockPanel.Dock="Right" VerticalAlignment="Center"
+                Orientation="Horizontal" Spacing="6">
+                <TextBlock
+                  VerticalAlignment="Center" FontSize="11"
+                  FontWeight="SemiBold"
+                  Foreground="{DynamicResource DevSuccessBrush}"
+                  IsVisible="{Binding HasCopyFeedback}"
+                  Text="{Binding CopyFeedbackText}"/>
+
+                <Button
+                  Classes="dev-primary-btn" Height="22"
+                  MinHeight="22" Padding="8,0"
+                  Command="{Binding CopyActivePreviewCommand}"
+                  IsVisible="{Binding !IsSourceTab}"
+                  ToolTip.Tip="Copy preview text">
+                  <StackPanel
+                    Orientation="Horizontal" Spacing="4">
+                    <controls:DevIcon
+                      Kind="Copy" Size="11"/>
+                    <TextBlock
+                      VerticalAlignment="Center" Text="Copy"/>
+                  </StackPanel>
+                </Button>
+
+                <Button
+                  Classes="dev-small-btn" Height="22"
+                  MinHeight="22" Padding="7,0"
+                  Command="{Binding OpenActiveSourceCommand}"
+                  IsEnabled="{Binding CanOpenActiveSource}"
+                  IsVisible="{Binding IsSourceTab}"
+                  ToolTip.Tip="{Binding ActiveSourceToolTip}">
+                  <StackPanel
+                    Orientation="Horizontal" Spacing="4">
+                    <controls:DevIcon
+                      Kind="ExternalLink" Size="11"/>
+                    <TextBlock
+                      VerticalAlignment="Center" Text="Open"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+
+              <controls:SegmentedControl
+                HorizontalAlignment="Left" VerticalAlignment="Center"
+                SelectedOption="{Binding PreviewTab, Mode=TwoWay}">
+                <controls:SegmentedControlItem Value="{x:Static changes:ChangesPreviewTab.AiPrompt}">
+                  <TextBlock Text="AI Prompt"/>
+                </controls:SegmentedControlItem>
+                <controls:SegmentedControlItem Value="{x:Static changes:ChangesPreviewTab.Xaml}">
+                  <TextBlock Text="XAML"/>
+                </controls:SegmentedControlItem>
+                <controls:SegmentedControlItem Value="{x:Static changes:ChangesPreviewTab.Source}">
+                  <TextBlock Text="Source"/>
+                </controls:SegmentedControlItem>
+              </controls:SegmentedControl>
+            </DockPanel>
+          </Border>
+
+          <Panel
+            Grid.Row="1" Margin="10,8">
+            <!--  AI Prompt Tab  -->
+            <Grid
+              IsVisible="{Binding IsAiPromptTab}"
+              RowDefinitions="Auto,Auto,*" RowSpacing="6">
+              <TextBox
+                Classes="dev-inline-input" Grid.Row="0"
+                PlaceholderText="Optional note (e.g. 'dark theme only', 'prefer shared style')..."
+                Text="{Binding PromptUserNote, Mode=TwoWay}"/>
+
+              <StackPanel
+                Grid.Row="1" Orientation="Horizontal"
+                Spacing="12">
+                <CheckBox
+                  MinHeight="0" Padding="4,0,0,0"
+                  Content="Include tree path" FontSize="11"
+                  IsChecked="{Binding IncludeTreePath, Mode=TwoWay}"/>
+                <CheckBox
+                  MinHeight="0" Padding="4,0,0,0"
+                  Content="Include source tag" FontSize="11"
+                  IsChecked="{Binding IncludeSourceSnippet, Mode=TwoWay}"/>
+              </StackPanel>
+
+              <TextBox
+                Classes="dev-code-preview" Grid.Row="2"
+                AcceptsReturn="True" IsReadOnly="True"
+                PlaceholderText="Check one or more entries on the left to build a neutral Markdown prompt." ScrollViewer.VerticalScrollBarVisibility="Auto"
+                Text="{Binding AiPromptText, Mode=OneWay}"
+                TextWrapping="Wrap"/>
+            </Grid>
+
+            <!--  XAML Tab  -->
+            <TextBox
+              Classes="dev-code-preview" AcceptsReturn="True"
+              IsReadOnly="True"
+              IsVisible="{Binding IsXamlTab}"
+              PlaceholderText="Check one or more entries on the left to preview XAML snippets." ScrollViewer.HorizontalScrollBarVisibility="Auto"
+              ScrollViewer.VerticalScrollBarVisibility="Auto"
+              Text="{Binding XamlSnippetsText, Mode=OneWay}"
+              TextWrapping="NoWrap"/>
+
+            <!--  Source Tab  -->
+            <Grid
+              IsVisible="{Binding IsSourceTab}"
+              RowDefinitions="Auto,*" RowSpacing="6">
+              <Border
+                Grid.Row="0" Padding="8,5"
+                Background="{DynamicResource DevHeaderBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1" CornerRadius="4">
+                <StackPanel Spacing="2">
+                  <DockPanel LastChildFill="True">
+                    <Button
+                      Classes="dev-link-btn" DockPanel.Dock="Right"
+                      Margin="6,0,0,0"
+                      Command="{Binding CopyActiveSourcePathCommand}"
+                      IsVisible="{Binding ActiveSourceLocation, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      ToolTip.Tip="Copy source path">
+                      <controls:DevIcon
+                        Kind="Copy" Size="11"/>
+                    </Button>
+
+                    <Button
+                      Classes="dev-link-btn" HorizontalAlignment="Left"
+                      Command="{Binding OpenActiveSourceCommand}"
+                      IsEnabled="{Binding CanOpenActiveSource}"
+                      ToolTip.Tip="{Binding ActiveSourceToolTip}">
+                      <StackPanel
+                        Orientation="Horizontal" Spacing="4">
+                        <controls:DevIcon
+                          IsVisible="{Binding CanOpenActiveSource}"
+                          Kind="ExternalLink" Size="11"/>
+                        <TextBlock
+                          VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                          FontSize="11.5" FontWeight="SemiBold"
+                          Text="{Binding SourceHeaderText}"
+                          TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </Button>
+                  </DockPanel>
+
+                  <TextBlock
+                    Classes="muted" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                    FontSize="10.5"
+                    IsVisible="{Binding HasSourceTreePath}"
+                    Text="{Binding SourceTreePathText}"
+                    TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Border>
+
+              <Border
+                Grid.Row="1"
+                Background="{DynamicResource DevInputBgBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1" CornerRadius="5">
+                <Panel>
+                  <TextBlock
+                    Classes="muted" Margin="14"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    FontSize="11.5"
+                    IsVisible="{Binding !HasSourceLines}"
+                    Text="{Binding SourceEmptyMessage}"
+                    TextAlignment="Center" TextWrapping="Wrap"/>
+
+                  <ScrollViewer
+                    HorizontalScrollBarVisibility="Auto"
+                    IsVisible="{Binding HasSourceLines}"
+                    VerticalScrollBarVisibility="Auto">
+                    <ItemsControl
+                      Margin="0,4"
+                      ItemsSource="{Binding SourceLines}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="sm:SourceSnippetLine">
+                          <Border
+                            Classes="dev-source-line"
+                            Classes.target="{Binding IsTargetLine}">
+                            <Grid ColumnDefinitions="2,40,*">
+                              <Border
+                                Grid.Column="0"
+                                Background="{DynamicResource DevAccentBrush}"
+                                IsVisible="{Binding IsTargetLine}"/>
+                              <TextBlock
+                                Classes="muted" Grid.Column="1"
+                                Padding="0,0,8,0" HorizontalAlignment="Right"
+                                FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                                Text="{Binding LineNumber}"/>
+                              <TextBlock
+                                Grid.Column="2" Padding="2,0,10,0"
+                                FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11.5"
+                                Text="{Binding Text}"/>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </Panel>
+              </Border>
+            </Grid>
+          </Panel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Panel>
+</UserControl>

@@ -36,13 +36,17 @@ internal sealed class ChangeEntry : ObservableObject
         object? currentValue,
         bool isCleared,
         bool currentClassPresent,
-        DateTimeOffset lastModifiedAt)
+        DateTimeOffset lastModifiedAt,
+        string? rootElementTypeName = null,
+        ChangeSourceContext? context = null)
     {
         Id = id;
         TargetRef = new WeakReference<object>(target);
         RootTargetRef = new WeakReference<object>(rootTarget);
         TargetDescription = targetDescription;
         RootElementDescription = rootElementDescription;
+        RootElementTypeName = string.IsNullOrEmpty(rootElementTypeName) ? rootTarget.GetType().Name : rootElementTypeName;
+        Context = context ?? ChangeSourceContext.Empty;
         PropertyPath = propertyPath;
         PropertyName = propertyName;
         EntryKind = entryKind;
@@ -76,6 +80,10 @@ internal sealed class ChangeEntry : ObservableObject
 
     public string RootElementDescription { get; }
 
+    public string RootElementTypeName { get; }
+
+    public ChangeSourceContext Context { get; }
+
     public string PropertyPath { get; }
 
     public string PropertyName { get; }
@@ -97,6 +105,10 @@ internal sealed class ChangeEntry : ObservableObject
     public bool IsSubObjectChange { get; }
 
     public SourceLocation? SourceLocation { get; }
+
+    public SourceLocation? EffectiveSourceLocation => SourceLocation ?? Context.NearestAncestorSource;
+
+    public bool IsUsingAncestorSource => SourceLocation is null && Context.NearestAncestorSource is not null;
 
     public object? OriginalValue { get; }
 
@@ -156,11 +168,18 @@ internal sealed class ChangeEntry : ObservableObject
         {
             if (SetProperty(ref field, value))
             {
+                IsSelectedForExport = value != ChangeEntryStatus.Applied;
                 RaisePropertyChanged(nameof(IsPending));
                 RaisePropertyChanged(nameof(IsApplied));
             }
         }
     }
+
+    public bool IsSelectedForExport
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
 
     public bool IsPending => Status == ChangeEntryStatus.Pending;
 

@@ -501,13 +501,29 @@
           Name="root"
           Background="{TemplateBinding Background}"
           CornerRadius="{TemplateBinding CornerRadius}">
-          <Grid ColumnDefinitions="20,*,Auto,16">
-            <ContentControl
-              Name="PART_IconPresenter" Grid.Column="0"
-              Width="14" Height="14"
-              Margin="4,0,2,0" HorizontalAlignment="Center"
-              VerticalAlignment="Center"
-              Content="{TemplateBinding Icon}"/>
+          <Grid ColumnDefinitions="22,*,Auto,16">
+            <Panel
+              Grid.Column="0" Margin="4,0,2,0"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+              <ContentControl
+                Name="PART_IconPresenter" Width="14"
+                Height="14" HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Content="{TemplateBinding Icon}"/>
+              <CheckBox
+                Name="PART_ToggleCheckBox" MinWidth="0"
+                MinHeight="0" Padding="0"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                Focusable="False"
+                IsChecked="{TemplateBinding IsChecked}"
+                IsHitTestVisible="False" IsVisible="False"/>
+              <Border
+                Name="PART_ToggleRadio" Width="6"
+                Height="6" HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{DynamicResource DevAccentBrush}"
+                CornerRadius="3" IsVisible="False"/>
+            </Panel>
             <ContentPresenter
               Name="PART_HeaderPresenter" Grid.Column="1"
               Margin="{TemplateBinding Padding}"
@@ -542,6 +558,18 @@
     </Style>
     <Style Selector="^:disabled">
       <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="^[ToggleType=CheckBox] /template/ ContentControl#PART_IconPresenter">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="^[ToggleType=CheckBox] /template/ CheckBox#PART_ToggleCheckBox">
+      <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="^[ToggleType=Radio] /template/ ContentControl#PART_IconPresenter">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="^[ToggleType=Radio]:checked /template/ Border#PART_ToggleRadio">
+      <Setter Property="IsVisible" Value="True"/>
     </Style>
     <Style Selector="^:separator">
       <Setter Property="Template">
@@ -641,9 +669,9 @@
               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
               IsVisible="{TemplateBinding IsEditable, Converter={x:Static BoolConverters.Not}}"/>
             <ToggleButton
-              Name="PART_Toggle" Grid.Column="1"
-              Classes="dev-combo-toggle"
-              ClickMode="Press" Focusable="False"
+              Name="PART_Toggle" Classes="dev-combo-toggle"
+              Grid.Column="1" ClickMode="Press"
+              Focusable="False"
               IsChecked="{TemplateBinding IsDropDownOpen, Mode=TwoWay}">
               <Path
                 Width="8" Height="4"
@@ -716,8 +744,8 @@
         <Panel>
           <TextBox
             Name="PART_TextBox"
-            MinHeight="{TemplateBinding MinHeight}"
             Height="{TemplateBinding Height}"
+            MinHeight="{TemplateBinding MinHeight}"
             Padding="{TemplateBinding Padding}"
             VerticalContentAlignment="Center"
             Background="{TemplateBinding Background}"
@@ -741,8 +769,7 @@
             MaxHeight="{TemplateBinding MaxDropDownHeight}"
             IsLightDismissEnabled="True"
             PlacementTarget="{TemplateBinding}"
-            VerticalOffset="-3"
-            WindowManagerAddShadowHint="False">
+            VerticalOffset="-3" WindowManagerAddShadowHint="False">
             <Border
               Margin="6"
               BoxShadow="{DynamicResource DevPopupShadow}"
@@ -750,19 +777,15 @@
               <Border
                 Background="{DynamicResource DevPopupBgBrush}"
                 BorderBrush="{DynamicResource DevBorderBrush}"
-                BorderThickness="1"
-                ClipToBounds="True"
+                BorderThickness="1" ClipToBounds="True"
                 CornerRadius="6">
                 <ListBox
-                  Name="PART_SelectingItemsControl"
-                  Classes="dev-autocomplete-list"
-                  Margin="0"
-                  Background="Transparent"
+                  Name="PART_SelectingItemsControl" Classes="dev-autocomplete-list"
+                  Margin="0" Background="Transparent"
                   BorderThickness="0"
                   Foreground="{TemplateBinding Foreground}"
                   ItemTemplate="{TemplateBinding ItemTemplate}"
-                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                  ScrollViewer.IsScrollChainingEnabled="False"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.IsScrollChainingEnabled="False"
                   ScrollViewer.VerticalScrollBarVisibility="Auto"/>
               </Border>
             </Border>
