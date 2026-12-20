@@ -47,7 +47,7 @@ internal static class ToolTipAssist
 
     internal static void UpdateTrimmedToolTip(TextBlock textBlock)
     {
-        if (!GetShowWhenTrimmed(textBlock))
+        if (!GetShowWhenTrimmed(textBlock) || !textBlock.IsAttachedToVisualTree())
         {
             return;
         }
@@ -166,7 +166,7 @@ internal static class ToolTipAssist
     private sealed class TrimmedSubscription : IDisposable
     {
         private readonly TextBlock _textBlock;
-        private bool _isListeningLayout;
+        private bool _isListening;
 
         public TrimmedSubscription(TextBlock textBlock)
         {
@@ -176,7 +176,7 @@ internal static class ToolTipAssist
 
             if (_textBlock.IsAttachedToVisualTree())
             {
-                AttachLayout();
+                AttachListeners();
             }
         }
 
@@ -184,45 +184,62 @@ internal static class ToolTipAssist
         {
             _textBlock.AttachedToVisualTree -= OnAttached;
             _textBlock.DetachedFromVisualTree -= OnDetached;
-            DetachLayout();
+            DetachListeners();
         }
 
         private void OnAttached(object? sender, VisualTreeAttachmentEventArgs e)
         {
-            AttachLayout();
+            AttachListeners();
             UpdateTrimmedToolTip(_textBlock);
         }
 
         private void OnDetached(object? sender, VisualTreeAttachmentEventArgs e)
         {
-            DetachLayout();
+            DetachListeners();
         }
 
-        private void AttachLayout()
+        private void AttachListeners()
         {
-            if (_isListeningLayout)
+            if (_isListening)
             {
                 return;
             }
 
-            _textBlock.LayoutUpdated += OnLayoutUpdated;
-            _isListeningLayout = true;
+            _textBlock.SizeChanged += OnSizeChanged;
+            _textBlock.PointerEntered += OnPointerEntered;
+            _textBlock.PropertyChanged += OnPropertyChanged;
+            _isListening = true;
         }
 
-        private void DetachLayout()
+        private void DetachListeners()
         {
-            if (!_isListeningLayout)
+            if (!_isListening)
             {
                 return;
             }
 
-            _textBlock.LayoutUpdated -= OnLayoutUpdated;
-            _isListeningLayout = false;
+            _textBlock.SizeChanged -= OnSizeChanged;
+            _textBlock.PointerEntered -= OnPointerEntered;
+            _textBlock.PropertyChanged -= OnPropertyChanged;
+            _isListening = false;
         }
 
-        private void OnLayoutUpdated(object? sender, EventArgs e)
+        private void OnSizeChanged(object? sender, SizeChangedEventArgs e)
         {
             UpdateTrimmedToolTip(_textBlock);
+        }
+
+        private void OnPointerEntered(object? sender, PointerEventArgs e)
+        {
+            UpdateTrimmedToolTip(_textBlock);
+        }
+
+        private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+        {
+            if (e.Property == TextBlock.TextProperty || e.Property == TextBlock.InlinesProperty)
+            {
+                UpdateTrimmedToolTip(_textBlock);
+            }
         }
     }
 }

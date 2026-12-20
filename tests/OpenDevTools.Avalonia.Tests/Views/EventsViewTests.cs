@@ -336,7 +336,10 @@ public class EventsViewTests
                     session.EventRecorder.Clear();
                     child.RaiseEvent(new RoutedEventArgs(TestTunnelBubbleEvent));
 
-                    using var elementsVm = new ElementsViewModel(session);
+                    using var elementsVm = new ElementsViewModel(session)
+                    {
+                        SelectedDetailsTab = ElementsDetailsTab.Events,
+                    };
                     elementsVm.SelectTarget(parent);
 
                     Assert.That(elementsVm.CurrentEvents, Is.Not.Null);
@@ -1280,6 +1283,176 @@ public class EventsViewTests
 
             Assert.DoesNotThrow(() => timeline.PanByFraction(0.25));
             Assert.That(timeline.ViewportRange, Is.Null);
+        });
+    }
+
+    [Test]
+    public void EventsViewModel_PreservesRowsOnWraparoundAndReusesMarkersOnTimeRangeChange()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var originalClock = AvaloniaInternals.GetGlobalClock();
+            try
+            {
+                using var session = new DevToolsSession(app, new DevToolsOptions
+                {
+                    PersistSettings = false,
+                    EventRecorder = new EventRecorderOptions
+                    {
+                        InitialMode = EventRecorderMode.All,
+                        MaxEventCount = 100,
+                    },
+                });
+                using var eventsVm = new EventsViewModel(session, () => null, _ => { });
+                var hostWindow = new Window { Width = 300, Height = 200, Content = new Button { Name = "HostBtn" } };
+                try
+                {
+                    hostWindow.Show();
+                    Dispatcher.UIThread.RunJobs();
+
+                    var btn = (Button?)hostWindow.Content;
+                    Assert.That(btn, Is.Not.Null);
+                    if (btn is null)
+                    {
+                        return;
+                    }
+
+                    // Fill past ring buffer capacity so eviction occurs.
+                    for (var i = 0; i < 105; i++)
+                    {
+                        btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, btn));
+                    }
+
+                    eventsVm.RefreshNow();
+                    Assert.That(eventsVm.FilteredEvents, Has.Count.EqualTo(100));
+
+                    var survivingEntry = eventsVm.FilteredEvents[50];
+                    var markersBefore = eventsVm.TimelineMarkers;
+
+                    // Evict 2 more oldest entries; surviving rows must be reused rather than rebuilt.
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, btn));
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, btn));
+                    eventsVm.RefreshNow();
+
+                    var survivingAfter = eventsVm.FilteredEvents.FirstOrDefault(r => r.SequenceId == survivingEntry.SequenceId);
+                    Assert.That(survivingAfter, Is.SameAs(survivingEntry));
+
+                    // Changing SelectedTimeRange must reuse the cached TimelineMarkers array instance.
+                    var markersNow = eventsVm.TimelineMarkers;
+                    Assert.That(markersNow, Is.Not.SameAs(markersBefore));
+                    var mid = (eventsVm.TimelineDomainStartTicks + eventsVm.TimelineDomainEndTicks) / 2;
+                    eventsVm.SelectedTimeRange = new TimelineRange(eventsVm.TimelineDomainStartTicks, mid);
+                    Assert.That(eventsVm.TimelineMarkers, Is.SameAs(markersNow));
+                }
+                finally
+                {
+                    hostWindow.Close();
+                }
+            }
+            finally
+            {
+                if (originalClock is not null)
+                {
+                    AvaloniaInternals.SetGlobalClock(originalClock);
+                }
+            }
+        });
+    }
+
+    [Test]
+    public void ElementEventsViewModel_SkipsEagerScanWhenInitiallyInactive()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var originalClock = AvaloniaInternals.GetGlobalClock();
+            try
+            {
+                using var session = new DevToolsSession(app, new DevToolsOptions
+                {
+                    PersistSettings = false,
+                    EventRecorder = new EventRecorderOptions { InitialMode = EventRecorderMode.All },
+                });
+                var hostWindow = new Window { Width = 200, Height = 120, Content = new Button { Name = "TargetBtn" } };
+                try
+                {
+                    hostWindow.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    var btn = (Button?)hostWindow.Content;
+                    Assert.That(btn, Is.Not.Null);
+                    if (btn is null)
+                    {
+                        return;
+                    }
+
+                    btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, btn));
+
+                    using var inactiveVm = new ElementEventsViewModel(
+                        btn,
+                        session,
+                        () => null,
+                        _ => { },
+                        _ => { },
+                        isInitiallyActive: false);
+                    Assert.That(inactiveVm.Events, Is.Empty);
+
+                    inactiveVm.IsTabActive = true;
+                    Assert.That(inactiveVm.Events, Is.Not.Empty);
+                }
+                finally
+                {
+                    hostWindow.Close();
+                }
+            }
+            finally
+            {
+                if (originalClock is not null)
+                {
+                    AvaloniaInternals.SetGlobalClock(originalClock);
+                }
+            }
+        });
+    }
+
+    [Test]
+    public void EventsViewModel_SoloLaneAndShowAllLanes_NotifyHasActiveFilterOptions()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            WithSession(EventRecorderMode.All, session =>
+            {
+                using var vm = new EventsViewModel(session, () => null, _ => { });
+                var changed = new List<string?>();
+                vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+                vm.SoloLane(nameof(EventCategory.Input));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(vm.HasActiveFilterOptions, Is.True);
+                    Assert.That(changed, Does.Contain(nameof(EventsViewModel.HasActiveFilterOptions)));
+                });
+
+                changed.Clear();
+                vm.ShowAllLanes();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(vm.HasActiveFilterOptions, Is.False);
+                    Assert.That(changed, Does.Contain(nameof(EventsViewModel.HasActiveFilterOptions)));
+                });
+            });
         });
     }
 

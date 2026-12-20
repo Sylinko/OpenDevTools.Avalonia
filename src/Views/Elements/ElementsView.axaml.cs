@@ -7,6 +7,8 @@ namespace OpenDevTools.Avalonia.Views.Elements;
 
 internal partial class ElementsView : DevUserControl<ElementsViewModel>
 {
+    private ElementTreeNode? _lastHoveredTreeNode;
+
     public ElementsView()
     {
         InitializeComponent();
@@ -126,11 +128,18 @@ internal partial class ElementsView : DevUserControl<ElementsViewModel>
             .Select(item => item.DataContext as ElementTreeNode)
             .FirstOrDefault(node => node is not null);
 
+        if (ReferenceEquals(hoveredNode, _lastHoveredTreeNode))
+        {
+            return;
+        }
+
+        _lastHoveredTreeNode = hoveredNode;
         ViewModel.SetHoveredTreeNode(hoveredNode);
     }
 
     private void OnTreePointerExited(object? sender, PointerEventArgs e)
     {
+        _lastHoveredTreeNode = null;
         ViewModel?.SetHoveredTreeNode(null);
     }
 }

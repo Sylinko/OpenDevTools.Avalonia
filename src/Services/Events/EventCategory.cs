@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -31,7 +32,14 @@ internal enum EventRecorderChangeKind
 
 internal static class EventClassification
 {
+    private static readonly ConcurrentDictionary<RoutedEvent, EventCategory> CategoryCache = new();
+
     public static EventCategory Classify(RoutedEvent routedEvent)
+    {
+        return CategoryCache.GetOrAdd(routedEvent, ClassifyCore);
+    }
+
+    private static EventCategory ClassifyCore(RoutedEvent routedEvent)
     {
         var name = routedEvent.Name;
         var argsType = routedEvent.EventArgsType;

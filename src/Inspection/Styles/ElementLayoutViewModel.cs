@@ -226,8 +226,33 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         _visual.PropertyChanged -= OnVisualPropertyChanged;
     }
 
+    private static readonly HashSet<AvaloniaProperty> LayoutWatchedProperties =
+    [
+        Visual.BoundsProperty,
+        Layoutable.MarginProperty,
+        Layoutable.WidthProperty,
+        Layoutable.HeightProperty,
+        Layoutable.MinWidthProperty,
+        Layoutable.MaxWidthProperty,
+        Layoutable.MinHeightProperty,
+        Layoutable.MaxHeightProperty,
+        Layoutable.HorizontalAlignmentProperty,
+        Layoutable.VerticalAlignmentProperty,
+        Visual.IsVisibleProperty,
+        Visual.OpacityProperty,
+        Visual.RenderTransformProperty,
+        Visual.ZIndexProperty,
+        Visual.ClipToBoundsProperty,
+    ];
+
     private void OnVisualPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        var prop = e.Property;
+        if (prop != _borderProperty && prop != _paddingProperty && !LayoutWatchedProperties.Contains(prop))
+        {
+            return;
+        }
+
         SyncFromVisual();
     }
 

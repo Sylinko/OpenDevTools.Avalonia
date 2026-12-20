@@ -633,6 +633,8 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
     private bool _includeSourceSnippet = true;
     private Guid? _focusedEntryId;
     private ChangeItemViewModel? _focusedItem;
+    private bool _isViewActive = true;
+    private bool _isRefreshPending;
     private bool _isDisposed;
 
     public ChangesViewModel(
@@ -669,6 +671,19 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
     }
 
     public FilterMatcher Filter { get; }
+
+    public bool IsViewActive
+    {
+        get => _isViewActive;
+        set
+        {
+            if (SetProperty(ref _isViewActive, value) && value && _isRefreshPending && !_isDisposed)
+            {
+                _isRefreshPending = false;
+                RefreshFromLedger();
+            }
+        }
+    }
 
     public ObservableCollection<ChangeGroupViewModel> Groups { get; } = [];
 
@@ -1523,12 +1538,29 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
     {
         if (Dispatcher.UIThread.CheckAccess())
         {
-            RefreshFromLedger();
+            HandleLedgerEntriesChanged();
         }
         else
         {
-            Dispatcher.UIThread.Post(RefreshFromLedger);
+            Dispatcher.UIThread.Post(HandleLedgerEntriesChanged);
         }
+    }
+
+    private void HandleLedgerEntriesChanged()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        if (!_isViewActive)
+        {
+            _isRefreshPending = true;
+            return;
+        }
+
+        _isRefreshPending = false;
+        RefreshFromLedger();
     }
 
     private void OnFilterChanged(object? sender, EventArgs e)

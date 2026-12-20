@@ -21,6 +21,12 @@ internal sealed class SourceSnippetReader
 {
     private const long MaxReadableFileBytes = 5 * 1024 * 1024;
     private const int MaxStartTagLines = 30;
+    private const int MaxCachedFiles = 64;
+
+    private readonly object _cacheLock = new();
+    private readonly Dictionary<string, CachedFileLines> _fileCache = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed record CachedFileLines(DateTime LastWriteTimeUtc, long Length, string[] Lines);
 
     public SourceSnippet? ReadSnippet(SourceLocation? location, int contextLines = 7)
     {
@@ -29,30 +35,15 @@ internal sealed class SourceSnippetReader
             return null;
         }
 
-        IReadOnlyList<string> allLines;
-        try
-        {
-            var info = new FileInfo(location.FilePath);
-            if (!info.Exists || info.Length > MaxReadableFileBytes)
-            {
-                return null;
-            }
-
-            allLines = File.ReadAllLines(location.FilePath);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
-        {
-            return null;
-        }
-
-        if (location.LineNumber > allLines.Count)
+        var allLines = ReadFileLinesCached(location.FilePath);
+        if (allLines is null || location.LineNumber > allLines.Length)
         {
             return null;
         }
 
         var safeContext = Math.Max(0, contextLines);
         var startLine = Math.Max(1, location.LineNumber - safeContext);
-        var endLine = Math.Min(allLines.Count, location.LineNumber + safeContext);
+        var endLine = Math.Min(allLines.Length, location.LineNumber + safeContext);
 
         var lines = new List<SourceSnippetLine>(endLine - startLine + 1);
         for (var lineNumber = startLine; lineNumber <= endLine; lineNumber++)
@@ -73,6 +64,63 @@ internal sealed class SourceSnippetReader
             endLine,
             lines,
             startTagText);
+    }
+
+    private string[]? ReadFileLinesCached(string filePath)
+    {
+        try
+        {
+            var fullPath = Path.GetFullPath(filePath);
+            var info = new FileInfo(fullPath);
+            if (!info.Exists || info.Length > MaxReadableFileBytes)
+            {
+                return null;
+            }
+
+            var lastWriteUtc = info.LastWriteTimeUtc;
+            var length = info.Length;
+
+            lock (_cacheLock)
+            {
+                if (_fileCache.TryGetValue(fullPath, out var cached) &&
+                    cached.LastWriteTimeUtc == lastWriteUtc &&
+                    cached.Length == length)
+                {
+                    return cached.Lines;
+                }
+            }
+
+            var linesList = new List<string>();
+            using (var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
+            {
+                while (reader.ReadLine() is { } line)
+                {
+                    linesList.Add(line);
+                }
+            }
+
+            var lines = linesList.ToArray();
+            lock (_cacheLock)
+            {
+                if (_fileCache.Count >= MaxCachedFiles && !_fileCache.ContainsKey(fullPath))
+                {
+                    var oldestKey = _fileCache.Keys.FirstOrDefault();
+                    if (oldestKey is not null)
+                    {
+                        _fileCache.Remove(oldestKey);
+                    }
+                }
+
+                _fileCache[fullPath] = new CachedFileLines(lastWriteUtc, length, lines);
+            }
+
+            return lines;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     public SourceAttributePeek? PeekAttribute(string? startTagText, string propertyName)

@@ -13,6 +13,7 @@ internal sealed class SourceNavigationService : ISourceNavigationService
     private readonly DevToolsSettingsService _settings;
     private readonly Func<ExternalEditorLaunchSpec, bool> _processStarter;
     private readonly Func<string, string?> _executableResolver;
+    private readonly Lazy<ExternalEditorKind> _detectedEditor;
 
     public SourceNavigationService(
         DevToolsOptions options,
@@ -25,10 +26,14 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _processStarter = processStarter ?? StartProcess;
         _executableResolver = executableResolver ?? ResolveExecutable;
-        DetectedEditor = detectedEditorOverride ?? DetectEditorFromEnvironment(Environment.GetEnvironmentVariable, GetAncestorProcessNames());
+        _detectedEditor = detectedEditorOverride is { } overrideKind
+            ? new Lazy<ExternalEditorKind>(overrideKind)
+            : new Lazy<ExternalEditorKind>(
+                static () => DetectEditorFromEnvironment(Environment.GetEnvironmentVariable, GetAncestorProcessNames()),
+                LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
-    public ExternalEditorKind DetectedEditor { get; }
+    public ExternalEditorKind DetectedEditor => _detectedEditor.Value;
 
     public string DetectedEditorDisplayName => GetEditorDisplayName(DetectedEditor);
 

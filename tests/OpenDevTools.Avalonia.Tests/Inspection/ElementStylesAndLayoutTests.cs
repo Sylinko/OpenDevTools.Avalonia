@@ -167,4 +167,23 @@ public class ElementStylesAndLayoutTests
             });
         });
     }
+
+    [Test]
+    public void ElementLayoutViewModel_SyncsZIndexAndClipToBoundsChanges()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var border = new Border();
+            using var vm = new ElementLayoutViewModel(border);
+
+            border.ZIndex = 7;
+            border.ClipToBounds = true;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.ZIndex, Is.EqualTo(7));
+                Assert.That(vm.ClipToBounds, Is.True);
+            });
+        });
+    }
 }

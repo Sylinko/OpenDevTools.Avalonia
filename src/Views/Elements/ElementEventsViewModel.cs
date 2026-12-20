@@ -36,6 +36,7 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
     private bool _isTabActive;
     private bool _isRefreshPending;
     private bool _isDisposed;
+    private long? _epochOriginTicks;
     private long _lastOriginTicks;
     private int _lastFilterVersion;
     private int _filterVersion;
@@ -46,7 +47,8 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
         Func<IClipboard?> clipboardProvider,
         Action<object> locateElementAction,
         Action<object>? openInGlobalEventsAction,
-        ElementEventsFilterState? initialFilterState = null)
+        ElementEventsFilterState? initialFilterState = null,
+        bool isInitiallyActive = true)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         _session = session ?? throw new ArgumentNullException(nameof(session));
@@ -93,7 +95,11 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
         _session.EventRecorder.RecordingChanged += OnRecordingChanged;
         _subscriptions.Add(new ActionDisposable(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
 
-        RefreshNow();
+        _isTabActive = isInitiallyActive;
+        if (isInitiallyActive)
+        {
+            RefreshNow();
+        }
     }
 
     public FilterMatcher Filter { get; }
@@ -193,7 +199,24 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
     {
         _isRefreshPending = false;
         var entries = _session.EventRecorder.GetEntriesForTarget(_target, Scope);
-        var originTicks = entries.Count > 0 ? entries[0].StartStopwatchTicks : _session.EventRecorder.SessionStartStopwatchTicks;
+        long originTicks;
+        if (entries.Count > 0)
+        {
+            if (_epochOriginTicks is { } lockedOrigin)
+            {
+                originTicks = lockedOrigin;
+            }
+            else
+            {
+                originTicks = entries[0].StartStopwatchTicks;
+                _epochOriginTicks = originTicks;
+            }
+        }
+        else
+        {
+            _epochOriginTicks = null;
+            originTicks = _session.EventRecorder.SessionStartStopwatchTicks;
+        }
 
         var filteredEntries = new List<RecordedEventEntry>(entries.Count);
         for (var i = 0; i < entries.Count; i++)
@@ -386,6 +409,7 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
 
         if (kind == EventRecorderChangeKind.Cleared)
         {
+            _epochOriginTicks = null;
             RefreshNow();
             return;
         }

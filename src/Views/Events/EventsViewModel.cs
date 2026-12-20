@@ -61,13 +61,20 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
 
     private bool _isViewActive;
     private bool _isRefreshPending;
+    private int _filterBatchDepth;
+    private bool _batchNeedsLanesRebuild;
+    private bool _batchNeedsActiveFilterNotify;
+    private bool _batchNeedsRefresh;
     private bool _isSyncingSelection;
     private bool _isSyncingSettings;
     private bool _isDisposed;
     private int _totalSnapshotCount;
+    private long? _epochOriginTicks;
     private long _lastOriginTicks;
     private int _lastFilterVersion;
     private int _filterVersion;
+    private List<RecordedEventEntry>? _cachedTimelineEntries;
+    private TimelineMarker[]? _cachedTimelineMarkers;
 
     public EventsViewModel(
         DevToolsSession session,
@@ -229,10 +236,18 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
                 _filterVersion++;
                 RaisePropertyChanged(nameof(HasTimeRange));
                 RaisePropertyChanged(nameof(TimeRangeLabel));
-                RaisePropertyChanged(nameof(HasActiveFilterOptions));
                 ZoomToSelectionCommand.RaiseCanExecuteChanged();
                 CopySelectionForAiCommand.RaiseCanExecuteChanged();
-                RefreshNow();
+                if (_filterBatchDepth > 0)
+                {
+                    _batchNeedsActiveFilterNotify = true;
+                    _batchNeedsRefresh = true;
+                }
+                else
+                {
+                    RaisePropertyChanged(nameof(HasActiveFilterOptions));
+                    RefilterTimeRangeOnly();
+                }
             }
         }
     }
@@ -412,14 +427,17 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref field, value))
             {
-                if (value && UnhandledOnly)
-                {
-                    UnhandledOnly = false;
-                }
-
-                RaisePropertyChanged(nameof(HasActiveFilterOptions));
                 _filterVersion++;
-                RefreshNow();
+                using (BeginFilterBatch())
+                {
+                    if (value && UnhandledOnly)
+                    {
+                        UnhandledOnly = false;
+                    }
+
+                    _batchNeedsActiveFilterNotify = true;
+                    _batchNeedsRefresh = true;
+                }
             }
         }
     }
@@ -431,14 +449,17 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref field, value))
             {
-                if (value && HandledOnly)
-                {
-                    HandledOnly = false;
-                }
-
-                RaisePropertyChanged(nameof(HasActiveFilterOptions));
                 _filterVersion++;
-                RefreshNow();
+                using (BeginFilterBatch())
+                {
+                    if (value && HandledOnly)
+                    {
+                        HandledOnly = false;
+                    }
+
+                    _batchNeedsActiveFilterNotify = true;
+                    _batchNeedsRefresh = true;
+                }
             }
         }
     }
@@ -465,8 +486,16 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
                 _filterVersion++;
                 RaisePropertyChanged(nameof(HasPinnedTarget));
                 RaisePropertyChanged(nameof(PinnedTargetLabel));
-                RaisePropertyChanged(nameof(HasActiveFilterOptions));
-                RefreshNow();
+                if (_filterBatchDepth > 0)
+                {
+                    _batchNeedsActiveFilterNotify = true;
+                    _batchNeedsRefresh = true;
+                }
+                else
+                {
+                    RaisePropertyChanged(nameof(HasActiveFilterOptions));
+                    RefreshNow();
+                }
             }
         }
     }
@@ -745,8 +774,10 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
     public void FilterByTarget(object target)
     {
         _session.EventRecorder.SyncRegisteredEvents();
-        PinnedTargetFilter = TrackedElementRef.GetOrCreate(target);
-        RefreshNow();
+        using (BeginFilterBatch(forceRefresh: true))
+        {
+            PinnedTargetFilter = TrackedElementRef.GetOrCreate(target);
+        }
     }
 
     public void ToggleLane(string laneKey)
@@ -776,22 +807,28 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
 
     public void SoloLane(string laneKey)
     {
-        ShowInput = string.Equals(laneKey, nameof(EventCategory.Input), StringComparison.Ordinal);
-        ShowFocus = string.Equals(laneKey, nameof(EventCategory.Focus), StringComparison.Ordinal);
-        ShowControl = string.Equals(laneKey, nameof(EventCategory.Control), StringComparison.Ordinal);
-        ShowLayout = string.Equals(laneKey, nameof(EventCategory.Layout), StringComparison.Ordinal);
-        ShowLifecycle = string.Equals(laneKey, nameof(EventCategory.Lifecycle), StringComparison.Ordinal);
-        ShowOther = string.Equals(laneKey, nameof(EventCategory.Other), StringComparison.Ordinal);
+        using (BeginFilterBatch())
+        {
+            ShowInput = string.Equals(laneKey, nameof(EventCategory.Input), StringComparison.Ordinal);
+            ShowFocus = string.Equals(laneKey, nameof(EventCategory.Focus), StringComparison.Ordinal);
+            ShowControl = string.Equals(laneKey, nameof(EventCategory.Control), StringComparison.Ordinal);
+            ShowLayout = string.Equals(laneKey, nameof(EventCategory.Layout), StringComparison.Ordinal);
+            ShowLifecycle = string.Equals(laneKey, nameof(EventCategory.Lifecycle), StringComparison.Ordinal);
+            ShowOther = string.Equals(laneKey, nameof(EventCategory.Other), StringComparison.Ordinal);
+        }
     }
 
     public void ShowAllLanes()
     {
-        ShowInput = true;
-        ShowFocus = true;
-        ShowControl = true;
-        ShowLayout = true;
-        ShowLifecycle = true;
-        ShowOther = true;
+        using (BeginFilterBatch())
+        {
+            ShowInput = true;
+            ShowFocus = true;
+            ShowControl = true;
+            ShowLayout = true;
+            ShowLifecycle = true;
+            ShowOther = true;
+        }
     }
 
     public void SelectEntry(RecordedEventEntry entry)
@@ -871,22 +908,23 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
 
     public void ResetFilters()
     {
-        ShowInput = true;
-        ShowFocus = true;
-        ShowControl = true;
-        ShowLayout = true;
-        ShowLifecycle = true;
-        ShowOther = true;
-        HandledOnly = false;
-        UnhandledOnly = false;
-        SlowOnly = false;
-        HideCoalescedHighFrequency = false;
-        Filter.FilterText = string.Empty;
-        SelectedTimeRange = null;
-        PinnedTargetFilter = null;
-        ViewportRange = null;
-        RaisePropertyChanged(nameof(HasActiveFilterOptions));
-        RefreshNow();
+        using (BeginFilterBatch(forceRefresh: true))
+        {
+            ShowInput = true;
+            ShowFocus = true;
+            ShowControl = true;
+            ShowLayout = true;
+            ShowLifecycle = true;
+            ShowOther = true;
+            HandledOnly = false;
+            UnhandledOnly = false;
+            SlowOnly = false;
+            HideCoalescedHighFrequency = false;
+            Filter.FilterText = string.Empty;
+            SelectedTimeRange = null;
+            PinnedTargetFilter = null;
+            ViewportRange = null;
+        }
     }
 
     public void RefreshNow()
@@ -964,19 +1002,32 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         long originTicks;
         if (snapshot.Count > 0)
         {
-            originTicks = snapshot[0].StartStopwatchTicks;
-            for (var i = 1; i < snapshot.Count; i++)
+            if (_epochOriginTicks is { } lockedOrigin)
             {
-                if (snapshot[i].StartStopwatchTicks < originTicks)
+                originTicks = lockedOrigin;
+            }
+            else
+            {
+                originTicks = snapshot[0].StartStopwatchTicks;
+                for (var i = 1; i < snapshot.Count; i++)
                 {
-                    originTicks = snapshot[i].StartStopwatchTicks;
+                    if (snapshot[i].StartStopwatchTicks < originTicks)
+                    {
+                        originTicks = snapshot[i].StartStopwatchTicks;
+                    }
                 }
+
+                _epochOriginTicks = originTicks;
             }
         }
         else
         {
+            _epochOriginTicks = null;
             originTicks = _session.EventRecorder.SessionStartStopwatchTicks;
         }
+
+        _cachedTimelineEntries = timelineEntries;
+        _cachedTimelineMarkers = markers;
 
         List<RecordedEventEntry> filteredEntries;
         if (activeRange is { } range)
@@ -1002,6 +1053,47 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         TimelineDomainEndTicks = domainEnd;
         TimelineMarkers = markers;
 
+        SyncFilteredEventsIncremental(filteredEntries, originTicks);
+
+        RaisePropertyChanged(nameof(HasAnyEvents));
+        RaisePropertyChanged(nameof(TimeRangeLabel));
+        RaisePropertyChanged(nameof(EmptyStateTitle));
+        RaisePropertyChanged(nameof(EmptyStateDescription));
+        CopyFilteredForAiCommand.RaiseCanExecuteChanged();
+        CopySelectionForAiCommand.RaiseCanExecuteChanged();
+        RaiseRowCommandStates();
+        UpdateTelemetrySummary();
+    }
+
+    private void RefilterTimeRangeOnly()
+    {
+        if (_isRefreshPending || _cachedTimelineEntries is not { } timelineEntries || _cachedTimelineMarkers is null)
+        {
+            RefreshNow();
+            return;
+        }
+
+        var originTicks = _epochOriginTicks ?? _session.EventRecorder.SessionStartStopwatchTicks;
+        var activeRange = SelectedTimeRange;
+        List<RecordedEventEntry> filteredEntries;
+        if (activeRange is { } range)
+        {
+            filteredEntries = new List<RecordedEventEntry>(timelineEntries.Count);
+            for (var i = 0; i < timelineEntries.Count; i++)
+            {
+                var entry = timelineEntries[i];
+                if (range.Contains(entry.StartStopwatchTicks, entry.EndStopwatchTicks))
+                {
+                    filteredEntries.Add(entry);
+                }
+            }
+        }
+        else
+        {
+            filteredEntries = [.. timelineEntries];
+        }
+
+        SortFilteredEntries(filteredEntries);
         SyncFilteredEventsIncremental(filteredEntries, originTicks);
 
         RaisePropertyChanged(nameof(HasAnyEvents));
@@ -1298,14 +1390,75 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         return false;
     }
 
+    private FilterBatchScope BeginFilterBatch(bool forceRefresh = false)
+    {
+        _filterBatchDepth++;
+        if (forceRefresh)
+        {
+            _batchNeedsRefresh = true;
+        }
+
+        return new FilterBatchScope(this);
+    }
+
+    private void EndFilterBatch()
+    {
+        if (_filterBatchDepth == 0)
+        {
+            return;
+        }
+
+        _filterBatchDepth--;
+        if (_filterBatchDepth > 0)
+        {
+            return;
+        }
+
+        var rebuildLanes = _batchNeedsLanesRebuild;
+        var notifyActiveFilter = _batchNeedsActiveFilterNotify;
+        var refresh = _batchNeedsRefresh;
+        _batchNeedsLanesRebuild = false;
+        _batchNeedsActiveFilterNotify = false;
+        _batchNeedsRefresh = false;
+
+        if (rebuildLanes)
+        {
+            TimelineLanes = BuildTimelineLanes();
+        }
+
+        if (notifyActiveFilter)
+        {
+            RaisePropertyChanged(nameof(HasActiveFilterOptions));
+        }
+
+        if (refresh)
+        {
+            RefreshNow();
+        }
+    }
+
+    private readonly struct FilterBatchScope(EventsViewModel owner) : IDisposable
+    {
+        public void Dispose() => owner.EndFilterBatch();
+    }
+
     private void SetCategoryOption(ref bool backingField, bool value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
     {
         if (SetProperty(ref backingField, value, propertyName))
         {
             _filterVersion++;
-            TimelineLanes = BuildTimelineLanes();
-            RaisePropertyChanged(nameof(HasActiveFilterOptions));
-            RefreshNow();
+            if (_filterBatchDepth > 0)
+            {
+                _batchNeedsLanesRebuild = true;
+                _batchNeedsActiveFilterNotify = true;
+                _batchNeedsRefresh = true;
+            }
+            else
+            {
+                TimelineLanes = BuildTimelineLanes();
+                RaisePropertyChanged(nameof(HasActiveFilterOptions));
+                RefreshNow();
+            }
         }
     }
 
@@ -1314,8 +1467,16 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         if (SetProperty(ref backingField, value, propertyName))
         {
             _filterVersion++;
-            RaisePropertyChanged(nameof(HasActiveFilterOptions));
-            RefreshNow();
+            if (_filterBatchDepth > 0)
+            {
+                _batchNeedsActiveFilterNotify = true;
+                _batchNeedsRefresh = true;
+            }
+            else
+            {
+                RaisePropertyChanged(nameof(HasActiveFilterOptions));
+                RefreshNow();
+            }
         }
     }
 
@@ -1388,7 +1549,7 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         RaisePropertyChanged(nameof(IsDurationSorted));
         RaisePropertyChanged(nameof(SortIconKind));
         ResetSortCommand.RaiseCanExecuteChanged();
-        RefreshNow();
+        RefilterTimeRangeOnly();
     }
 
     private void SortFilteredEntries(List<RecordedEventEntry> entries)
@@ -1556,7 +1717,14 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
     private void OnFilterChanged(object? sender, EventArgs e)
     {
         _filterVersion++;
-        RefreshNow();
+        if (_filterBatchDepth > 0)
+        {
+            _batchNeedsRefresh = true;
+        }
+        else
+        {
+            RefreshNow();
+        }
     }
 
     private void OnRecordingChanged(EventRecorderChangeKind kind, RecordedEventEntry? entry)
@@ -1574,9 +1742,15 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
 
         if (kind == EventRecorderChangeKind.Cleared)
         {
-            SelectedTimeRange = null;
-            ViewportRange = null;
-            RefreshNow();
+            _epochOriginTicks = null;
+            _cachedTimelineEntries = null;
+            _cachedTimelineMarkers = null;
+            using (BeginFilterBatch(forceRefresh: true))
+            {
+                SelectedTimeRange = null;
+                ViewportRange = null;
+            }
+
             return;
         }
 
@@ -1600,6 +1774,17 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
 
     private void OnRecorderPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is not (nameof(EventFlightRecorderService.Mode) or nameof(EventFlightRecorderService.IsPaused)))
+        {
+            return;
+        }
+
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnRecorderPropertyChanged(sender, e));
+            return;
+        }
+
         if (e.PropertyName is nameof(EventFlightRecorderService.Mode))
         {
             RaisePropertyChanged(nameof(RecorderMode));
@@ -1613,10 +1798,6 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
             RaisePropertyChanged(nameof(IsPaused));
             RaisePropertyChanged(nameof(IsActivelyRecording));
             RaisePropertyChanged(nameof(PauseToolTip));
-        }
-        else if (e.PropertyName is nameof(EventFlightRecorderService.Count) or nameof(EventFlightRecorderService.EstimatedBytes))
-        {
-            UpdateTelemetrySummary();
         }
     }
 

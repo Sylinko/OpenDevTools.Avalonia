@@ -8,6 +8,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.SourceMapping;
@@ -520,6 +521,52 @@ public class ChangesViewTests
                 if (File.Exists(tempFile))
                 {
                     File.Delete(tempFile);
+                }
+            }
+        });
+    }
+
+    [Test]
+    public void ChangesViewModel_DefersRefreshWhileInactiveAndFlushesOnActivation()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var originalClock = AvaloniaInternals.GetGlobalClock();
+            try
+            {
+                using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+                using var changesVm = new ChangesViewModel(session, () => null, _ => { })
+                {
+                    IsViewActive = false,
+                };
+
+                var control = new Border { Width = 100 };
+                session.ChangeLedger.RecordMutation(new PropertyMutationRecord(
+                    Target: control,
+                    PropertyPath: "Width",
+                    PropertyName: "Width",
+                    AvaloniaProperty: Border.WidthProperty,
+                    OldValue: 100.0,
+                    NewValue: 180.0,
+                    Timestamp: DateTimeOffset.UtcNow));
+
+                Assert.That(changesVm.Groups, Is.Empty);
+
+                changesVm.IsViewActive = true;
+                Assert.That(changesVm.Groups, Has.Count.EqualTo(1));
+            }
+            finally
+            {
+                if (originalClock is not null)
+                {
+                    AvaloniaInternals.SetGlobalClock(originalClock);
                 }
             }
         });

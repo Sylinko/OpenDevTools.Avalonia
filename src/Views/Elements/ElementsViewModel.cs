@@ -414,10 +414,8 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 () => GetClipboard(clipboardTarget),
                 SelectTarget,
                 _openInGlobalEventsAction,
-                _savedElementEventsFilterState)
-            {
-                IsTabActive = _selectedDetailsTab == ElementsDetailsTab.Events,
-            };
+                _savedElementEventsFilterState,
+                isInitiallyActive: _selectedDetailsTab == ElementsDetailsTab.Events);
             CurrentEvents = elementEvents;
         }
 

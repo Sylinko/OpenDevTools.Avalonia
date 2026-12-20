@@ -27,6 +27,15 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
     ];
 
     private readonly ConcurrentDictionary<Type, SourceLocation?> _typeCache = new();
+    private readonly ConcurrentDictionary<Assembly, AssemblyPdbProbe> _assemblyProbeCache = new();
+
+    private readonly record struct AssemblyPdbProbe(
+        string? AssemblyLocation,
+        string? SideBySidePdbPath,
+        bool HasEmbeddedPdb)
+    {
+        public bool HasAnyPdb => SideBySidePdbPath is not null || HasEmbeddedPdb;
+    }
 
     public SourceLocation? Locate(object target)
     {
@@ -39,17 +48,12 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
         return null;
     }
 
-    private static SourceLocation? ResolveTypeSource(Type type)
+    private SourceLocation? ResolveTypeSource(Type type)
     {
         try
         {
-            if (ShouldSkipAssembly(type.Assembly))
-            {
-                return null;
-            }
-
-            var assemblyLocation = type.Assembly.Location;
-            if (string.IsNullOrEmpty(assemblyLocation) || !File.Exists(assemblyLocation))
+            var probe = _assemblyProbeCache.GetOrAdd(type.Assembly, ProbeAssembly);
+            if (!probe.HasAnyPdb || probe.AssemblyLocation is null)
             {
                 return null;
             }
@@ -60,8 +64,7 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
                 return null;
             }
 
-            var sideBySidePdb = Path.ChangeExtension(assemblyLocation, ".pdb");
-            if (File.Exists(sideBySidePdb))
+            if (probe.SideBySidePdbPath is { } sideBySidePdb && File.Exists(sideBySidePdb))
             {
                 try
                 {
@@ -75,14 +78,17 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
                 }
             }
 
-            using var peStream = new FileStream(assemblyLocation, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var peReader = new PEReader(peStream);
-            foreach (var entry in peReader.ReadDebugDirectory())
+            if (probe.HasEmbeddedPdb)
             {
-                if (entry.Type == DebugDirectoryEntryType.EmbeddedPortablePdb)
+                using var peStream = new FileStream(probe.AssemblyLocation, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var peReader = new PEReader(peStream);
+                foreach (var entry in peReader.ReadDebugDirectory())
                 {
-                    using var embeddedProvider = peReader.ReadEmbeddedPortablePdbDebugDirectoryData(entry);
-                    return FindBestSourceLocation(embeddedProvider.GetMetadataReader(), candidates);
+                    if (entry.Type == DebugDirectoryEntryType.EmbeddedPortablePdb)
+                    {
+                        using var embeddedProvider = peReader.ReadEmbeddedPortablePdbDebugDirectoryData(entry);
+                        return FindBestSourceLocation(embeddedProvider.GetMetadataReader(), candidates);
+                    }
                 }
             }
 
@@ -91,6 +97,61 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
         catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or UriFormatException)
         {
             return null;
+        }
+    }
+
+    private static AssemblyPdbProbe ProbeAssembly(Assembly assembly)
+    {
+        try
+        {
+            if (ShouldSkipAssembly(assembly))
+            {
+                return default;
+            }
+
+            var assemblyLocation = assembly.Location;
+            if (string.IsNullOrEmpty(assemblyLocation) || !File.Exists(assemblyLocation))
+            {
+                return default;
+            }
+
+            string? portableSideBySide = null;
+            var candidatePdb = Path.ChangeExtension(assemblyLocation, ".pdb");
+            if (File.Exists(candidatePdb))
+            {
+                try
+                {
+                    using var stream = new FileStream(candidatePdb, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var provider = MetadataReaderProvider.FromPortablePdbStream(stream);
+                    _ = provider.GetMetadataReader();
+                    portableSideBySide = candidatePdb;
+                }
+                catch (BadImageFormatException)
+                {
+                    // Ignore non-Portable PDBs and check for an embedded Portable PDB below.
+                }
+            }
+
+            var hasEmbedded = false;
+            if (portableSideBySide is null)
+            {
+                using var peStream = new FileStream(assemblyLocation, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var peReader = new PEReader(peStream);
+                foreach (var entry in peReader.ReadDebugDirectory())
+                {
+                    if (entry.Type == DebugDirectoryEntryType.EmbeddedPortablePdb)
+                    {
+                        hasEmbedded = true;
+                        break;
+                    }
+                }
+            }
+
+            return new AssemblyPdbProbe(assemblyLocation, portableSideBySide, hasEmbedded);
+        }
+        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        {
+            return default;
         }
     }
 

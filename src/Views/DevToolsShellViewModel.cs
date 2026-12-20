@@ -234,6 +234,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public void SelectView(DevToolsViewKind kind)
     {
         SelectedViewKind = kind;
+        Changes.IsViewActive = kind == DevToolsViewKind.Changes;
         Events.IsViewActive = kind == DevToolsViewKind.Events;
         foreach (var tab in Tabs)
         {

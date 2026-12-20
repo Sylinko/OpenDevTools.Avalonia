@@ -4,10 +4,11 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Internals;
 
 namespace OpenDevTools.Avalonia.Controls;
 
-internal sealed class BoxModelAdorner : Control
+internal sealed class BoxModelAdorner : Control, IDevToolsRoot
 {
     private static readonly IBrush MarginBrush = new SolidColorBrush(Color.FromArgb(72, 245, 158, 11));
     private static readonly IBrush BorderBrush = new SolidColorBrush(Color.FromArgb(64, 234, 179, 8));

@@ -1,3 +1,4 @@
+using System.Text;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Tests.Services;
@@ -93,6 +94,42 @@ public class SourceSnippetReaderTests
             File.WriteAllText(tempFile, "<Border />");
             var outOfRange = new SourceLocation(tempFile, new Uri(tempFile), 99, 1, SourceOriginKind.Xaml);
             Assert.That(_reader.ReadSnippet(outOfRange), Is.Null);
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+            {
+                File.Delete(tempFile);
+            }
+        }
+    }
+
+    [Test]
+    public void SourceSnippetReader_ReadsSharedWriteFileAndInvalidatesCacheOnChange()
+    {
+        var tempFile = Path.Combine(Path.GetTempPath(), $"odt-snippet-{Guid.NewGuid():N}.axaml");
+        try
+        {
+            File.WriteAllText(tempFile, "<Border\n  Width=\"100\" />\n");
+            var reader = new SourceSnippetReader();
+            var location = new SourceLocation(tempFile, new Uri(tempFile), 1, 1, SourceOriginKind.Xaml);
+
+            using (var writer = new FileStream(tempFile, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var snippet1 = reader.ReadSnippet(location);
+                Assert.That(snippet1, Is.Not.Null);
+                Assert.That(snippet1?.TargetStartTagText, Does.Contain("Width=\"100\""));
+
+                var updated = Encoding.UTF8.GetBytes("<Border\n  Width=\"240\" Height=\"60\" />\n");
+                writer.SetLength(0);
+                writer.Write(updated);
+                writer.Flush();
+                File.SetLastWriteTimeUtc(tempFile, DateTime.UtcNow.AddSeconds(5));
+            }
+
+            var snippet2 = reader.ReadSnippet(location);
+            Assert.That(snippet2, Is.Not.Null);
+            Assert.That(snippet2?.TargetStartTagText, Does.Contain("Width=\"240\""));
         }
         finally
         {

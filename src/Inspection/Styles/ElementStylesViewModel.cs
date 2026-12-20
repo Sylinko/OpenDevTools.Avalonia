@@ -28,6 +28,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
     private readonly CompositeDisposable _subscriptions = new();
     private string? _classEditError;
     private string? _pseudoClassEditError;
+    private bool _isFrameRefreshPending;
     private bool _isDisposed;
 
     public ElementStylesViewModel(
@@ -359,10 +360,20 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 
     private void OnTargetPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (!FreezeFrames)
+        if (FreezeFrames || _isFrameRefreshPending || _isDisposed)
         {
-            RefreshFramesState();
+            return;
         }
+
+        _isFrameRefreshPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _isFrameRefreshPending = false;
+            if (!_isDisposed && !FreezeFrames)
+            {
+                RefreshFramesState();
+            }
+        }, DispatcherPriority.Background);
     }
 
     private void OnFilterChanged(object? sender, EventArgs e)
