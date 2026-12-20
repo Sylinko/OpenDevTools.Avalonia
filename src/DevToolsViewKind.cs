@@ -11,7 +11,7 @@ public enum DevToolsViewKind
     Elements,
 
     /// <summary>
-    /// Recorded edits and XAML source write-back view.
+    /// Recorded runtime edits, source preview, and export view.
     /// </summary>
     Changes,
 

@@ -166,8 +166,8 @@
       <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
     </Style>
     <Style Selector="^:checked /template/ Border#PART_Border, ^:indeterminate /template/ Border#PART_Border">
-      <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+      <Setter Property="Background" Value="{DynamicResource DevAccentSolidBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource DevAccentSolidBrush}"/>
     </Style>
     <Style Selector="^:checked /template/ Path#PART_CheckMark">
       <Setter Property="IsVisible" Value="True"/>

@@ -34,6 +34,8 @@
           <SolidColorBrush
             x:Key="DevAccentBrush" Color="#FF1A73E8"/>
           <SolidColorBrush
+            x:Key="DevAccentSolidBrush" Color="#FF1A73E8"/>
+          <SolidColorBrush
             x:Key="DevAccentTintBrush" Color="#1F1A73E8"/>
           <SolidColorBrush
             x:Key="DevWarnBrush" Color="#FFB45309"/>
@@ -69,8 +71,6 @@
             x:Key="DevPriorityLocalBrush" Color="#FF0969DA"/>
           <SolidColorBrush
             x:Key="DevPriorityStyleBrush" Color="#FF1A7F37"/>
-          <SolidColorBrush
-            x:Key="DevPriorityDirectBrush" Color="#FF7C3AED"/>
           <SolidColorBrush
             x:Key="DevPopupBgBrush" Color="#FFFFFFFF"/>
           <BoxShadows x:Key="DevPopupShadow">0 4 14 0 #26000000</BoxShadows>
@@ -111,6 +111,8 @@
           <SolidColorBrush
             x:Key="DevAccentBrush" Color="#FF5BA4FC"/>
           <SolidColorBrush
+            x:Key="DevAccentSolidBrush" Color="#FF2B74D0"/>
+          <SolidColorBrush
             x:Key="DevAccentTintBrush" Color="#265BA4FC"/>
           <SolidColorBrush
             x:Key="DevWarnBrush" Color="#FFF5B841"/>
@@ -146,8 +148,6 @@
             x:Key="DevPriorityLocalBrush" Color="#FF7AB8FF"/>
           <SolidColorBrush
             x:Key="DevPriorityStyleBrush" Color="#FF7EE787"/>
-          <SolidColorBrush
-            x:Key="DevPriorityDirectBrush" Color="#FFC4B5FD"/>
           <SolidColorBrush
             x:Key="DevPopupBgBrush" Color="#FF26282C"/>
           <BoxShadows x:Key="DevPopupShadow">0 6 18 0 #66000000</BoxShadows>
@@ -264,7 +264,7 @@
     <Setter Property="Height" Value="15"/>
     <Setter Property="Padding" Value="4,0"/>
     <Setter Property="CornerRadius" Value="8"/>
-    <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource DevAccentSolidBrush}"/>
   </Style>
   <Style Selector="TextBlock.dev-tab-badge-text">
     <Setter Property="FontSize" Value="9.5"/>
@@ -314,10 +314,10 @@
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
   </Style>
-  <Style Selector="ToggleButton.dev-icon-btn:checked">
+  <Style Selector="ToggleButton.dev-icon-btn:checked, Button.dev-icon-btn.active">
     <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
   </Style>
-  <Style Selector="ToggleButton.dev-icon-btn:checked /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ToggleButton.dev-icon-btn:checked /template/ ContentPresenter#PART_ContentPresenter, Button.dev-icon-btn.active /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
@@ -377,7 +377,7 @@
   </Style>
 
   <!--  Compact Segmented Buttons & Inline Controls  -->
-  <Style Selector="Button.dev-small-btn, ToggleButton.dev-seg, Button.dev-speed">
+  <Style Selector="Button.dev-small-btn">
     <Setter Property="Height" Value="22"/>
     <Setter Property="MinHeight" Value="22"/>
     <Setter Property="Padding" Value="8,0"/>
@@ -389,17 +389,9 @@
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Cursor" Value="Hand"/>
   </Style>
-  <Style Selector="Button.dev-small-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.dev-seg:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-speed:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.dev-small-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
-  </Style>
-  <Style Selector="ToggleButton.dev-seg:checked, Button.dev-speed.active">
-    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
-  </Style>
-  <Style Selector="ToggleButton.dev-seg:checked /template/ ContentPresenter#PART_ContentPresenter, Button.dev-speed.active /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
-    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
   </Style>
 
   <!-- ControlGroup: keep hovered/focused/active borders above merged -1px neighbors -->
@@ -417,7 +409,7 @@
   <Style Selector="Border.adaptive-bar:compact TextBlock.adaptive-label">
     <Setter Property="IsVisible" Value="False"/>
   </Style>
-  <Style Selector="Border.adaptive-bar:compact ToggleButton.dev-seg, Border.adaptive-bar:compact Button.dev-tab">
+  <Style Selector="Border.adaptive-bar:compact Button.dev-tab">
     <Setter Property="Padding" Value="6,0"/>
   </Style>
   <Style Selector="Border.adaptive-bar:compact controls|SegmentedControlItem">
@@ -584,9 +576,6 @@
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="ComboBox.dev-inline-combo:pointerover /template/ Border#Background">
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
   </Style>
 
   <Style Selector="Border.dev-prop-group">
@@ -953,17 +942,18 @@
     <Setter Property="FontSize" Value="11.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource DevAccentSolidBrush}"/>
     <Setter Property="Foreground" Value="#FFFFFFFF"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="Cursor" Value="Hand"/>
   </Style>
   <Style Selector="Button.dev-primary-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource DevAccentSolidBrush}"/>
     <Setter Property="Opacity" Value="0.88"/>
   </Style>
   <Style Selector="Button.dev-primary-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevAccentSolidBrush}"/>
     <Setter Property="Opacity" Value="0.78"/>
   </Style>
   <Style Selector="Button.dev-primary-btn:disabled">
@@ -1066,7 +1056,7 @@
   <Style Selector="ToggleButton.dev-small-btn:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevSelectionBorderBrush}"/>
-    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
   </Style>
   <Style Selector="ToggleButton.dev-small-btn:checked">
     <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>

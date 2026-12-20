@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -9,7 +8,10 @@ namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 internal static class SpecializedEditorHelpers
 {
-    public static IBrush CreateCheckerboardBrush()
+    private static readonly IBrush CheckerboardBrush = CreateCheckerboardBrush();
+    private static readonly IBrush SwatchBorderBrush = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128));
+
+    private static IBrush CreateCheckerboardBrush()
     {
         var group = new DrawingGroup();
         group.Children.Add(new GeometryDrawing
@@ -145,158 +147,6 @@ internal static class SpecializedEditorHelpers
         return panel;
     }
 
-    public static Grid CreateSliderRow(
-        string label,
-        double value,
-        double min,
-        double max,
-        double tick,
-        Action<double> onChanged,
-        out Slider slider,
-        out CommitTextBox numberBox)
-    {
-        var row = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("66,*,56"),
-            ColumnSpacing = 6,
-        };
-
-        var labelText = new TextBlock
-        {
-            Classes = { "muted" },
-            FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center,
-            Text = label,
-        };
-
-        var sl = new Slider
-        {
-            Minimum = min,
-            Maximum = max,
-            Value = Math.Clamp(value, min, max),
-            SmallChange = tick,
-            LargeChange = tick * 10,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var tb = new CommitTextBox
-        {
-            Classes = { "dev-inline-input" },
-            IsNumericStepEnabled = true,
-            CommittedText = value.ToString("0.###", CultureInfo.InvariantCulture),
-        };
-
-        var isSyncing = false;
-        sl.PropertyChanged += (_, e) =>
-        {
-            if (isSyncing || e.Property != RangeBase.ValueProperty)
-            {
-                return;
-            }
-
-            isSyncing = true;
-            try
-            {
-                var rounded = Math.Round(sl.Value / tick) * tick;
-                tb.CommittedText = rounded.ToString("0.###", CultureInfo.InvariantCulture);
-                onChanged(rounded);
-            }
-            finally
-            {
-                isSyncing = false;
-            }
-        };
-
-        tb.CommitRequested += (_, args) =>
-        {
-            if (!double.TryParse(args.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
-            {
-                args.IsCancelled = true;
-                return;
-            }
-
-            isSyncing = true;
-            try
-            {
-                sl.Value = Math.Clamp(parsed, min, max);
-                onChanged(parsed);
-            }
-            finally
-            {
-                isSyncing = false;
-            }
-        };
-
-        Grid.SetColumn(labelText, 0);
-        Grid.SetColumn(sl, 1);
-        Grid.SetColumn(tb, 2);
-        row.Children.Add(labelText);
-        row.Children.Add(sl);
-        row.Children.Add(tb);
-
-        slider = sl;
-        numberBox = tb;
-        return row;
-    }
-
-    public static Grid CreateTextFieldRow(string label, string value, Func<string?, (bool Ok, string? Error)> onCommit, out CommitTextBox box)
-    {
-        var row = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("78,*"),
-            ColumnSpacing = 6,
-        };
-
-        var labelText = new TextBlock
-        {
-            Classes = { "muted" },
-            FontSize = 11,
-            VerticalAlignment = VerticalAlignment.Center,
-            Text = label,
-        };
-
-        var tb = new CommitTextBox
-        {
-            Classes = { "dev-inline-input" },
-            CommittedText = value,
-        };
-        tb.CommitRequested += (_, args) =>
-        {
-            var (ok, err) = onCommit(args.Text);
-            args.IsCancelled = !ok;
-            InlineEditorLifecycle.ApplyErrorTooltip(tb, err);
-        };
-
-        Grid.SetColumn(labelText, 0);
-        Grid.SetColumn(tb, 1);
-        row.Children.Add(labelText);
-        row.Children.Add(tb);
-        box = tb;
-        return row;
-    }
-
-    public static void AttachColorSwatchFlyout(Button swatchButton, Func<Color> currentColorAccessor, Action<Color> onColorChanged)
-    {
-        swatchButton.Click += (_, _) =>
-        {
-            var vm = new DevColorPickerViewModel(currentColorAccessor());
-            vm.UserColorChanged += onColorChanged;
-
-            var picker = new DevColorPicker { DataContext = vm };
-            var flyout = new Flyout
-            {
-                Placement = PlacementMode.BottomEdgeAlignedLeft,
-                Content = picker,
-            };
-            flyout.ShowAt(swatchButton);
-        };
-    }
-
-    public static void AttachColorSwatchFlyout(Button swatchButton, Color initialColor, Action<Color> onColorChanged)
-    {
-        AttachColorSwatchFlyout(swatchButton, () => initialColor, onColorChanged);
-    }
-
     public static Border CreatePreviewSwatch(double width, double height, double cornerRadius, IBrush? previewBrush)
     {
         var checker = new Border
@@ -304,9 +154,9 @@ internal static class SpecializedEditorHelpers
             Width = width,
             Height = height,
             CornerRadius = new CornerRadius(cornerRadius),
-            Background = CreateCheckerboardBrush(),
+            Background = CheckerboardBrush,
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128)),
+            BorderBrush = SwatchBorderBrush,
             Child = new Border
             {
                 CornerRadius = new CornerRadius(Math.Max(0, cornerRadius - 1)),
@@ -338,29 +188,4 @@ internal static class SpecializedEditorHelpers
             ? $"{point.Point.X * 100:0.##}%, {point.Point.Y * 100:0.##}%"
             : $"{point.Point.X:0.##}, {point.Point.Y:0.##}";
     }
-
-    public static bool TryParseHexColor(string? text, out Color color)
-    {
-        color = Colors.Transparent;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return false;
-        }
-
-        return Color.TryParse(text.Trim(), out color);
-    }
-
-    public static IReadOnlyList<PropertyEditorModeOption<TMode>> FilterAssignableModes<TMode>(
-        Type declaredType,
-        IEnumerable<PropertyEditorModeOption<TMode>> options)
-    {
-        var effective = Nullable.GetUnderlyingType(declaredType) ?? declaredType;
-        var allowNull = !effective.IsValueType || Nullable.GetUnderlyingType(declaredType) is not null;
-
-        return options.Where(o =>
-            (o.InstanceType is null && allowNull) ||
-            (o.InstanceType is not null && effective.IsAssignableFrom(o.InstanceType))).ToList();
-    }
 }
-
-internal sealed record PropertyEditorModeOption<TMode>(TMode Mode, string Label, Type? InstanceType);

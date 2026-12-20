@@ -5,9 +5,6 @@
   xmlns:settings="using:OpenDevTools.Avalonia.Views.Settings" xmlns:trees="using:OpenDevTools.Avalonia.Inspection.Trees"
   x:DataType="settings:SettingsViewModel">
   <UserControl.Styles>
-    <Style Selector="Border.dev-section">
-      <Setter Property="Padding" Value="10,6"/>
-    </Style>
     <Style Selector="Border.dev-section.last-row">
       <Setter Property="BorderThickness" Value="0"/>
     </Style>

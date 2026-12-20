@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Services;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -13,12 +14,12 @@ internal enum PropertiesExplorerMode
 
 internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposable
 {
-    public const double DefaultNameColumnWidth = 160.0;
-    public const double MinNameColumnWidth = 90.0;
-    public const double MaxNameColumnWidth = 360.0;
-    public const double DefaultValueColumnWidth = 340.0;
-    public const double MinValueColumnWidth = 100.0;
-    public const double MaxValueColumnWidth = 800.0;
+    public const double DefaultNameColumnWidth = DevToolsColumnDefaults.DefaultPropertyNameWidth;
+    public const double MinNameColumnWidth = DevToolsColumnDefaults.MinPropertyNameWidth;
+    public const double MaxNameColumnWidth = DevToolsColumnDefaults.MaxPropertyNameWidth;
+    public const double DefaultValueColumnWidth = DevToolsColumnDefaults.DefaultPropertyValueWidth;
+    public const double MinValueColumnWidth = DevToolsColumnDefaults.MinPropertyValueWidth;
+    public const double MaxValueColumnWidth = DevToolsColumnDefaults.MaxPropertyValueWidth;
 
     private readonly Stack<string> _backStack = new();
     private readonly Stack<string> _forwardStack = new();

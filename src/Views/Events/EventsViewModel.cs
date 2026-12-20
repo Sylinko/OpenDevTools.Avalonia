@@ -28,25 +28,25 @@ internal enum EventsSortDirection
 
 internal sealed class EventsViewModel : ObservableObject, IDisposable
 {
-    public const double DefaultTimeColumnWidth = 64.0;
-    public const double MinTimeColumnWidth = 48.0;
-    public const double MaxTimeColumnWidth = 140.0;
+    public const double DefaultTimeColumnWidth = DevToolsColumnDefaults.DefaultEventTimeWidth;
+    public const double MinTimeColumnWidth = DevToolsColumnDefaults.MinEventTimeWidth;
+    public const double MaxTimeColumnWidth = DevToolsColumnDefaults.MaxEventTimeWidth;
 
-    public const double DefaultEventColumnWidth = 160.0;
-    public const double MinEventColumnWidth = 90.0;
-    public const double MaxEventColumnWidth = 360.0;
+    public const double DefaultEventColumnWidth = DevToolsColumnDefaults.DefaultEventNameWidth;
+    public const double MinEventColumnWidth = DevToolsColumnDefaults.MinEventNameWidth;
+    public const double MaxEventColumnWidth = DevToolsColumnDefaults.MaxEventNameWidth;
 
-    public const double DefaultSourceColumnWidth = 138.0;
-    public const double MinSourceColumnWidth = 80.0;
-    public const double MaxSourceColumnWidth = 360.0;
+    public const double DefaultSourceColumnWidth = DevToolsColumnDefaults.DefaultEventSourceWidth;
+    public const double MinSourceColumnWidth = DevToolsColumnDefaults.MinEventSourceWidth;
+    public const double MaxSourceColumnWidth = DevToolsColumnDefaults.MaxEventSourceWidth;
 
-    public const double DefaultHandledByColumnWidth = 124.0;
-    public const double MinHandledByColumnWidth = 70.0;
-    public const double MaxHandledByColumnWidth = 320.0;
+    public const double DefaultHandledByColumnWidth = DevToolsColumnDefaults.DefaultEventHandledByWidth;
+    public const double MinHandledByColumnWidth = DevToolsColumnDefaults.MinEventHandledByWidth;
+    public const double MaxHandledByColumnWidth = DevToolsColumnDefaults.MaxEventHandledByWidth;
 
-    public const double DefaultDurationColumnWidth = 64.0;
-    public const double MinDurationColumnWidth = 50.0;
-    public const double MaxDurationColumnWidth = 140.0;
+    public const double DefaultDurationColumnWidth = DevToolsColumnDefaults.DefaultEventDurationWidth;
+    public const double MinDurationColumnWidth = DevToolsColumnDefaults.MinEventDurationWidth;
+    public const double MaxDurationColumnWidth = DevToolsColumnDefaults.MaxEventDurationWidth;
 
     private static readonly TimeSpan RefreshThrottleInterval = TimeSpan.FromMilliseconds(80);
     private static readonly long SlowThresholdTicks = StopwatchHelper.TimeSpanToTicks(

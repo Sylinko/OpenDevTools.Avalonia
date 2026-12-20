@@ -164,7 +164,7 @@ public class FontFamilyPickerTests
                 }
 
                 // Explicit Reset clears to FontFamily.Default (or null when AllowNull is true).
-                var embedded = FontFamily.Parse("avares://OpenDevTools.Avalonia/Assets/Fonts#Source Sans Pro");
+                var embedded = FontFamily.Parse("avares://SampleApp/Assets/Fonts#CustomFont");
                 Assert.That(fontEntry.TrySetValue(embedded, out _), Is.True);
                 Assert.That(picker.HasExplicitFontFamily, Is.True);
 

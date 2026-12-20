@@ -6,7 +6,6 @@ using Avalonia.Threading;
 using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Trees;
-using OpenDevTools.Avalonia.Views.Events;
 
 namespace OpenDevTools.Avalonia.Services;
 
@@ -99,42 +98,24 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     public double PropertyNameColumnWidth
     {
         get;
-        set
-        {
-            var clamped = Math.Clamp(
-                double.IsFinite(value) ? value : PropertiesExplorerViewModel.DefaultNameColumnWidth,
-                PropertiesExplorerViewModel.MinNameColumnWidth,
-                PropertiesExplorerViewModel.MaxNameColumnWidth);
-            if (Math.Abs(field - clamped) < 0.01)
-            {
-                return;
-            }
-
-            field = clamped;
-            RaisePropertyChanged();
-            MarkSettingChanged();
-        }
-    } = PropertiesExplorerViewModel.DefaultNameColumnWidth;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            DevToolsColumnDefaults.DefaultPropertyNameWidth,
+            DevToolsColumnDefaults.MinPropertyNameWidth,
+            DevToolsColumnDefaults.MaxPropertyNameWidth);
+    } = DevToolsColumnDefaults.DefaultPropertyNameWidth;
 
     public double PropertyValueColumnWidth
     {
         get;
-        set
-        {
-            var clamped = Math.Clamp(
-                double.IsFinite(value) ? value : PropertiesExplorerViewModel.DefaultValueColumnWidth,
-                PropertiesExplorerViewModel.MinValueColumnWidth,
-                PropertiesExplorerViewModel.MaxValueColumnWidth);
-            if (Math.Abs(field - clamped) < 0.01)
-            {
-                return;
-            }
-
-            field = clamped;
-            RaisePropertyChanged();
-            MarkSettingChanged();
-        }
-    } = PropertiesExplorerViewModel.DefaultValueColumnWidth;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            DevToolsColumnDefaults.DefaultPropertyValueWidth,
+            DevToolsColumnDefaults.MinPropertyValueWidth,
+            DevToolsColumnDefaults.MaxPropertyValueWidth);
+    } = DevToolsColumnDefaults.DefaultPropertyValueWidth;
 
     public ExternalEditorKind ExternalEditor
     {
@@ -218,10 +199,10 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetClampedDouble(
             ref field,
             value,
-            EventsViewModel.DefaultTimeColumnWidth,
-            EventsViewModel.MinTimeColumnWidth,
-            EventsViewModel.MaxTimeColumnWidth);
-    } = EventsViewModel.DefaultTimeColumnWidth;
+            DevToolsColumnDefaults.DefaultEventTimeWidth,
+            DevToolsColumnDefaults.MinEventTimeWidth,
+            DevToolsColumnDefaults.MaxEventTimeWidth);
+    } = DevToolsColumnDefaults.DefaultEventTimeWidth;
 
     public double EventNameColumnWidth
     {
@@ -229,10 +210,10 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetClampedDouble(
             ref field,
             value,
-            EventsViewModel.DefaultEventColumnWidth,
-            EventsViewModel.MinEventColumnWidth,
-            EventsViewModel.MaxEventColumnWidth);
-    } = EventsViewModel.DefaultEventColumnWidth;
+            DevToolsColumnDefaults.DefaultEventNameWidth,
+            DevToolsColumnDefaults.MinEventNameWidth,
+            DevToolsColumnDefaults.MaxEventNameWidth);
+    } = DevToolsColumnDefaults.DefaultEventNameWidth;
 
     public double EventSourceColumnWidth
     {
@@ -240,10 +221,10 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetClampedDouble(
             ref field,
             value,
-            EventsViewModel.DefaultSourceColumnWidth,
-            EventsViewModel.MinSourceColumnWidth,
-            EventsViewModel.MaxSourceColumnWidth);
-    } = EventsViewModel.DefaultSourceColumnWidth;
+            DevToolsColumnDefaults.DefaultEventSourceWidth,
+            DevToolsColumnDefaults.MinEventSourceWidth,
+            DevToolsColumnDefaults.MaxEventSourceWidth);
+    } = DevToolsColumnDefaults.DefaultEventSourceWidth;
 
     public double EventHandledByColumnWidth
     {
@@ -251,10 +232,10 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetClampedDouble(
             ref field,
             value,
-            EventsViewModel.DefaultHandledByColumnWidth,
-            EventsViewModel.MinHandledByColumnWidth,
-            EventsViewModel.MaxHandledByColumnWidth);
-    } = EventsViewModel.DefaultHandledByColumnWidth;
+            DevToolsColumnDefaults.DefaultEventHandledByWidth,
+            DevToolsColumnDefaults.MinEventHandledByWidth,
+            DevToolsColumnDefaults.MaxEventHandledByWidth);
+    } = DevToolsColumnDefaults.DefaultEventHandledByWidth;
 
     public double EventDurationColumnWidth
     {
@@ -262,10 +243,10 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetClampedDouble(
             ref field,
             value,
-            EventsViewModel.DefaultDurationColumnWidth,
-            EventsViewModel.MinDurationColumnWidth,
-            EventsViewModel.MaxDurationColumnWidth);
-    } = EventsViewModel.DefaultDurationColumnWidth;
+            DevToolsColumnDefaults.DefaultEventDurationWidth,
+            DevToolsColumnDefaults.MinEventDurationWidth,
+            DevToolsColumnDefaults.MaxEventDurationWidth);
+    } = DevToolsColumnDefaults.DefaultEventDurationWidth;
 
     public bool IsAccelerateBannerDismissed
     {
@@ -480,8 +461,8 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         ShowImplementedInterfaces = _options.ShowImplementedInterfaces;
         PreferredTreeMode = ElementsTreeMode.Hybrid;
         PreferredPropertiesMode = PropertiesExplorerMode.DrillIn;
-        PropertyNameColumnWidth = PropertiesExplorerViewModel.DefaultNameColumnWidth;
-        PropertyValueColumnWidth = PropertiesExplorerViewModel.DefaultValueColumnWidth;
+        PropertyNameColumnWidth = DevToolsColumnDefaults.DefaultPropertyNameWidth;
+        PropertyValueColumnWidth = DevToolsColumnDefaults.DefaultPropertyValueWidth;
         ExternalEditor = ExternalEditorKind.AutoDetect;
         CustomEditorCommand = string.Empty;
         CustomEditorArguments = "{file}:{line}:{column}";
@@ -496,11 +477,11 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             MaxEventRecorderMaxMemoryMegabytes);
         EventRecorderCaptureHighFrequency = _options.EventRecorder.CaptureHighFrequencyInSmartMode;
         TimelineWheelMode = TimelineWheelMode.Zoom;
-        EventTimeColumnWidth = EventsViewModel.DefaultTimeColumnWidth;
-        EventNameColumnWidth = EventsViewModel.DefaultEventColumnWidth;
-        EventSourceColumnWidth = EventsViewModel.DefaultSourceColumnWidth;
-        EventHandledByColumnWidth = EventsViewModel.DefaultHandledByColumnWidth;
-        EventDurationColumnWidth = EventsViewModel.DefaultDurationColumnWidth;
+        EventTimeColumnWidth = DevToolsColumnDefaults.DefaultEventTimeWidth;
+        EventNameColumnWidth = DevToolsColumnDefaults.DefaultEventNameWidth;
+        EventSourceColumnWidth = DevToolsColumnDefaults.DefaultEventSourceWidth;
+        EventHandledByColumnWidth = DevToolsColumnDefaults.DefaultEventHandledByWidth;
+        EventDurationColumnWidth = DevToolsColumnDefaults.DefaultEventDurationWidth;
         IsAccelerateBannerDismissed = false;
     }
 
