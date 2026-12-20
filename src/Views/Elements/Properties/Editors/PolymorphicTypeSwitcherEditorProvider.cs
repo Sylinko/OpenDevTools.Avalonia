@@ -137,7 +137,19 @@ internal sealed class PolymorphicTypeSwitcherEditorProvider : IPropertyEditorPro
                 };
                 btn.Click += (_, _) =>
                 {
-                    var nextValue = choice.Option?.Factory();
+                    object? nextValue;
+                    try
+                    {
+                        nextValue = choice.Option?.Factory();
+                    }
+                    catch (Exception ex)
+                    {
+                        var message = $"Failed to create '{choice.Label}': {(ex.InnerException ?? ex).Message}";
+                        DataValidationErrors.SetError(btn, new InvalidOperationException(message));
+                        ToolTip.SetTip(btn, message);
+                        return;
+                    }
+
                     session.Commit(nextValue);
                     closeFlyout?.Invoke();
                 };

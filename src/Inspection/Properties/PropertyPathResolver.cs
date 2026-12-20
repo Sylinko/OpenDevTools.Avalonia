@@ -372,17 +372,35 @@ internal static class PropertyPathResolver
             {
                 if (string.Equals(prop.Name, memberName, StringComparison.Ordinal))
                 {
-                    nextValue = avaloniaObject.GetValue(prop);
-                    return true;
+                    try
+                    {
+                        nextValue = avaloniaObject.GetValue(prop);
+                        return true;
+                    }
+                    catch (Exception ex)
+                    {
+                        error = $"Failed to read '{memberName}': {(ex.InnerException ?? ex).Message}";
+                        return false;
+                    }
                 }
             }
         }
 
         var type = current.GetType();
-        const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        const BindingFlags DeclaredFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
-        var property = type.GetProperty(memberName, Flags);
-        if (property is not null && property.GetIndexParameters().Length == 0)
+        PropertyInfo? property = null;
+        for (var walk = type; walk is not null; walk = walk.BaseType)
+        {
+            var candidate = walk.GetProperty(memberName, DeclaredFlags);
+            if (candidate is not null && candidate.GetIndexParameters().Length == 0)
+            {
+                property = candidate;
+                break;
+            }
+        }
+
+        if (property is not null)
         {
             try
             {
@@ -396,7 +414,17 @@ internal static class PropertyPathResolver
             }
         }
 
-        var field = type.GetField(memberName, Flags);
+        FieldInfo? field = null;
+        for (var walk = type; walk is not null; walk = walk.BaseType)
+        {
+            var candidate = walk.GetField(memberName, DeclaredFlags);
+            if (candidate is not null)
+            {
+                field = candidate;
+                break;
+            }
+        }
+
         if (field is not null)
         {
             try

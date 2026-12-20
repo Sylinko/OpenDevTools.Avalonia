@@ -375,25 +375,25 @@ internal sealed class BrushEditorViewModel : ObservableObject
         return true;
     }
 
-    public bool ApplyStartPoint(string? text) => TryParseRelativePoint(text, out _startPoint, v => StartPointText = v);
+    public bool ApplyStartPoint(string? text) => TryParseRelativePoint(text, ref _startPoint, v => StartPointText = v);
 
-    public bool ApplyEndPoint(string? text) => TryParseRelativePoint(text, out _endPoint, v => EndPointText = v);
+    public bool ApplyEndPoint(string? text) => TryParseRelativePoint(text, ref _endPoint, v => EndPointText = v);
 
-    public bool ApplyCenter(string? text) => TryParseRelativePoint(text, out _center, v => CenterText = v);
+    public bool ApplyCenter(string? text) => TryParseRelativePoint(text, ref _center, v => CenterText = v);
 
-    public bool ApplyOrigin(string? text) => TryParseRelativePoint(text, out _origin, v => OriginText = v);
+    public bool ApplyOrigin(string? text) => TryParseRelativePoint(text, ref _origin, v => OriginText = v);
 
-    public bool ApplyRadiusX(string? text) => TryParseRelativeScalar(text, out _radiusX, v => RadiusXText = v);
+    public bool ApplyRadiusX(string? text) => TryParseRelativeScalar(text, ref _radiusX, v => RadiusXText = v);
 
-    public bool ApplyRadiusY(string? text) => TryParseRelativeScalar(text, out _radiusY, v => RadiusYText = v);
+    public bool ApplyRadiusY(string? text) => TryParseRelativeScalar(text, ref _radiusY, v => RadiusYText = v);
 
-    private bool TryParseRelativePoint(string? text, out RelativePoint result, Action<string> setter)
+    private bool TryParseRelativePoint(string? text, ref RelativePoint target, Action<string> setter)
     {
-        result = RelativePoint.Center;
         try
         {
-            result = RelativePoint.Parse(text ?? string.Empty);
-            setter(SpecializedEditorHelpers.FormatRelativePoint(result));
+            var parsed = RelativePoint.Parse(text ?? string.Empty);
+            target = parsed;
+            setter(SpecializedEditorHelpers.FormatRelativePoint(parsed));
             ApplyBrushMutation();
             return true;
         }
@@ -407,13 +407,13 @@ internal sealed class BrushEditorViewModel : ObservableObject
         }
     }
 
-    private bool TryParseRelativeScalar(string? text, out RelativeScalar result, Action<string> setter)
+    private bool TryParseRelativeScalar(string? text, ref RelativeScalar target, Action<string> setter)
     {
-        result = RelativeScalar.Middle;
         try
         {
-            result = RelativeScalar.Parse(text ?? string.Empty);
-            setter(result.ToString());
+            var parsed = RelativeScalar.Parse(text ?? string.Empty);
+            target = parsed;
+            setter(parsed.ToString());
             ApplyBrushMutation();
             return true;
         }

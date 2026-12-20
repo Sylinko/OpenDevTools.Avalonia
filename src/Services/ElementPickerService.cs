@@ -72,6 +72,8 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             {
                 ClearHover();
             }
+
+            _shouldSuppressNextLeftButtonUp = false;
         }
     }
 
@@ -175,6 +177,13 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         }
 
         _isDisposed = true;
+        _shouldSuppressNextLeftButtonUp = false;
+        _lastHostTopLevel = null;
+        _lastHostScreenPoint = null;
+        SelectedVisual = null;
+        PointerOverRoot = null;
+        PointerOverElement = null;
+        FocusedElement = null;
         ClearHover();
         _subscriptions.Dispose();
     }
@@ -192,8 +201,15 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             if (_shouldSuppressNextLeftButtonUp && pointerArgs.Type == RawPointerEventType.LeftButtonUp)
             {
                 _shouldSuppressNextLeftButtonUp = false;
-                pointerArgs.Handled = true;
-                return;
+                if (!AvaloniaInternals.DoesBelongToDevTools(pointerArgs.Root.FocusRoot))
+                {
+                    pointerArgs.Handled = true;
+                    return;
+                }
+            }
+            else if (_shouldSuppressNextLeftButtonUp && pointerArgs.Type == RawPointerEventType.LeftButtonDown)
+            {
+                _shouldSuppressNextLeftButtonUp = false;
             }
 
             if (IsPicking)
@@ -295,8 +311,8 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
                     SelectVisual(target);
                 }
 
-                _shouldSuppressNextLeftButtonUp = true;
                 IsPicking = false;
+                _shouldSuppressNextLeftButtonUp = true;
                 e.Handled = true;
                 break;
 
@@ -311,12 +327,6 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     {
         if (!IsHotKeysActive)
         {
-            return;
-        }
-
-        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.InspectHoveredControl, e.Key, e.Modifiers))
-        {
-            InspectHoveredAtLastPointer();
             return;
         }
 
@@ -352,6 +362,12 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         {
             ScreenshotRequested?.Invoke();
             e.Handled = true;
+            return;
+        }
+
+        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.InspectHoveredControl, e.Key, e.Modifiers))
+        {
+            InspectHoveredAtLastPointer();
         }
     }
 
@@ -475,10 +491,44 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
     private void OnRootsChanged(object? sender, EventArgs e)
     {
-        if (_lastHostTopLevel is not null && !_rootRegistry.HostTopLevels.Contains(_lastHostTopLevel))
+        var activeTopLevels = _rootRegistry.HostTopLevels;
+        var activePopupRoots = _rootRegistry.GetActivePopupRoots();
+
+        bool IsStillTracked(TopLevel? topLevel)
+        {
+            if (topLevel is null)
+            {
+                return true;
+            }
+
+            if (topLevel is PopupRoot popupRoot)
+            {
+                return activePopupRoots.Contains(popupRoot);
+            }
+
+            return activeTopLevels.Contains(topLevel);
+        }
+
+        if (_lastHostTopLevel is not null && !IsStillTracked(_lastHostTopLevel))
         {
             _lastHostTopLevel = null;
             _lastHostScreenPoint = null;
+        }
+
+        if (SelectedVisual is not null && !IsStillTracked(TopLevel.GetTopLevel(SelectedVisual)))
+        {
+            SelectedVisual = null;
+        }
+
+        if (PointerOverRoot is not null && !IsStillTracked(AvaloniaInternals.TryGetTopLevel(PointerOverRoot)))
+        {
+            PointerOverRoot = null;
+            PointerOverElement = null;
+        }
+
+        if (FocusedElement is Visual focusedVisual && !IsStillTracked(TopLevel.GetTopLevel(focusedVisual)))
+        {
+            FocusedElement = null;
         }
     }
 

@@ -301,13 +301,31 @@ internal static class AvaloniaInternals
         };
     }
 
-    public static bool MatchesKeyGesture(KeyGesture gesture, Key key, RawInputModifiers rawModifiers)
+    public static bool IsModifierKey(Key key)
     {
+        return key is Key.LeftCtrl or Key.RightCtrl
+            or Key.LeftShift or Key.RightShift
+            or Key.LeftAlt or Key.RightAlt
+            or Key.LWin or Key.RWin;
+    }
+
+    public static bool MatchesKeyGesture(KeyGesture? gesture, Key key, RawInputModifiers rawModifiers)
+    {
+        if (gesture is null)
+        {
+            return false;
+        }
+
         var modifiers = ToKeyModifiers(rawModifiers);
         if (gesture.Key == Key.None)
         {
+            if (gesture.KeyModifiers == KeyModifiers.None || !IsModifierKey(key))
+            {
+                return false;
+            }
+
             var merged = MergeModifierKey(key, modifiers);
-            return merged != KeyModifiers.None && (merged & gesture.KeyModifiers) == gesture.KeyModifiers;
+            return merged == gesture.KeyModifiers;
         }
 
         return gesture.Key == key && modifiers == gesture.KeyModifiers;

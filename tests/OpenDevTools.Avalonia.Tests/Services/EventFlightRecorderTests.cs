@@ -932,6 +932,49 @@ public class EventFlightRecorderTests
         }
     }
 
+    [Test]
+    public void EventPayloadFormatter_GuardsReentrancyAndTripsCircuitBreaker()
+    {
+        ReentrantEventArgs.ExtractDepthSeen = 0;
+        var reentrant = EventPayloadFormatter.Extract(new ReentrantEventArgs(), null);
+        Assert.That(reentrant.Summary, Is.EqualTo("ReentrantSummary"));
+        Assert.That(ReentrantEventArgs.ExtractDepthSeen, Is.EqualTo(1));
+
+        ThrowingEventArgs.CallCount = 0;
+        var first = EventPayloadFormatter.Extract(new ThrowingEventArgs(), null);
+        var second = EventPayloadFormatter.Extract(new ThrowingEventArgs(), null);
+        Assert.That(first.Summary, Is.Null);
+        Assert.That(second.Summary, Is.Null);
+        Assert.That(ThrowingEventArgs.CallCount, Is.EqualTo(1));
+    }
+
+    private sealed class ReentrantEventArgs : RoutedEventArgs
+    {
+        public static int ExtractDepthSeen;
+
+        public override string ToString()
+        {
+            var inner = EventPayloadFormatter.Extract(new ReentrantEventArgs(), null);
+            if (inner.Summary is null)
+            {
+                ExtractDepthSeen++;
+            }
+
+            return "ReentrantSummary";
+        }
+    }
+
+    private sealed class ThrowingEventArgs : RoutedEventArgs
+    {
+        public static int CallCount;
+
+        public override string ToString()
+        {
+            CallCount++;
+            throw new InvalidOperationException("Boom");
+        }
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (TrackedElementRef Ref, WeakReference Weak) CreateEphemeralTrackedRef()
     {

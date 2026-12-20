@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Avalonia.Threading;
 using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Trees;
@@ -23,9 +24,11 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     private readonly DevToolsOptions _options;
     private readonly object _saveLock = new();
+    private readonly object _writeLock = new();
     private Timer? _saveTimer;
     private bool _isLoading;
     private bool _hasPendingLocalEdits;
+    private long _editVersion;
     private bool _hasPendingSave;
     private bool _isDisposed;
     private string? _fallbackWarning;
@@ -371,13 +374,18 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     public void SaveNow()
     {
-        if (!IsPersistenceEnabled || _isDisposed)
+        if (!IsPersistenceEnabled)
         {
             return;
         }
 
         lock (_saveLock)
         {
+            if (_isDisposed)
+            {
+                return;
+            }
+
             CancelScheduledTimerLocked();
             _hasPendingSave = false;
         }
@@ -408,7 +416,13 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     public void RetryStorage()
     {
-        if (_hasPendingLocalEdits)
+        bool hasPending;
+        lock (_saveLock)
+        {
+            hasPending = _hasPendingLocalEdits;
+        }
+
+        if (hasPending)
         {
             SaveNow();
         }
@@ -430,7 +444,12 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             _isLoading = false;
         }
 
-        _hasPendingLocalEdits = true;
+        lock (_saveLock)
+        {
+            _hasPendingLocalEdits = true;
+            _editVersion++;
+        }
+
         if (IsPersistenceEnabled)
         {
             SaveNow();
@@ -439,17 +458,18 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed)
-        {
-            return;
-        }
-
-        _isDisposed = true;
-        FlushPendingSave();
         lock (_saveLock)
         {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _isDisposed = true;
             CancelScheduledTimerLocked();
         }
+
+        FlushPendingSave();
     }
 
     private void ApplyDefaultsFromOptions()
@@ -631,24 +651,39 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     private void MarkSettingChanged()
     {
-        if (_isLoading || _isDisposed)
-        {
-            return;
-        }
-
-        _hasPendingLocalEdits = true;
-        ScheduleSave();
-    }
-
-    private void ScheduleSave()
-    {
-        if (!IsPersistenceEnabled || _isDisposed)
+        if (_isLoading)
         {
             return;
         }
 
         lock (_saveLock)
         {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _hasPendingLocalEdits = true;
+            _editVersion++;
+        }
+
+        ScheduleSave();
+    }
+
+    private void ScheduleSave()
+    {
+        if (!IsPersistenceEnabled)
+        {
+            return;
+        }
+
+        lock (_saveLock)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
             _hasPendingSave = true;
             if (_saveTimer is null)
             {
@@ -669,86 +704,128 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     private void WriteSettingsToDisk()
     {
-        if (string.IsNullOrWhiteSpace(SettingsFilePath))
+        lock (_writeLock)
         {
-            SetStorageWarning("Settings file path is empty; settings cannot be saved.");
-            return;
-        }
-
-        string? tmpPath = null;
-        try
-        {
-            var directory = Path.GetDirectoryName(SettingsFilePath);
-            if (!string.IsNullOrWhiteSpace(directory))
+            if (string.IsNullOrWhiteSpace(SettingsFilePath))
             {
-                if (File.Exists(directory))
-                {
-                    SetStorageWarning($"Settings path '{directory}' is a file, not a directory; changes kept in memory only.");
-                    return;
-                }
-
-                Directory.CreateDirectory(directory);
+                SetStorageWarning("Settings file path is empty; settings cannot be saved.");
+                return;
             }
 
-            var data = new DevToolsSettingsData
+            string? tmpPath = null;
+            try
             {
-                SchemaVersion = 1,
-                Theme = Theme,
-                Density = Density,
-                AlternatingPropertyRows = AlternatingPropertyRows,
-                ShowImplementedInterfaces = ShowImplementedInterfaces,
-                PreferredTreeMode = PreferredTreeMode,
-                PreferredPropertiesMode = PreferredPropertiesMode,
-                PropertyNameColumnWidth = PropertyNameColumnWidth,
-                PropertyValueColumnWidth = PropertyValueColumnWidth,
-                ExternalEditor = ExternalEditor,
-                CustomEditorCommand = CustomEditorCommand,
-                CustomEditorArguments = CustomEditorArguments,
-                CustomEditorUrlTemplate = CustomEditorUrlTemplate,
-                EventRecorderMode = EventRecorderMode,
-                EventRecorderMaxCount = EventRecorderMaxCount,
-                EventRecorderMaxMemoryMegabytes = EventRecorderMaxMemoryMegabytes,
-                EventRecorderCaptureHighFrequency = EventRecorderCaptureHighFrequency,
-                TimelineWheelMode = TimelineWheelMode,
-                EventTimeColumnWidth = EventTimeColumnWidth,
-                EventNameColumnWidth = EventNameColumnWidth,
-                EventSourceColumnWidth = EventSourceColumnWidth,
-                EventHandledByColumnWidth = EventHandledByColumnWidth,
-                EventDurationColumnWidth = EventDurationColumnWidth,
-                IsAccelerateBannerDismissed = IsAccelerateBannerDismissed,
-            };
-
-            var json = JsonSerializer.Serialize(data, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);
-            tmpPath = $"{SettingsFilePath}.{Guid.NewGuid():N}.tmp";
-            File.WriteAllText(tmpPath, json, Encoding.UTF8);
-            File.Move(tmpPath, SettingsFilePath, overwrite: true);
-            tmpPath = null;
-
-            _hasPendingLocalEdits = false;
-            StorageWarning = _fallbackWarning;
-        }
-        catch (Exception ex)
-        {
-            if (tmpPath is not null)
-            {
-                try
+                var directory = Path.GetDirectoryName(SettingsFilePath);
+                if (!string.IsNullOrWhiteSpace(directory))
                 {
-                    File.Delete(tmpPath);
+                    if (File.Exists(directory))
+                    {
+                        SetStorageWarning($"Settings path '{directory}' is a file, not a directory; changes kept in memory only.");
+                        return;
+                    }
+
+                    Directory.CreateDirectory(directory);
                 }
-                catch
+
+                long capturedVersion;
+                DevToolsSettingsData data;
+                lock (_saveLock)
                 {
-                    // Ignore cleanup failures for temporary files.
+                    capturedVersion = _editVersion;
+                    data = new DevToolsSettingsData
+                    {
+                        SchemaVersion = 1,
+                        Theme = Theme,
+                        Density = Density,
+                        AlternatingPropertyRows = AlternatingPropertyRows,
+                        ShowImplementedInterfaces = ShowImplementedInterfaces,
+                        PreferredTreeMode = PreferredTreeMode,
+                        PreferredPropertiesMode = PreferredPropertiesMode,
+                        PropertyNameColumnWidth = PropertyNameColumnWidth,
+                        PropertyValueColumnWidth = PropertyValueColumnWidth,
+                        ExternalEditor = ExternalEditor,
+                        CustomEditorCommand = CustomEditorCommand,
+                        CustomEditorArguments = CustomEditorArguments,
+                        CustomEditorUrlTemplate = CustomEditorUrlTemplate,
+                        EventRecorderMode = EventRecorderMode,
+                        EventRecorderMaxCount = EventRecorderMaxCount,
+                        EventRecorderMaxMemoryMegabytes = EventRecorderMaxMemoryMegabytes,
+                        EventRecorderCaptureHighFrequency = EventRecorderCaptureHighFrequency,
+                        TimelineWheelMode = TimelineWheelMode,
+                        EventTimeColumnWidth = EventTimeColumnWidth,
+                        EventNameColumnWidth = EventNameColumnWidth,
+                        EventSourceColumnWidth = EventSourceColumnWidth,
+                        EventHandledByColumnWidth = EventHandledByColumnWidth,
+                        EventDurationColumnWidth = EventDurationColumnWidth,
+                        IsAccelerateBannerDismissed = IsAccelerateBannerDismissed,
+                    };
                 }
+
+                var json = JsonSerializer.Serialize(data, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);
+                tmpPath = $"{SettingsFilePath}.{Guid.NewGuid():N}.tmp";
+                File.WriteAllText(tmpPath, json, Encoding.UTF8);
+                File.Move(tmpPath, SettingsFilePath, overwrite: true);
+                tmpPath = null;
+
+                lock (_saveLock)
+                {
+                    if (_editVersion == capturedVersion)
+                    {
+                        _hasPendingLocalEdits = false;
+                    }
+                }
+
+                UpdateStorageWarning(_fallbackWarning);
             }
+            catch (Exception ex)
+            {
+                if (tmpPath is not null)
+                {
+                    try
+                    {
+                        File.Delete(tmpPath);
+                    }
+                    catch
+                    {
+                        // Ignore cleanup failures for temporary files.
+                    }
+                }
 
-            SetStorageWarning($"Could not save settings to '{SettingsFilePath}': {ex.Message}");
+                SetStorageWarning($"Could not save settings to '{SettingsFilePath}': {ex.Message}");
+            }
         }
     }
 
     private void SetStorageWarning(string message)
     {
-        StorageWarning = message;
+        UpdateStorageWarning(message);
         Trace.TraceWarning($"[OpenDevTools.Avalonia] {message}");
+    }
+
+    private void UpdateStorageWarning(string? message)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            if (!_isDisposed)
+            {
+                StorageWarning = message;
+            }
+
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            lock (_saveLock)
+            {
+                if (_isDisposed)
+                {
+                    return;
+                }
+            }
+
+            StorageWarning = message;
+        });
     }
 
     private static DevToolsThemePreference ResolveThemePreference(ThemeVariant? variant)

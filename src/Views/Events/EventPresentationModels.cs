@@ -450,6 +450,8 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
 
     public bool HasHandledBy => _entry?.HandledBy is not null;
 
+    public bool IsHandledWithoutTarget => IsHandled && !HasHandledBy;
+
     public string HandledByDescription => _entry?.HandledBy?.DisplayNameWithLiveness ?? string.Empty;
 
     public DevToolTipContent HandledByToolTip => new(

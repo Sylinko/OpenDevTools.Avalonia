@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
@@ -370,9 +371,20 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
             var checkBoxes = new List<(CheckBox Box, ulong Bits)>();
             var isUpdating = false;
 
+            static ulong ToUInt64Flags(object rawValue)
+            {
+                var rawUnderlying = Enum.GetUnderlyingType(rawValue.GetType());
+                return rawUnderlying == typeof(sbyte) ||
+                       rawUnderlying == typeof(short) ||
+                       rawUnderlying == typeof(int) ||
+                       rawUnderlying == typeof(long)
+                    ? unchecked((ulong)Convert.ToInt64(rawValue, CultureInfo.InvariantCulture))
+                    : Convert.ToUInt64(rawValue, CultureInfo.InvariantCulture);
+            }
+
             ulong ReadCurrentBits()
             {
-                return entry.Value is { } v ? Convert.ToUInt64(v) : 0UL;
+                return entry.Value is { } v ? ToUInt64Flags(v) : 0UL;
             }
 
             void SyncCheckBoxes()
@@ -402,7 +414,7 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
             var currentBits = ReadCurrentBits();
             foreach (var raw in Enum.GetValues(enumType))
             {
-                var bits = Convert.ToUInt64(raw);
+                var bits = ToUInt64Flags(raw);
                 if (bits == 0)
                 {
                     continue;

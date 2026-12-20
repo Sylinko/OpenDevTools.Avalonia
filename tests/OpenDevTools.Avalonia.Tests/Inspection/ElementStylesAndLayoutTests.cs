@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Styles;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
@@ -130,6 +132,39 @@ public class ElementStylesAndLayoutTests
             {
                 window.Close();
             }
+        });
+    }
+
+    [Test]
+    public void ElementLayoutViewModel_SupportsContentPresenterAndRecordsMutations()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var presenter = new ContentPresenter
+            {
+                Padding = new Thickness(4),
+                BorderThickness = new Thickness(1),
+            };
+            var recorder = new InMemoryPropertyMutationRecorder();
+            using var vm = new ElementLayoutViewModel(presenter, recorder);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.HasPadding, Is.True);
+                Assert.That(vm.HasBorder, Is.True);
+                Assert.That(vm.PaddingThickness, Is.EqualTo(new Thickness(4)));
+                Assert.That(vm.BorderThickness, Is.EqualTo(new Thickness(1)));
+            });
+
+            vm.PaddingThickness = new Thickness(12);
+            vm.BorderThickness = new Thickness(3);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(presenter.Padding, Is.EqualTo(new Thickness(12)));
+                Assert.That(presenter.BorderThickness, Is.EqualTo(new Thickness(3)));
+                Assert.That(recorder.Records, Has.Count.EqualTo(2));
+            });
         });
     }
 }

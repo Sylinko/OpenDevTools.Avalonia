@@ -25,6 +25,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
     private long _estimatedBytes;
     private long _totalRecordedCount;
     private long _droppedCount;
+    private long _lastPruneTicks;
     private bool _isPaused;
     private bool _isDevToolsWindowOpen;
     private bool _isDisposed;
@@ -365,12 +366,14 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     private void OnEventRaised(RoutedEvent routedEvent, object sender, RoutedEventArgs e)
     {
-        if (!IsActivelyRecording || ReferenceEquals(e, _lastIgnoredArgs))
+        if (!IsActivelyRecording)
         {
             return;
         }
 
         var nowTicks = Stopwatch.GetTimestamp();
+        object? sourceToExtract = null;
+        var needCreate = false;
 
         lock (_syncLock)
         {
@@ -379,8 +382,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
                 return;
             }
 
-            var active = FindInFlightLocked(e);
-            if (active is null)
+            if (FindInFlightLocked(e) is null)
             {
                 var sourceObj = e.Source ?? sender;
                 if (!AvaloniaInternals.IsHostEventTarget(sourceObj))
@@ -397,18 +399,41 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
                     return;
                 }
 
-                if (_inFlight.Count > StaleInFlightPruneThreshold)
+                needCreate = true;
+                sourceToExtract = sourceObj;
+            }
+        }
+
+        // Format event payload strictly outside _syncLock to prevent re-entrancy deadlocks
+        // when custom RoutedEventArgs formatters touch UI state or raise nested events.
+        var extractedPayload = needCreate
+            ? EventPayloadFormatter.Extract(e, sourceToExtract)
+            : default;
+
+        lock (_syncLock)
+        {
+            if (!_isSubscribed || !IsActivelyRecording || ReferenceEquals(e, _lastIgnoredArgs))
+            {
+                return;
+            }
+
+            var active = FindInFlightLocked(e);
+            if (active is null)
+            {
+                if (_inFlight.Count > 0 &&
+                    (_inFlight.Count > StaleInFlightPruneThreshold || nowTicks - _lastPruneTicks > StaleInFlightMaxTicks))
                 {
                     PruneStaleInFlightLocked(nowTicks);
                 }
 
+                var sourceObj = sourceToExtract ?? e.Source ?? sender;
                 active = new InFlightEvent(
                     args: e,
                     routedEvent: routedEvent,
                     startTimestamp: DateTimeOffset.UtcNow,
                     startStopwatchTicks: nowTicks,
                     source: TrackedElementRef.GetOrCreate(sourceObj),
-                    payload: EventPayloadFormatter.Extract(e, sourceObj));
+                    payload: extractedPayload);
                 _inFlight.Add(active);
             }
 
@@ -475,22 +500,22 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
                            e.Route == RoutingStrategies.Bubble ||
                            (e.Route == RoutingStrategies.Tunnel && !routedEvent.RoutingStrategies.HasFlag(RoutingStrategies.Bubble));
 
-        if (ReferenceEquals(e, _lastIgnoredArgs))
-        {
-            if (isFinalPhase)
-            {
-                _lastIgnoredArgs = null;
-            }
-
-            return;
-        }
-
         var nowTicks = Stopwatch.GetTimestamp();
         RecordedEventEntry? emittedEntry = null;
         var changeKind = EventRecorderChangeKind.Appended;
 
         lock (_syncLock)
         {
+            if (ReferenceEquals(e, _lastIgnoredArgs))
+            {
+                if (isFinalPhase)
+                {
+                    _lastIgnoredArgs = null;
+                }
+
+                return;
+            }
+
             var activeIndex = FindInFlightIndexLocked(e);
             if (activeIndex < 0)
             {
@@ -712,6 +737,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     private void PruneStaleInFlightLocked(long nowTicks)
     {
+        _lastPruneTicks = nowTicks;
         for (var i = _inFlight.Count - 1; i >= 0; i--)
         {
             if (nowTicks - _inFlight[i].LastHopStartTicks > StaleInFlightMaxTicks)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia.Media;
+using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Services.Events;
 
 namespace OpenDevTools.Avalonia.Controls.Timeline;
@@ -54,6 +55,7 @@ internal sealed class TimelineStripControl : Control
     private readonly Dictionary<uint, SolidColorBrush> _brushCache = [];
     private BucketEntry[] _buckets = [];
     private DragMode _dragMode;
+    private MouseButton _dragButton;
     private bool _didDragMove;
     private double _dragStartX;
     private long _dragAnchorTicks;
@@ -80,7 +82,7 @@ internal sealed class TimelineStripControl : Control
     {
         ClipToBounds = true;
         MinHeight = 64.0;
-        Cursor = new Cursor(StandardCursorType.Cross);
+        Cursor = DevCursors.Cross;
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
     }
 
@@ -208,13 +210,21 @@ internal sealed class TimelineStripControl : Control
         var domainStart = DomainStartTicks;
         var domainEnd = DomainEndTicks;
         var viewSpan = viewport.DurationTicks;
-        if (domainEnd <= domainStart || viewSpan <= 0)
+        var domainSpan = domainEnd - domainStart;
+        if (domainSpan <= 0 || viewSpan <= 0)
         {
             return;
         }
 
+        if (viewSpan >= domainSpan)
+        {
+            ViewportRange = null;
+            return;
+        }
+
         var deltaTicks = (long)Math.Round(viewSpan * fraction);
-        var newStart = Math.Clamp(viewport.MinTicks + deltaTicks, domainStart, domainEnd - viewSpan);
+        var maxStart = Math.Max(domainStart, domainEnd - viewSpan);
+        var newStart = Math.Clamp(viewport.MinTicks + deltaTicks, domainStart, maxStart);
         ViewportRange = new TimelineRange(newStart, newStart + viewSpan);
     }
 
@@ -595,9 +605,10 @@ internal sealed class TimelineStripControl : Control
             if (isZoomed && pos.X >= plotLeft && pos.X <= plotRight && pos.Y > RulerHeight)
             {
                 _dragMode = DragMode.PanMiddle;
+                _dragButton = MouseButton.Middle;
                 _dragStartX = pos.X;
                 _dragStartViewport = ViewportRange.GetValueOrDefault();
-                Cursor = new Cursor(StandardCursorType.SizeAll);
+                Cursor = DevCursors.SizeAll;
                 e.Pointer.Capture(this);
                 e.Handled = true;
             }
@@ -659,6 +670,7 @@ internal sealed class TimelineStripControl : Control
         if (isZoomed && pos.Y >= Bounds.Height - ScrollbarHitHeight)
         {
             _dragMode = DragMode.PanScrollbar;
+            _dragButton = MouseButton.Left;
             _dragStartX = pos.X;
             _dragStartViewport = ViewportRange.GetValueOrDefault();
             e.Pointer.Capture(this);
@@ -674,6 +686,7 @@ internal sealed class TimelineStripControl : Control
             if (Math.Abs(pos.X - xStart) <= EdgeResizeTolerancePx)
             {
                 _dragMode = DragMode.ResizeStart;
+                _dragButton = MouseButton.Left;
                 _dragAnchorTicks = sel.MaxTicks;
                 e.Pointer.Capture(this);
                 e.Handled = true;
@@ -683,6 +696,7 @@ internal sealed class TimelineStripControl : Control
             if (Math.Abs(pos.X - xEnd) <= EdgeResizeTolerancePx)
             {
                 _dragMode = DragMode.ResizeEnd;
+                _dragButton = MouseButton.Left;
                 _dragAnchorTicks = sel.MinTicks;
                 e.Pointer.Capture(this);
                 e.Handled = true;
@@ -691,6 +705,7 @@ internal sealed class TimelineStripControl : Control
         }
 
         _dragMode = DragMode.BrushCreate;
+        _dragButton = MouseButton.Left;
         _didDragMove = false;
         _dragStartX = Math.Clamp(pos.X, plotLeft, plotRight);
         e.Pointer.Capture(this);
@@ -722,17 +737,33 @@ internal sealed class TimelineStripControl : Control
                 {
                     var deltaPx = pos.X - _dragStartX;
                     var deltaTicks = (long)Math.Round(deltaPx / plotWidth * domainSpan);
+                    var rawDomainSpan = domainEnd - domainStart;
                     var span = _dragStartViewport.DurationTicks;
-                    var newStart = Math.Clamp(_dragStartViewport.MinTicks + deltaTicks, domainStart, domainEnd - span);
+                    if (rawDomainSpan <= 0 || span >= rawDomainSpan)
+                    {
+                        ViewportRange = null;
+                        break;
+                    }
+
+                    var maxStart = Math.Max(domainStart, domainEnd - span);
+                    var newStart = Math.Clamp(_dragStartViewport.MinTicks + deltaTicks, domainStart, maxStart);
                     ViewportRange = new TimelineRange(newStart, newStart + span);
                     break;
                 }
                 case DragMode.PanMiddle:
                 {
                     var deltaPx = pos.X - _dragStartX;
+                    var rawDomainSpan = domainEnd - domainStart;
                     var span = _dragStartViewport.DurationTicks;
+                    if (rawDomainSpan <= 0 || span >= rawDomainSpan)
+                    {
+                        ViewportRange = null;
+                        break;
+                    }
+
                     var deltaTicks = (long)Math.Round(-deltaPx / plotWidth * span);
-                    var newStart = Math.Clamp(_dragStartViewport.MinTicks + deltaTicks, domainStart, domainEnd - span);
+                    var maxStart = Math.Max(domainStart, domainEnd - span);
+                    var newStart = Math.Clamp(_dragStartViewport.MinTicks + deltaTicks, domainStart, maxStart);
                     ViewportRange = new TimelineRange(newStart, newStart + span);
                     break;
                 }
@@ -787,7 +818,7 @@ internal sealed class TimelineStripControl : Control
     {
         base.OnPointerReleased(e);
 
-        if (_dragMode == DragMode.None)
+        if (_dragMode == DragMode.None || e.InitialPressMouseButton != _dragButton)
         {
             return;
         }
@@ -803,6 +834,7 @@ internal sealed class TimelineStripControl : Control
         var startX = _dragStartX;
 
         _dragMode = DragMode.None;
+        _dragButton = MouseButton.None;
         _didDragMove = false;
         e.Pointer.Capture(null);
 
@@ -830,6 +862,20 @@ internal sealed class TimelineStripControl : Control
         UpdateHoverCursor(pos, plotLeft, plotRight, plotWidth, isZoomed, viewStart, Math.Max(1L, viewEnd - viewStart), lanesPlotHeight);
         InvalidateVisual();
         e.Handled = true;
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+
+        if (_dragMode != DragMode.None)
+        {
+            _dragMode = DragMode.None;
+            _dragButton = MouseButton.None;
+            _didDragMove = false;
+            Cursor = DevCursors.Cross;
+            InvalidateVisual();
+        }
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
@@ -912,19 +958,19 @@ internal sealed class TimelineStripControl : Control
     {
         if (pos.Y <= RulerHeight)
         {
-            Cursor = new Cursor(StandardCursorType.Arrow);
+            Cursor = DevCursors.Arrow;
             return;
         }
 
         if (pos.X < plotLeft && TryGetLaneAtY(pos.Y, lanesPlotHeight) is not null)
         {
-            Cursor = new Cursor(StandardCursorType.Hand);
+            Cursor = DevCursors.Hand;
             return;
         }
 
         if (isZoomed && pos.Y >= Bounds.Height - ScrollbarHitHeight && pos.X >= plotLeft && pos.X <= plotRight)
         {
-            Cursor = new Cursor(StandardCursorType.Hand);
+            Cursor = DevCursors.Hand;
             return;
         }
 
@@ -934,12 +980,12 @@ internal sealed class TimelineStripControl : Control
             var xEnd = MapTicksToXUnclamped(sel.MaxTicks, viewStart, viewSpan, plotLeft, plotWidth);
             if (Math.Abs(pos.X - xStart) <= EdgeResizeTolerancePx || Math.Abs(pos.X - xEnd) <= EdgeResizeTolerancePx)
             {
-                Cursor = new Cursor(StandardCursorType.SizeWestEast);
+                Cursor = DevCursors.SizeWestEast;
                 return;
             }
         }
 
-        Cursor = new Cursor(StandardCursorType.Cross);
+        Cursor = DevCursors.Cross;
     }
 
     private void UpdateLaneLegendToolTip(object? tip)

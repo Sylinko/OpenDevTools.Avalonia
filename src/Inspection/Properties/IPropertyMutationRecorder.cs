@@ -2,8 +2,6 @@ namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 internal interface IPropertyMutationRecorder
 {
-    IReadOnlyList<PropertyMutationRecord> Records { get; }
-
     event EventHandler<PropertyMutationRecord>? MutationRecorded;
 
     event EventHandler? EntriesChanged;
@@ -57,8 +55,6 @@ internal sealed class InMemoryPropertyMutationRecorder : IPropertyMutationRecord
 internal sealed class NullPropertyMutationRecorder : IPropertyMutationRecorder
 {
     public static readonly NullPropertyMutationRecorder Instance = new();
-
-    public IReadOnlyList<PropertyMutationRecord> Records => [];
 
     public event EventHandler<PropertyMutationRecord>? MutationRecorded
     {

@@ -4,18 +4,26 @@ namespace OpenDevTools.Avalonia.Common;
 
 internal sealed class CompositeDisposable : IDisposable
 {
+    private readonly object _sync = new();
     private readonly List<IDisposable> _items = [];
     private bool _isDisposed;
 
     public void Add(IDisposable item)
     {
-        if (_isDisposed)
+        bool disposeImmediately;
+        lock (_sync)
         {
-            item.Dispose();
-            return;
+            disposeImmediately = _isDisposed;
+            if (!disposeImmediately)
+            {
+                _items.Add(item);
+            }
         }
 
-        _items.Add(item);
+        if (disposeImmediately)
+        {
+            item.Dispose();
+        }
     }
 
     public void Add(Action onDispose)
@@ -37,17 +45,41 @@ internal sealed class CompositeDisposable : IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed)
+        IDisposable[] itemsToDispose;
+        lock (_sync)
         {
-            return;
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _isDisposed = true;
+            itemsToDispose = [.. _items];
+            _items.Clear();
         }
 
-        _isDisposed = true;
-        for (var i = _items.Count - 1; i >= 0; i--)
+        List<Exception>? exceptions = null;
+        for (var i = itemsToDispose.Length - 1; i >= 0; i--)
         {
-            _items[i].Dispose();
+            try
+            {
+                itemsToDispose[i].Dispose();
+            }
+            catch (Exception ex)
+            {
+                exceptions ??= [];
+                exceptions.Add(ex);
+            }
         }
 
-        _items.Clear();
+        if (exceptions is { Count: 1 })
+        {
+            throw exceptions[0];
+        }
+
+        if (exceptions is { Count: > 1 })
+        {
+            throw new AggregateException(exceptions);
+        }
     }
 }

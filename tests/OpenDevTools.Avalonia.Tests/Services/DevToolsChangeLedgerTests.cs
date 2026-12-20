@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -519,6 +520,64 @@ public class DevToolsChangeLedgerTests
                 hostWindow.Close();
             }
         });
+    }
+
+    [Test]
+    public void ChangeLedger_DoesNotKeepDeadTargetsAliveAndKeepsDistinctCollectionAdds()
+    {
+        var ledger = new DevToolsChangeLedger(new CompositeSourceLocator([]));
+
+        var list = new List<string>();
+        ledger.RecordMutation(new PropertyMutationRecord(
+            Target: list,
+            PropertyPath: "Items",
+            PropertyName: "Items",
+            AvaloniaProperty: null,
+            OldValue: null,
+            NewValue: "first",
+            Timestamp: DateTimeOffset.UtcNow,
+            EntryKind: PropertyEntryKind.CollectionItem,
+            MutationKind: PropertyMutationKind.CollectionAdd));
+
+        ledger.RecordMutation(new PropertyMutationRecord(
+            Target: list,
+            PropertyPath: "Items",
+            PropertyName: "Items",
+            AvaloniaProperty: null,
+            OldValue: null,
+            NewValue: "second",
+            Timestamp: DateTimeOffset.UtcNow,
+            EntryKind: PropertyEntryKind.CollectionItem,
+            MutationKind: PropertyMutationKind.CollectionAdd));
+
+        Assert.That(ledger.Entries, Has.Count.EqualTo(2));
+
+        var weakTarget = RecordTemporaryTarget(ledger);
+        for (var i = 0; i < 3; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.That(weakTarget.TryGetTarget(out _), Is.False);
+        ledger.PruneDeadTargets();
+        Assert.That(ledger.Entries, Has.Count.EqualTo(2));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference<object> RecordTemporaryTarget(DevToolsChangeLedger ledger)
+    {
+        var temp = new object();
+        ledger.RecordMutation(new PropertyMutationRecord(
+            Target: temp,
+            PropertyPath: "TempProp",
+            PropertyName: "TempProp",
+            AvaloniaProperty: null,
+            OldValue: 1,
+            NewValue: 2,
+            Timestamp: DateTimeOffset.UtcNow,
+            EntryKind: PropertyEntryKind.ClrProperty));
+        return new WeakReference<object>(temp);
     }
 
     private sealed class FakeSourceLocator(Func<object, SourceLocation?> locate) : ISourceLocator

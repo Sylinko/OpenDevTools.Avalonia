@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using OpenDevTools.Avalonia.Screenshots;
 
 namespace OpenDevTools.Avalonia;
@@ -62,11 +61,6 @@ public class DevToolsOptions
     /// Gets or sets the initial theme variant for the DevTools window.
     /// </summary>
     public ThemeVariant? ThemeVariant { get; set; }
-
-    /// <summary>
-    /// Gets or sets the brush used to highlight the currently focused control.
-    /// </summary>
-    public IBrush? FocusHighlighterBrush { get; set; }
 
     /// <summary>
     /// Gets or initializes the kind of diagnostic view shown when DevTools opens.

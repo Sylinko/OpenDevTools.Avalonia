@@ -8,24 +8,12 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
 {
     private readonly ISourceLocator _sourceLocator;
     private readonly object _sync = new();
-    private readonly List<PropertyMutationRecord> _records = [];
     private readonly List<ChangeEntry> _entries = [];
-    private bool _isReverting;
+    private int _revertDepth;
 
     public DevToolsChangeLedger(ISourceLocator sourceLocator)
     {
         _sourceLocator = sourceLocator ?? throw new ArgumentNullException(nameof(sourceLocator));
-    }
-
-    public IReadOnlyList<PropertyMutationRecord> Records
-    {
-        get
-        {
-            lock (_sync)
-            {
-                return [.. _records];
-            }
-        }
     }
 
     public IReadOnlyList<ChangeEntry> Entries
@@ -78,18 +66,19 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
 
     public void RecordMutation(PropertyMutationRecord record)
     {
-        if (_isReverting)
-        {
-            return;
-        }
-
         bool entriesChanged;
+        Action? postLockApply;
         lock (_sync)
         {
-            _records.Add(record);
-            entriesChanged = ApplyRecordToEntriesLocked(record);
+            if (_revertDepth > 0)
+            {
+                return;
+            }
+
+            (entriesChanged, postLockApply) = ApplyRecordToEntriesLocked(record);
         }
 
+        postLockApply?.Invoke();
         MutationRecorded?.Invoke(this, record);
         if (entriesChanged)
         {
@@ -184,20 +173,24 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
             return;
         }
 
-        var changed = false;
+        var toUpdate = new List<ChangeEntry>();
         lock (_sync)
         {
             foreach (var entry in _entries)
             {
                 if (ids.Contains(entry.Id) && entry.Status != ChangeEntryStatus.Applied)
                 {
-                    entry.Status = ChangeEntryStatus.Applied;
-                    changed = true;
+                    toUpdate.Add(entry);
                 }
             }
         }
 
-        if (changed)
+        foreach (var entry in toUpdate)
+        {
+            entry.Status = ChangeEntryStatus.Applied;
+        }
+
+        if (toUpdate.Count > 0)
         {
             NotifyEntriesChanged();
         }
@@ -211,20 +204,24 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
             return;
         }
 
-        var changed = false;
+        var toUpdate = new List<ChangeEntry>();
         lock (_sync)
         {
             foreach (var entry in _entries)
             {
                 if (ids.Contains(entry.Id) && entry.Status != ChangeEntryStatus.Pending)
                 {
-                    entry.Status = ChangeEntryStatus.Pending;
-                    changed = true;
+                    toUpdate.Add(entry);
                 }
             }
         }
 
-        if (changed)
+        foreach (var entry in toUpdate)
+        {
+            entry.Status = ChangeEntryStatus.Pending;
+        }
+
+        if (toUpdate.Count > 0)
         {
             NotifyEntriesChanged();
         }
@@ -295,7 +292,11 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
             return false;
         }
 
-        _isReverting = true;
+        lock (_sync)
+        {
+            _revertDepth++;
+        }
+
         try
         {
             if (entry.IsStyleClassChange && target is StyledElement styledElement)
@@ -349,11 +350,14 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
         }
         finally
         {
-            _isReverting = false;
+            lock (_sync)
+            {
+                _revertDepth--;
+            }
         }
     }
 
-    private bool ApplyRecordToEntriesLocked(PropertyMutationRecord record)
+    private (bool EntriesChanged, Action? PostLockApply) ApplyRecordToEntriesLocked(PropertyMutationRecord record)
     {
         var isStyleClass = record.MutationKind is PropertyMutationKind.StyleClassAdd or PropertyMutationKind.StyleClassRemove;
         var existingIndex = FindEntryIndexLocked(record, isStyleClass);
@@ -361,43 +365,46 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
         if (existingIndex >= 0)
         {
             var existing = _entries[existingIndex];
-            existing.LastModifiedAt = record.Timestamp;
-            existing.LastMutationKind = record.MutationKind;
-            existing.Status = ChangeEntryStatus.Pending;
+            var timestamp = record.Timestamp;
+            var mutationKind = record.MutationKind;
 
             if (existing.IsStyleClassChange)
             {
-                existing.CurrentClassPresent = record.MutationKind == PropertyMutationKind.StyleClassAdd;
-                if (existing.CurrentClassPresent == existing.OriginalClassPresent)
+                var nextClassPresent = mutationKind == PropertyMutationKind.StyleClassAdd;
+                if (nextClassPresent == existing.OriginalClassPresent)
                 {
                     _entries.RemoveAt(existingIndex);
                 }
 
-                return true;
+                return (true, () =>
+                {
+                    existing.LastModifiedAt = timestamp;
+                    existing.LastMutationKind = mutationKind;
+                    existing.Status = ChangeEntryStatus.Pending;
+                    existing.CurrentClassPresent = nextClassPresent;
+                });
             }
 
-            if (record.MutationKind == PropertyMutationKind.ClearValue)
-            {
-                existing.IsCleared = true;
-                existing.CurrentValue = record.NewValue;
-            }
-            else
-            {
-                existing.IsCleared = false;
-                existing.CurrentValue = record.NewValue;
-            }
-
-            if (HasReturnedToBaseline(existing))
+            var nextIsCleared = mutationKind == PropertyMutationKind.ClearValue;
+            var nextValue = record.NewValue;
+            if (HasReturnedToBaseline(existing, nextIsCleared, nextValue))
             {
                 _entries.RemoveAt(existingIndex);
             }
 
-            return true;
+            return (true, () =>
+            {
+                existing.LastModifiedAt = timestamp;
+                existing.LastMutationKind = mutationKind;
+                existing.Status = ChangeEntryStatus.Pending;
+                existing.IsCleared = nextIsCleared;
+                existing.CurrentValue = nextValue;
+            });
         }
 
         if (IsNoOpRecord(record, isStyleClass))
         {
-            return false;
+            return (false, null);
         }
 
         var rootTarget = record.RootTarget ?? record.Target;
@@ -434,11 +441,22 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
             context);
 
         _entries.Add(entry);
-        return true;
+        return (true, null);
     }
 
     private int FindEntryIndexLocked(PropertyMutationRecord record, bool isStyleClass)
     {
+        // Structural collection/dictionary mutations are kept as distinct entries
+        // so consecutive additions, removals, or moves do not overwrite each other.
+        if (record.MutationKind is PropertyMutationKind.CollectionAdd or
+            PropertyMutationKind.CollectionRemove or
+            PropertyMutationKind.CollectionMove or
+            PropertyMutationKind.DictionaryAdd or
+            PropertyMutationKind.DictionaryRemove)
+        {
+            return -1;
+        }
+
         for (var i = 0; i < _entries.Count; i++)
         {
             var entry = _entries[i];
@@ -465,22 +483,6 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
             if (record.AvaloniaProperty is not null)
             {
                 if (ReferenceEquals(entry.AvaloniaProperty, record.AvaloniaProperty))
-                {
-                    return i;
-                }
-
-                continue;
-            }
-
-            if (record.MutationKind is PropertyMutationKind.CollectionAdd or
-                PropertyMutationKind.CollectionRemove or
-                PropertyMutationKind.CollectionMove or
-                PropertyMutationKind.DictionaryAdd or
-                PropertyMutationKind.DictionaryRemove)
-            {
-                if (entry.EntryKind == record.EntryKind &&
-                    entry.LastMutationKind == record.MutationKind &&
-                    string.Equals(entry.PropertyPath, record.PropertyPath, StringComparison.Ordinal))
                 {
                     return i;
                 }
@@ -564,16 +566,16 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
         return ValuesEqual(record.OldValue, record.NewValue);
     }
 
-    private static bool HasReturnedToBaseline(ChangeEntry entry)
+    private static bool HasReturnedToBaseline(ChangeEntry entry, bool isCleared, object? currentValue)
     {
         if (entry.AvaloniaProperty is { IsDirect: false })
         {
-            if (!entry.OriginallyHadLocalValue && entry.IsCleared)
+            if (!entry.OriginallyHadLocalValue && isCleared)
             {
                 return true;
             }
 
-            if (entry.OriginallyHadLocalValue && !entry.IsCleared && ValuesEqual(entry.CurrentValue, entry.OriginalValue))
+            if (entry.OriginallyHadLocalValue && !isCleared && ValuesEqual(currentValue, entry.OriginalValue))
             {
                 return true;
             }
@@ -583,9 +585,10 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
 
         if (entry.AvaloniaProperty is { IsDirect: true } ||
             entry.ClrProperty is not null ||
-            entry.ClrField is not null)
+            entry.ClrField is not null ||
+            entry.EntryKind is PropertyEntryKind.CollectionItem or PropertyEntryKind.DictionaryEntry)
         {
-            return ValuesEqual(entry.CurrentValue, entry.OriginalValue);
+            return ValuesEqual(currentValue, entry.OriginalValue);
         }
 
         return false;

@@ -24,39 +24,52 @@ internal sealed class DevToolsSession : IDisposable
         var realGlobalClock = AvaloniaInternals.GetGlobalClock()
             ?? throw new InvalidOperationException("IGlobalClock is not registered on AvaloniaLocator. AttachDevTools must be called after framework initialization.");
 
-        ClockService = new ControllableClockService(realGlobalClock, registerAsGlobal: true);
-        Settings = new DevToolsSettingsService(Options);
-        RootRegistry = new DevToolsRootRegistry(Application);
-        EventRecorder = new EventFlightRecorderService(Settings, Options.EventRecorder, RootRegistry);
-        PopupFreezeService = new PopupFreezeService(RootRegistry);
-        SourceLocator = new CompositeSourceLocator([new XamlSourceInfoLocator(), new PdbTypeSourceLocator()]);
-        ChangeLedger = new DevToolsChangeLedger(SourceLocator);
-        XamlValueSerializer = new DefaultXamlValueSerializer();
-        SourceSnippetReader = new SourceSnippetReader();
-        ChangeExportService = new ChangeExportService(XamlValueSerializer, SourceSnippetReader);
-        SourceNavigationService = new SourceNavigationService(Options, Settings);
-        PickerService = new ElementPickerService(RootRegistry, ClockService, PopupFreezeService, SourceLocator, Options.HotKeys);
-
-        _disposables.Add(PickerService);
-        _disposables.Add(PopupFreezeService);
-        _disposables.Add(EventRecorder);
-        _disposables.Add(RootRegistry);
-        _disposables.Add(Settings);
-        _disposables.Add(ClockService);
-
-        if (AvaloniaInternals.GetInputManager() is { } inputManager)
+        try
         {
-            _disposables.Add(inputManager.PreProcess.Subscribe(OnInputPreProcess));
-        }
+            ClockService = new ControllableClockService(realGlobalClock, registerAsGlobal: true);
+            _disposables.Add(ClockService);
 
-        if (Application.ApplicationLifetime is IControlledApplicationLifetime controlled)
+            Settings = new DevToolsSettingsService(Options);
+            _disposables.Add(Settings);
+
+            RootRegistry = new DevToolsRootRegistry(Application);
+            _disposables.Add(RootRegistry);
+
+            EventRecorder = new EventFlightRecorderService(Settings, Options.EventRecorder, RootRegistry);
+            _disposables.Add(EventRecorder);
+
+            PopupFreezeService = new PopupFreezeService(RootRegistry);
+            _disposables.Add(PopupFreezeService);
+
+            SourceLocator = new CompositeSourceLocator([new XamlSourceInfoLocator(), new PdbTypeSourceLocator()]);
+            ChangeLedger = new DevToolsChangeLedger(SourceLocator);
+            XamlValueSerializer = new DefaultXamlValueSerializer();
+            SourceSnippetReader = new SourceSnippetReader();
+            ChangeExportService = new ChangeExportService(XamlValueSerializer, SourceSnippetReader);
+            SourceNavigationService = new SourceNavigationService(Options, Settings);
+
+            PickerService = new ElementPickerService(RootRegistry, ClockService, PopupFreezeService, SourceLocator, Options.HotKeys);
+            _disposables.Add(PickerService);
+
+            if (AvaloniaInternals.GetInputManager() is { } inputManager)
+            {
+                _disposables.Add(inputManager.PreProcess.Subscribe(OnInputPreProcess));
+            }
+
+            if (Application.ApplicationLifetime is IControlledApplicationLifetime controlled)
+            {
+                controlled.Exit += OnApplicationExit;
+                _disposables.Add(new ActionDisposable(() => controlled.Exit -= OnApplicationExit));
+            }
+
+            PickerService.ScreenshotRequested += OnScreenshotRequested;
+            _disposables.Add(new ActionDisposable(() => PickerService.ScreenshotRequested -= OnScreenshotRequested));
+        }
+        catch
         {
-            controlled.Exit += OnApplicationExit;
-            _disposables.Add(new ActionDisposable(() => controlled.Exit -= OnApplicationExit));
+            Dispose();
+            throw;
         }
-
-        PickerService.ScreenshotRequested += OnScreenshotRequested;
-        _disposables.Add(new ActionDisposable(() => PickerService.ScreenshotRequested -= OnScreenshotRequested));
     }
 
     public Application Application { get; }
@@ -93,7 +106,7 @@ internal sealed class DevToolsSession : IDisposable
 
     public ElementPickerService PickerService { get; }
 
-    public void ShowOrActivate()
+    public void ShowOrActivate(DevToolsViewKind? initialView = null)
     {
         if (_isDisposed)
         {
@@ -102,6 +115,11 @@ internal sealed class DevToolsSession : IDisposable
 
         if (_window is { } existingWindow)
         {
+            if (initialView is { } view)
+            {
+                existingWindow.ViewModel.SelectView(view);
+            }
+
             EventRecorder.SetDevToolsWindowOpen(true);
             PickerService.IsHotKeysActive = true;
             existingWindow.Activate();
@@ -114,6 +132,11 @@ internal sealed class DevToolsSession : IDisposable
             Width = Options.Size.Width,
             Height = Options.Size.Height,
         };
+
+        if (initialView is { } launchView)
+        {
+            window.ViewModel.SelectView(launchView);
+        }
 
         window.Closed += OnWindowClosed;
         _window = window;
@@ -132,9 +155,12 @@ internal sealed class DevToolsSession : IDisposable
         }
 
         _isDisposed = true;
-        EventRecorder.SetDevToolsWindowOpen(false);
-        PickerService.IsHotKeysActive = false;
-        PickerService.IsPicking = false;
+        EventRecorder?.SetDevToolsWindowOpen(false);
+        if (PickerService is not null)
+        {
+            PickerService.IsHotKeysActive = false;
+            PickerService.IsPicking = false;
+        }
 
         if (_window is { } window)
         {
@@ -148,7 +174,7 @@ internal sealed class DevToolsSession : IDisposable
 
     private void OnInputPreProcess(RawInputEventArgs e)
     {
-        if (_isDisposed || e is not RawKeyEventArgs { Type: RawKeyEventType.KeyUp } keyArgs)
+        if (_isDisposed || e.Handled || e is not RawKeyEventArgs { Type: RawKeyEventType.KeyUp } keyArgs)
         {
             return;
         }

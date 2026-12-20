@@ -2,25 +2,31 @@ using System.Windows.Input;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
 namespace OpenDevTools.Avalonia.Inspection.Styles;
 
 internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
 {
     private readonly Visual _visual;
+    private readonly IPropertyMutationRecorder? _mutationRecorder;
+    private readonly AvaloniaProperty<Thickness>? _borderProperty;
+    private readonly AvaloniaProperty<Thickness>? _paddingProperty;
     private string? _widthConstraint;
     private string? _heightConstraint;
     private bool _isUpdatingFromControl;
     private bool _isDisposed;
 
-    public ElementLayoutViewModel(Visual visual)
+    public ElementLayoutViewModel(Visual visual, IPropertyMutationRecorder? mutationRecorder = null)
     {
         _visual = visual ?? throw new ArgumentNullException(nameof(visual));
+        _mutationRecorder = mutationRecorder;
 
-        HasPadding = AvaloniaPropertyRegistry.Instance.IsRegistered(visual, Decorator.PaddingProperty) ||
-            AvaloniaPropertyRegistry.Instance.IsRegistered(visual, TemplatedControl.PaddingProperty);
-        HasBorder = AvaloniaPropertyRegistry.Instance.IsRegistered(visual, Border.BorderThicknessProperty) ||
-            AvaloniaPropertyRegistry.Instance.IsRegistered(visual, TemplatedControl.BorderThicknessProperty);
+        _paddingProperty = ResolveThicknessProperty(visual, Decorator.PaddingProperty, TemplatedControl.PaddingProperty, TextBlock.PaddingProperty);
+        _borderProperty = ResolveThicknessProperty(visual, Border.BorderThicknessProperty, TemplatedControl.BorderThicknessProperty);
+
+        HasPadding = _paddingProperty is not null;
+        HasBorder = _borderProperty is not null;
 
         SetHorizontalAlignmentCommand = new RelayCommand<HorizontalAlignment>(alignment => HorizontalAlignment = alignment);
         SetVerticalAlignmentCommand = new RelayCommand<VerticalAlignment>(alignment => VerticalAlignment = alignment);
@@ -38,9 +44,9 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (SetProperty(ref field, value) && !_isUpdatingFromControl && _visual is Layoutable layoutable)
+            if (SetProperty(ref field, value) && !_isUpdatingFromControl && _visual is Layoutable)
             {
-                layoutable.SetCurrentValue(Layoutable.MarginProperty, value);
+                ApplyLayoutProperty(Layoutable.MarginProperty, value);
             }
         }
     }
@@ -50,19 +56,12 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (!SetProperty(ref field, value) || _isUpdatingFromControl)
+            if (!SetProperty(ref field, value) || _isUpdatingFromControl || _borderProperty is null)
             {
                 return;
             }
 
-            if (_visual is Border border)
-            {
-                border.SetCurrentValue(Border.BorderThicknessProperty, value);
-            }
-            else if (_visual is TemplatedControl templated)
-            {
-                templated.SetCurrentValue(TemplatedControl.BorderThicknessProperty, value);
-            }
+            ApplyLayoutProperty(_borderProperty, value);
         }
     }
 
@@ -71,19 +70,12 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (!SetProperty(ref field, value) || _isUpdatingFromControl)
+            if (!SetProperty(ref field, value) || _isUpdatingFromControl || _paddingProperty is null)
             {
                 return;
             }
 
-            if (_visual is Decorator decorator)
-            {
-                decorator.SetCurrentValue(Decorator.PaddingProperty, value);
-            }
-            else if (_visual is TemplatedControl templated)
-            {
-                templated.SetCurrentValue(TemplatedControl.PaddingProperty, value);
-            }
+            ApplyLayoutProperty(_paddingProperty, value);
         }
     }
 
@@ -134,9 +126,9 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref field, value))
             {
-                if (!_isUpdatingFromControl && _visual is Layoutable layoutable)
+                if (!_isUpdatingFromControl && _visual is Layoutable)
                 {
-                    layoutable.SetCurrentValue(Layoutable.HorizontalAlignmentProperty, value);
+                    ApplyLayoutProperty(Layoutable.HorizontalAlignmentProperty, value);
                 }
 
                 RaiseHorizontalFlags();
@@ -159,9 +151,9 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref field, value))
             {
-                if (!_isUpdatingFromControl && _visual is Layoutable layoutable)
+                if (!_isUpdatingFromControl && _visual is Layoutable)
                 {
-                    layoutable.SetCurrentValue(Layoutable.VerticalAlignmentProperty, value);
+                    ApplyLayoutProperty(Layoutable.VerticalAlignmentProperty, value);
                 }
 
                 RaiseVerticalFlags();
@@ -259,19 +251,12 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
                 HeightConstraint = FormatConstraint(layoutable.MinHeight, layoutable.Height, layoutable.MaxHeight);
             }
 
-            BorderThickness = _visual switch
-            {
-                Border border => border.BorderThickness,
-                TemplatedControl templated => templated.BorderThickness,
-                _ => default,
-            };
-
-            PaddingThickness = _visual switch
-            {
-                Decorator decorator => decorator.Padding,
-                TemplatedControl templated => templated.Padding,
-                _ => default,
-            };
+            BorderThickness = _borderProperty is not null && _visual.GetValue(_borderProperty) is Thickness borderValue
+                ? borderValue
+                : default;
+            PaddingThickness = _paddingProperty is not null && _visual.GetValue(_paddingProperty) is Thickness paddingValue
+                ? paddingValue
+                : default;
 
             var bounds = _visual.Bounds;
             WidthText = $"{bounds.Width:0.##}";
@@ -306,6 +291,44 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         RaisePropertyChanged(nameof(IsVCenter));
         RaisePropertyChanged(nameof(IsVBottom));
         RaisePropertyChanged(nameof(IsVStretch));
+    }
+
+    private void ApplyLayoutProperty<T>(AvaloniaProperty<T> property, T value)
+    {
+        var diagnostic = _visual.GetDiagnostic(property);
+        var oldValue = ReferenceEquals(diagnostic.Value, AvaloniaProperty.UnsetValue) ? null : diagnostic.Value;
+        var hadLocalValue = diagnostic.Priority == BindingPriority.LocalValue;
+
+        _visual.SetCurrentValue(property, value);
+
+        _mutationRecorder?.RecordMutation(new PropertyMutationRecord(
+            Target: _visual,
+            PropertyPath: property.Name,
+            PropertyName: property.Name,
+            AvaloniaProperty: property,
+            OldValue: oldValue,
+            NewValue: value,
+            Timestamp: DateTimeOffset.UtcNow,
+            RootTarget: _visual,
+            EntryKind: PropertyEntryKind.Avalonia,
+            MutationKind: PropertyMutationKind.SetValue,
+            OldPriority: diagnostic.Priority,
+            HadLocalValue: hadLocalValue));
+    }
+
+    private static AvaloniaProperty<Thickness>? ResolveThicknessProperty(
+        AvaloniaObject target,
+        params AvaloniaProperty<Thickness>[] candidates)
+    {
+        foreach (var candidate in candidates)
+        {
+            if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     private static string? FormatConstraint(double min, double explicitValue, double max)

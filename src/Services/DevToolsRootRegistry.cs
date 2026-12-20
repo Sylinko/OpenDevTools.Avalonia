@@ -198,7 +198,7 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
             return;
         }
 
-        foreach (var activeRegistry in ActiveRegistries)
+        foreach (var activeRegistry in ActiveRegistries.ToArray())
         {
             activeRegistry._trackedWindows.Add(window);
             activeRegistry.RefreshHostTopLevels();
@@ -212,7 +212,7 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
             return;
         }
 
-        foreach (var activeRegistry in ActiveRegistries)
+        foreach (var activeRegistry in ActiveRegistries.ToArray())
         {
             activeRegistry._trackedWindows.Remove(window);
             activeRegistry.RefreshHostTopLevels();

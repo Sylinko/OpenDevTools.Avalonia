@@ -101,6 +101,39 @@ public class ControllableClockServiceTests
         });
     }
 
+    [Test]
+    public void IgnoresNonFiniteSpeedAndCompletesObserversOnDispose()
+    {
+        var realClock = new ManualGlobalClock();
+        var clock = new ControllableClockService(realClock, registerAsGlobal: false);
+        var observer = new CompletionTrackingObserver();
+        using var sub = clock.Subscribe(observer);
+
+        clock.SpeedScale = 2.0;
+        clock.SpeedScale = double.NaN;
+        clock.SpeedScale = double.PositiveInfinity;
+        clock.SpeedScale = double.NegativeInfinity;
+        Assert.That(clock.SpeedScale, Is.EqualTo(2.0));
+
+        clock.Dispose();
+        Assert.That(observer.Completed, Is.True);
+    }
+
+    private sealed class CompletionTrackingObserver : IObserver<TimeSpan>
+    {
+        public bool Completed { get; private set; }
+
+        public void OnCompleted() => Completed = true;
+
+        public void OnError(Exception error)
+        {
+        }
+
+        public void OnNext(TimeSpan value)
+        {
+        }
+    }
+
     private sealed class ManualGlobalClock : IGlobalClock
     {
         private readonly List<IObserver<TimeSpan>> _observers = [];

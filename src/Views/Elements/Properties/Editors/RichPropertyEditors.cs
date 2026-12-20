@@ -803,9 +803,6 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
     private static readonly object DefaultSentinel = new();
     private static readonly object CustomSentinel = new();
 
-    private static readonly Dictionary<StandardCursorType, Cursor> StandardCursorCache =
-        Enum.GetValues<StandardCursorType>().ToDictionary(static t => t, static t => new Cursor(t));
-
     public int Priority => 65;
 
     public bool CanEdit(PropertyEntry entry)
@@ -840,7 +837,7 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
             {
                 var rowCursor = item switch
                 {
-                    StandardCursorType standardType => StandardCursorCache[standardType],
+                    StandardCursorType standardType => DevCursors.Get(standardType),
                     _ when ReferenceEquals(item, CustomSentinel) => preservedCustomCursor ?? Cursor.Default,
                     _ => Cursor.Default,
                 };
@@ -956,7 +953,7 @@ internal sealed class CursorPropertyEditorProvider : IPropertyEditorProvider
                 ? null
                 : ReferenceEquals(selected, CustomSentinel)
                     ? preservedCustomCursor
-                    : StandardCursorCache[(StandardCursorType)selected];
+                    : DevCursors.Get((StandardCursorType)selected);
             var (ok, err) = context.CommitValue(nextCursor);
             InlineEditorLifecycle.ApplyErrorTooltip(combo, err);
             if (!ok)

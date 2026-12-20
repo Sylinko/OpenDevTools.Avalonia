@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
+using Avalonia.Threading;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
@@ -537,5 +538,203 @@ public class EditorReversibilityTests
                 hostWindow.Close();
             }
         });
+    }
+
+    [Test]
+    public void BrushTransformEasingEditors_PreserveStateAndRevertCleanly()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var target = new EditorTarget();
+            var originalGroup = target.Group;
+            var originalGroupCount = originalGroup.Children.Count;
+            var originalSpline = target.Spline;
+            var originalX1 = originalSpline.X1;
+
+            var registry = PropertyEditorRegistry.CreateDefault();
+            using var explorer = new PropertiesExplorerViewModel(
+                target,
+                "EditorTarget",
+                registry,
+                NullPropertyMutationRecorder.Instance,
+                [],
+                () => false);
+            var pane = explorer.NavigationFrames[0];
+
+            // Brush invalid point/scalar parse leaves previous values intact.
+            var brushEntry = pane.VisibleEntries.First(e => e.Name == nameof(EditorTarget.Brush));
+            var brushVm = new BrushEditorViewModel(CreateContext(brushEntry, explorer));
+            var expectedStart = brushVm.StartPointText;
+            Assert.That(brushVm.ApplyStartPoint("not-a-point"), Is.False);
+            Assert.That(brushVm.StartPointText, Is.EqualTo(expectedStart));
+
+            var radialEntry = pane.VisibleEntries.First(e => e.Name == nameof(EditorTarget.RadialBrush));
+            var radialVm = new BrushEditorViewModel(CreateContext(radialEntry, explorer));
+            var expectedRadius = radialVm.RadiusXText;
+            Assert.That(radialVm.ApplyRadiusX("bad"), Is.False);
+            Assert.That(radialVm.RadiusXText, Is.EqualTo(expectedRadius));
+
+            // TransformGroup add + Revert keeps original instance untouched.
+            var groupEntry = pane.VisibleEntries.First(e => e.Name == nameof(EditorTarget.Group));
+            var transformVm = new TransformEditorViewModel(CreateContext(groupEntry, explorer));
+            transformVm.AddGroupChildCommand.Execute("Translate");
+            Assert.That(target.Group.Children, Has.Count.EqualTo(originalGroupCount + 1));
+            Assert.That(originalGroup.Children, Has.Count.EqualTo(originalGroupCount));
+            transformVm.Session.Revert();
+            Assert.That(target.Group, Is.SameAs(originalGroup));
+            Assert.That(target.Group.Children, Has.Count.EqualTo(originalGroupCount));
+
+            // SplineEasing edit + Revert keeps original instance untouched.
+            var splineEntry = pane.VisibleEntries.First(e => e.Name == nameof(EditorTarget.Spline));
+            var easingVm = new EasingEditorViewModel(CreateContext(splineEntry, explorer));
+            easingVm.X1 = 0.85;
+            Assert.That(target.Spline.X1, Is.EqualTo(0.85).Within(0.0001));
+            Assert.That(originalSpline.X1, Is.EqualTo(originalX1).Within(0.0001));
+            easingVm.Session.Revert();
+            Assert.That(target.Spline, Is.SameAs(originalSpline));
+            Assert.That(target.Spline.X1, Is.EqualTo(originalX1).Within(0.0001));
+        });
+    }
+
+    [Test]
+    public void FlyoutEditors_OpeningWithoutUserInteraction_DoesNotRecordSpuriousChanges()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var target = new FlyoutMountTarget();
+            var recorder = new InMemoryPropertyMutationRecorder();
+            var registry = PropertyEditorRegistry.CreateDefault();
+            using var explorer = new PropertiesExplorerViewModel(
+                target,
+                "FlyoutMountTarget",
+                registry,
+                recorder,
+                [],
+                () => false);
+            var pane = explorer.NavigationFrames[0];
+
+            var propertyNames = new[]
+            {
+                nameof(FlyoutMountTarget.SolidBrush),
+                nameof(FlyoutMountTarget.LinearBrush),
+                nameof(FlyoutMountTarget.RadialBrush),
+                nameof(FlyoutMountTarget.ConicBrush),
+                nameof(FlyoutMountTarget.NullBrush),
+                nameof(FlyoutMountTarget.Rotate),
+                nameof(FlyoutMountTarget.Group),
+                nameof(FlyoutMountTarget.Blur),
+                nameof(FlyoutMountTarget.Spline),
+            };
+
+            foreach (var name in propertyNames)
+            {
+                var entry = pane.VisibleEntries.First(e => e.Name == name);
+                var provider = registry.Resolve(entry);
+                var flyoutControl = provider.CreateFlyoutEditor(CreateContext(entry, explorer));
+                Assert.That(flyoutControl, Is.Not.Null, $"Flyout editor null for {name}");
+
+                var host = new Window
+                {
+                    Width = 400,
+                    Height = 600,
+                    Content = flyoutControl,
+                };
+                try
+                {
+                    host.Show();
+                    Dispatcher.UIThread.RunJobs();
+                    host.UpdateLayout();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                finally
+                {
+                    host.Close();
+                }
+
+                Assert.That(
+                    recorder.Records,
+                    Is.Empty,
+                    $"Opening flyout for {name} recorded unexpected mutations: " +
+                    string.Join(", ", recorder.Records.Select(r => $"{r.PropertyName}: {r.OldValue} -> {r.NewValue}")));
+            }
+        });
+    }
+
+    private static PropertyEditorContext CreateContext(PropertyEntry entry, PropertiesExplorerViewModel explorer)
+    {
+        return new PropertyEditorContext(
+            entry,
+            explorer,
+            () => { },
+            v => (entry.TrySetValue(v, out var err), err));
+    }
+
+    private sealed class EditorTarget
+    {
+        public IBrush Brush { get; set; } = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0.2, 0.3, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0.8, 0.9, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Purple, 1) },
+        };
+
+        public IBrush RadialBrush { get; set; } = new RadialGradientBrush
+        {
+            RadiusX = new RelativeScalar(0.35, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(0.45, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Colors.Cyan, 0), new GradientStop(Colors.Navy, 1) },
+        };
+
+        public TransformGroup Group { get; set; } = new()
+        {
+            Children = { new RotateTransform(15) },
+        };
+
+        public SplineEasing Spline { get; set; } = new()
+        {
+            X1 = 0.2,
+            Y1 = 0.1,
+            X2 = 0.7,
+            Y2 = 0.9,
+        };
+    }
+
+    private sealed class FlyoutMountTarget
+    {
+        public IBrush? SolidBrush { get; set; } = new SolidColorBrush(Colors.SteelBlue);
+
+        public IBrush? LinearBrush { get; set; } = new LinearGradientBrush
+        {
+            GradientStops = { new GradientStop(Colors.Blue, 0), new GradientStop(Colors.Purple, 1) },
+        };
+
+        public IBrush? RadialBrush { get; set; } = new RadialGradientBrush
+        {
+            GradientStops = { new GradientStop(Colors.Cyan, 0), new GradientStop(Colors.Navy, 1) },
+        };
+
+        public IBrush? ConicBrush { get; set; } = new ConicGradientBrush
+        {
+            GradientStops = { new GradientStop(Colors.Orange, 0), new GradientStop(Colors.Red, 1) },
+        };
+
+        public IBrush? NullBrush { get; set; }
+
+        public ITransform? Rotate { get; set; } = new RotateTransform(30);
+
+        public ITransform? Group { get; set; } = new TransformGroup
+        {
+            Children = { new RotateTransform(15), new TranslateTransform(4, 8) },
+        };
+
+        public IEffect? Blur { get; set; } = new BlurEffect { Radius = 6 };
+
+        public IEasing? Spline { get; set; } = new SplineEasing
+        {
+            X1 = 0.2,
+            Y1 = 0.1,
+            X2 = 0.7,
+            Y2 = 0.9,
+        };
     }
 }

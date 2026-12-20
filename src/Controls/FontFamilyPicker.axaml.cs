@@ -441,7 +441,13 @@ internal sealed class FontFamilyPicker : TemplatedControl
         try
         {
             SetCurrentValue(SelectedFontFamilyProperty, item.FontFamily);
-            UpdateHasExplicitFontFamily(item.FontFamily);
+            var actual = SelectedFontFamily;
+            if (!Equals(actual, item.FontFamily))
+            {
+                _committedItem = actual is null ? null : ResolveItem(actual, insertIfTransient: true);
+            }
+
+            UpdateHasExplicitFontFamily(actual);
             SynchronizeEditorCore();
         }
         finally

@@ -4,6 +4,7 @@ using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using OpenDevTools.Avalonia.Inspection.Properties;
@@ -464,6 +465,85 @@ public class PropertiesExplorerTests
                 hostWindow.Close();
             }
         });
+    }
+
+    [Test]
+    public void PropertiesAndEditors_HandleNegativeFlagsNonListEnumerableAndGenericDictionary()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var container = new CollectionContainer();
+            var registry = PropertyEditorRegistry.CreateDefault();
+            using var explorer = new PropertiesExplorerViewModel(
+                container,
+                "Container",
+                registry,
+                NullPropertyMutationRecorder.Instance,
+                [],
+                () => false);
+            var rootPane = explorer.NavigationFrames[0];
+
+            // Signed negative [Flags] enum does not throw OverflowException.
+            var flagsEntry = rootPane.VisibleEntries.First(e => e.Name == nameof(CollectionContainer.Permissions));
+            var flagsProvider = registry.Resolve(flagsEntry);
+            Assert.That(flagsProvider, Is.InstanceOf<FlagsEnumPropertyEditorProvider>());
+            var context = new PropertyEditorContext(
+                flagsEntry,
+                explorer,
+                () => { },
+                v => (flagsEntry.TrySetValue(v, out var err), err));
+            var editor = flagsProvider.CreateInlineEditor(context);
+            Assert.That(editor, Is.InstanceOf<Button>());
+            if (editor is Button button)
+            {
+                Assert.DoesNotThrow(() => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)));
+            }
+
+            // Non-IList IEnumerable (HashSet<string>) renders real snapshot values.
+            var tagsEntry = rootPane.VisibleEntries.First(e => e.Name == nameof(CollectionContainer.Tags));
+            tagsEntry.OpenEntryCommand.Execute(null);
+            var tagsPane = explorer.CurrentFrame;
+            Assert.That(tagsPane, Is.Not.Null);
+            if (tagsPane is not null)
+            {
+                var tagValues = tagsPane.VisibleEntries
+                    .Where(e => e.Kind == PropertyEntryKind.CollectionItem)
+                    .Select(e => e.Value?.ToString())
+                    .ToList();
+                Assert.That(tagValues, Is.EquivalentTo(["alpha", "beta"]));
+            }
+
+            explorer.GoBackCommand.Execute(null);
+
+            // Generic IDictionary<int, string> renders real snapshot values.
+            var lookupEntry = rootPane.VisibleEntries.First(e => e.Name == nameof(CollectionContainer.Lookup));
+            lookupEntry.OpenEntryCommand.Execute(null);
+            var lookupPane = explorer.CurrentFrame;
+            Assert.That(lookupPane, Is.Not.Null);
+            if (lookupPane is not null)
+            {
+                var answerEntry = lookupPane.VisibleEntries.First(e => e.Name == "42");
+                Assert.That(answerEntry.Value, Is.EqualTo("answer"));
+            }
+        });
+    }
+
+    [Flags]
+    private enum SignedFlags
+    {
+        None = 0,
+        Read = 1,
+        Write = 2,
+        All = -1,
+    }
+
+    private sealed class CollectionContainer
+    {
+        public HashSet<string> Tags { get; } = ["alpha", "beta"];
+
+        public Dictionary<int, string> Lookup { get; } = new() { [42] = "answer" };
+
+        public SignedFlags Permissions { get; set; } = SignedFlags.Read | SignedFlags.All;
     }
 
     private static PropertiesExplorerViewModel CreateExplorer(

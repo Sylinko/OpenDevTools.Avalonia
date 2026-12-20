@@ -163,22 +163,37 @@ internal sealed class BoxModelAdorner : Control
 
     private static Thickness GetBorderThickness(Visual target)
     {
-        return target switch
+        if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, Border.BorderThicknessProperty))
         {
-            Border border => border.BorderThickness,
-            TemplatedControl templated => templated.BorderThickness,
-            _ => default,
-        };
+            return target.GetValue(Border.BorderThicknessProperty);
+        }
+
+        if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, TemplatedControl.BorderThicknessProperty))
+        {
+            return target.GetValue(TemplatedControl.BorderThicknessProperty);
+        }
+
+        return default;
     }
 
     private static Thickness GetPadding(Visual target)
     {
-        return target switch
+        if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, Decorator.PaddingProperty))
         {
-            Decorator decorator => decorator.Padding,
-            TemplatedControl templated => templated.Padding,
-            _ => default,
-        };
+            return target.GetValue(Decorator.PaddingProperty);
+        }
+
+        if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, TemplatedControl.PaddingProperty))
+        {
+            return target.GetValue(TemplatedControl.PaddingProperty);
+        }
+
+        if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, TextBlock.PaddingProperty))
+        {
+            return target.GetValue(TextBlock.PaddingProperty);
+        }
+
+        return default;
     }
 
     private static void DrawFrame(DrawingContext context, IBrush brush, Rect outer, Rect inner)
@@ -258,7 +273,7 @@ internal sealed class BoxModelAdorner : Control
         double x;
         if (_isTargetAncestorOfLayer && _layer is not null)
         {
-            x = Math.Max(4, Math.Min(4, _layer.Bounds.Width - pillWidth - 4));
+            x = 4;
             y = 4;
         }
         else
@@ -272,7 +287,7 @@ internal sealed class BoxModelAdorner : Control
             }
 
             y = placeBelow ? bounds.Top + 4 : bounds.Top - pillHeight - 4;
-            if (placeBelow && bounds.Bottom + pillHeight + 8 <= (_layer?.Bounds.Height ?? double.PositiveInfinity))
+            if (placeBelow && originInLayer.Y + bounds.Height + pillHeight + 8 <= (_layer?.Bounds.Height ?? double.PositiveInfinity))
             {
                 y = bounds.Bottom + 4;
             }

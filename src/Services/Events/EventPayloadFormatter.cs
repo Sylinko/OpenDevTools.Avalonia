@@ -16,6 +16,10 @@ internal static class EventPayloadFormatter
     private const int MaxTextLength = 40;
     private const int MaxFallbackLength = 60;
     private const int MaxScalarProperties = 4;
+    private const int MaxMemberChainDepth = 4;
+
+    [ThreadStatic]
+    private static bool s_isFormatting;
 
     private static readonly ConcurrentDictionary<Type, Func<RoutedEventArgs, string?>> FallbackCache = new();
 
@@ -50,6 +54,12 @@ internal static class EventPayloadFormatter
 
     public static EventPayloadSnapshot Extract(RoutedEventArgs args, object? source)
     {
+        if (s_isFormatting)
+        {
+            return default;
+        }
+
+        s_isFormatting = true;
         try
         {
             var relativeTo = source as Visual;
@@ -58,9 +68,13 @@ internal static class EventPayloadFormatter
                 PointerWheelEventArgs wheel => ExtractPointerWheel(wheel, relativeTo),
                 PointerPressedEventArgs pressed => ExtractPointerPressed(pressed, relativeTo),
                 PointerReleasedEventArgs released => ExtractPointerReleased(released, relativeTo),
+                PointerCaptureLostEventArgs captureLost => ExtractPointerCaptureLost(captureLost),
                 PointerEventArgs pointer => ExtractPointer(pointer, relativeTo),
                 KeyEventArgs key => ExtractKey(key),
                 TextInputEventArgs text => ExtractTextInput(text),
+                TextChangedEventArgs => default,
+                TextChangingEventArgs => default,
+                TemplateAppliedEventArgs => default,
                 FocusChangedEventArgs focus => ExtractFocusChanged(focus),
                 TappedEventArgs tapped => ExtractTapped(tapped, relativeTo),
                 ContextRequestedEventArgs contextRequested => ExtractContextRequested(contextRequested, relativeTo),
@@ -95,6 +109,10 @@ internal static class EventPayloadFormatter
         catch
         {
             return default;
+        }
+        finally
+        {
+            s_isFormatting = false;
         }
     }
 
@@ -370,6 +388,16 @@ internal static class EventPayloadFormatter
         return new EventPayloadSnapshot(summary, null, null);
     }
 
+    private static EventPayloadSnapshot ExtractPointerCaptureLost(PointerCaptureLostEventArgs captureLost)
+    {
+        if (captureLost.Pointer.Type == PointerType.Mouse)
+        {
+            return default;
+        }
+
+        return new EventPayloadSnapshot(captureLost.Pointer.Type.ToString(), null, null);
+    }
+
     private static EventPayloadSnapshot ExtractFallback(RoutedEventArgs args)
     {
         var type = args.GetType();
@@ -379,7 +407,18 @@ internal static class EventPayloadFormatter
         }
 
         var formatter = FallbackCache.GetOrAdd(type, BuildFallbackFormatter);
-        var summary = formatter(args);
+        string? summary;
+        try
+        {
+            summary = formatter(args);
+        }
+        catch
+        {
+            // Trip the circuit breaker so throwing custom formatters do not spam first-chance exceptions.
+            FallbackCache[type] = static _ => null;
+            return default;
+        }
+
         return string.IsNullOrEmpty(summary) ? default : new EventPayloadSnapshot(summary, null, null);
     }
 
@@ -631,6 +670,11 @@ internal static class EventPayloadFormatter
     {
         getter = null;
         var chainNames = expression.Split('.');
+        if (chainNames.Length > MaxMemberChainDepth)
+        {
+            return false;
+        }
+
         var accessors = new Func<object, object?>[chainNames.Length];
         var currentType = rootType;
 
@@ -750,7 +794,7 @@ internal static class EventPayloadFormatter
         for (var current = type; current is not null; current = current.BaseType)
         {
             var method = current.GetMethod(name, flags, binder: null, Type.EmptyTypes, modifiers: null);
-            if (method is not null)
+            if (method is not null && !method.IsGenericMethodDefinition)
             {
                 return method;
             }
@@ -776,7 +820,7 @@ internal static class EventPayloadFormatter
                     continue;
                 }
 
-                if (!IsSafeScalarType(prop.PropertyType) || !seen.Add(prop.Name))
+                if (prop.PropertyType.IsByRefLike || !IsSafeScalarType(prop.PropertyType) || !seen.Add(prop.Name))
                 {
                     continue;
                 }

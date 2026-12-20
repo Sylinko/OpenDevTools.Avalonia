@@ -53,6 +53,11 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
         get => _speedScale;
         set
         {
+            if (!double.IsFinite(value))
+            {
+                return;
+            }
+
             var clamped = Math.Clamp(value, MinSpeedScale, MaxSpeedScale);
             if (SetProperty(ref _speedScale, clamped))
             {
@@ -110,6 +115,8 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
 
     public IDisposable Subscribe(IObserver<TimeSpan> observer)
     {
+        ArgumentNullException.ThrowIfNull(observer);
+
         if (_isDisposed)
         {
             return ActionDisposable.Empty;
@@ -136,12 +143,25 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
         }
 
         _isDisposed = true;
+        var observersSnapshot = _observers.ToArray();
         DetachFromRealClock();
         _observers.Clear();
 
         if (_isRegisteredAsGlobal && ReferenceEquals(AvaloniaInternals.GetGlobalClock(), this))
         {
             AvaloniaInternals.SetGlobalClock(RealClock);
+        }
+
+        foreach (var observer in observersSnapshot)
+        {
+            try
+            {
+                observer.OnCompleted();
+            }
+            catch
+            {
+                // Keep completing remaining observers during teardown.
+            }
         }
     }
 
@@ -153,7 +173,14 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
         }
 
         _lastRealTime = null;
-        _realSubscription = RealClock.Subscribe(_realObserver);
+        var subscription = RealClock.Subscribe(_realObserver);
+        if (_isDisposed || _observers.Count == 0)
+        {
+            subscription.Dispose();
+            return;
+        }
+
+        _realSubscription = subscription;
     }
 
     private void DetachFromRealClock()
@@ -209,7 +236,19 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
         var snapshot = _observers.ToArray();
         foreach (var observer in snapshot)
         {
-            observer.OnNext(_virtualTime);
+            if (!_observers.Contains(observer))
+            {
+                continue;
+            }
+
+            try
+            {
+                observer.OnNext(_virtualTime);
+            }
+            catch
+            {
+                // Isolate faulty animation observers so remaining clocks continue ticking.
+            }
         }
     }
 

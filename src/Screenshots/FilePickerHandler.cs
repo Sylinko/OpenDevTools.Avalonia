@@ -36,23 +36,37 @@ public sealed class FilePickerHandler : BaseRenderToStreamHandler
         var storageProvider = GetTopLevel(control).StorageProvider;
 
         IStorageFolder? defaultFolder = null;
-        if (!string.IsNullOrEmpty(_screenshotRoot))
+        try
         {
-            defaultFolder = await storageProvider.TryGetFolderFromPathAsync(_screenshotRoot);
-        }
-
-        defaultFolder ??= await storageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Pictures);
-
-        var result = await storageProvider.SaveFilePickerAsync(
-            new FilePickerSaveOptions
+            if (!string.IsNullOrEmpty(_screenshotRoot))
             {
-                SuggestedStartLocation = defaultFolder,
-                Title = _title,
-                FileTypeChoices = [FilePickerFileTypes.ImagePng],
-                DefaultExtension = ".png",
-            });
+                try
+                {
+                    defaultFolder = await storageProvider.TryGetFolderFromPathAsync(_screenshotRoot);
+                }
+                catch
+                {
+                    // Fall back to the Pictures folder when the configured root path is invalid.
+                }
+            }
 
-        return result is null ? null : await result.OpenWriteAsync();
+            defaultFolder ??= await storageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Pictures);
+
+            var result = await storageProvider.SaveFilePickerAsync(
+                new FilePickerSaveOptions
+                {
+                    SuggestedStartLocation = defaultFolder,
+                    Title = _title,
+                    FileTypeChoices = [FilePickerFileTypes.ImagePng],
+                    DefaultExtension = ".png",
+                });
+
+            return result is null ? null : await result.OpenWriteAsync();
+        }
+        finally
+        {
+            defaultFolder?.Dispose();
+        }
     }
 
     private static TopLevel GetTopLevel(Control control)

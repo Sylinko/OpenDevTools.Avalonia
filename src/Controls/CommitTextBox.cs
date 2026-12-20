@@ -136,17 +136,20 @@ internal sealed class CommitTextBox : TextBox
             return;
         }
 
+        var committedBefore = CommittedText;
         var args = new CommitTextBoxCommitEventArgs(Text);
         CommitRequested?.Invoke(this, args);
 
         if (!args.IsCancelled && !DataValidationErrors.GetHasErrors(this))
         {
-            CommittedText = Text;
+            if (string.Equals(CommittedText, committedBefore, StringComparison.Ordinal))
+            {
+                CommittedText = Text;
+            }
         }
         else
         {
             Text = CommittedText;
-            DataValidationErrors.ClearErrors(this);
         }
     }
 }

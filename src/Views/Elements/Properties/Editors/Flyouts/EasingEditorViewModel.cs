@@ -295,32 +295,30 @@ internal sealed class EasingEditorViewModel : ObservableObject
 
     private void CommitSpline()
     {
-        if (CurrentEasing is not SplineEasing spline)
+        // Always instantiate a fresh easing instead of mutating Session.OriginalValue in place so Revert stays exact.
+        var spline = new SplineEasing
         {
-            spline = CreateDefaultSpline();
-            CurrentEasing = spline;
-        }
-
-        spline.X1 = X1;
-        spline.Y1 = Y1;
-        spline.X2 = X2;
-        spline.Y2 = Y2;
+            X1 = X1,
+            Y1 = Y1,
+            X2 = X2,
+            Y2 = Y2,
+        };
+        CurrentEasing = spline;
         BumpRevision();
         Session.Commit(spline);
     }
 
     private void CommitSpring()
     {
-        if (CurrentEasing is not SpringEasing spring)
+        // Always instantiate a fresh easing instead of mutating Session.OriginalValue in place so Revert stays exact.
+        var spring = new SpringEasing
         {
-            spring = CreateDefaultSpring();
-            CurrentEasing = spring;
-        }
-
-        spring.Mass = Mass;
-        spring.Stiffness = Stiffness;
-        spring.Damping = Damping;
-        spring.InitialVelocity = InitialVelocity;
+            Mass = Mass,
+            Stiffness = Stiffness,
+            Damping = Damping,
+            InitialVelocity = InitialVelocity,
+        };
+        CurrentEasing = spring;
         BumpRevision();
         Session.Commit(spring);
     }

@@ -63,12 +63,19 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
             var sideBySidePdb = Path.ChangeExtension(assemblyLocation, ".pdb");
             if (File.Exists(sideBySidePdb))
             {
-                using var stream = new FileStream(sideBySidePdb, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                using var provider = MetadataReaderProvider.FromPortablePdbStream(stream);
-                return FindBestSourceLocation(provider.GetMetadataReader(), candidates);
+                try
+                {
+                    using var stream = new FileStream(sideBySidePdb, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var provider = MetadataReaderProvider.FromPortablePdbStream(stream);
+                    return FindBestSourceLocation(provider.GetMetadataReader(), candidates);
+                }
+                catch (BadImageFormatException)
+                {
+                    // Fall through to inspect any embedded Portable PDB (e.g. if a Windows PDB sits beside the DLL).
+                }
             }
 
-            using var peStream = new FileStream(assemblyLocation, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var peStream = new FileStream(assemblyLocation, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var peReader = new PEReader(peStream);
             foreach (var entry in peReader.ReadDebugDirectory())
             {
@@ -81,7 +88,7 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
 
             return null;
         }
-        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException or UriFormatException)
         {
             return null;
         }
@@ -189,9 +196,10 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
                     continue;
                 }
 
+                var fullPath = Path.GetFullPath(docPath);
                 var location = new SourceLocation(
                     docPath,
-                    new Uri(docPath),
+                    new Uri(fullPath),
                     sp.StartLine,
                     sp.StartColumn,
                     SourceOriginKind.CSharp);

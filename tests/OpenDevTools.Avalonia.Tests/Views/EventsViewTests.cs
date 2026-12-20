@@ -1266,6 +1266,23 @@ public class EventsViewTests
         return bitmap;
     }
 
+    [Test]
+    public void TimelineStripControl_PanByFraction_ClearsViewportWhenSpanExceedsDomain()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var timeline = new TimelineStripControl
+            {
+                DomainStartTicks = 100,
+                DomainEndTicks = 200,
+                ViewportRange = new TimelineRange(0, 500),
+            };
+
+            Assert.DoesNotThrow(() => timeline.PanByFraction(0.25));
+            Assert.That(timeline.ViewportRange, Is.Null);
+        });
+    }
+
     private static void WithSession(EventRecorderMode initialMode, Action<DevToolsSession> action)
     {
         var app = Application.Current;

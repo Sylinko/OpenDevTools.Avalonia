@@ -951,9 +951,16 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     RequestOpenEntry,
                     _explorer.TogglePin,
                     copyTextRequested: CopyToClipboard,
-                    collectionIndex: index);
+                    collectionIndex: index,
+                    rootTarget: _explorer.RootTarget,
+                    hasSnapshotValue: true,
+                    snapshotValue: captured);
                 _allEntries.Add(entry);
                 index++;
+                if (enumerable is not ICollection && index >= 200)
+                {
+                    break;
+                }
             }
         }
     }
@@ -988,13 +995,13 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             {
                 if (key is not null)
                 {
-                    AddDictionaryRow(key, value, canMutate: false);
+                    AddDictionaryRow(key, value, canMutate: false, hasSnapshotValue: true, snapshotValue: value);
                 }
             }
         }
     }
 
-    private void AddDictionaryRow(object key, object? value, bool canMutate)
+    private void AddDictionaryRow(object key, object? value, bool canMutate, bool hasSnapshotValue = false, object? snapshotValue = null)
     {
         var keyText = key.ToString() ?? key.GetType().Name;
         var valueType = value?.GetType() ?? ElementType;
@@ -1015,7 +1022,9 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             removeRequested: canMutate ? RemoveDictionaryEntry : null,
             copyTextRequested: CopyToClipboard,
             dictionaryKey: key,
-            rootTarget: _explorer.RootTarget);
+            rootTarget: _explorer.RootTarget,
+            hasSnapshotValue: hasSnapshotValue,
+            snapshotValue: snapshotValue);
         _allEntries.Add(entry);
     }
 

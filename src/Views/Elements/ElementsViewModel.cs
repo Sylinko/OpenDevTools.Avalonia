@@ -433,7 +433,9 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 _session.SourceNavigationService,
                 _savedStylesFilterState);
 
-            CurrentLayout = avaloniaObject is Visual visual ? new ElementLayoutViewModel(visual) : null;
+            CurrentLayout = avaloniaObject is Visual visual
+                ? new ElementLayoutViewModel(visual, _session.MutationRecorder)
+                : null;
 
             if (!_isSyncingSelection && avaloniaObject is Visual selectedVisual)
             {

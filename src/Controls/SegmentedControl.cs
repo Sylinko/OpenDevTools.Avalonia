@@ -19,8 +19,9 @@ internal sealed class SegmentedControl : SelectingItemsControl
 
     static SegmentedControl()
     {
-        SelectionModeProperty.OverrideDefaultValue<SegmentedControl>(SelectionMode.Single | SelectionMode.AlwaysSelected);
+        SelectionModeProperty.OverrideDefaultValue<SegmentedControl>(SelectionMode.Single);
         SelectedOptionProperty.Changed.AddClassHandler<SegmentedControl>((control, _) => control.SyncSelectionFromOption());
+        ItemsSourceProperty.Changed.AddClassHandler<SegmentedControl>((control, _) => control.SyncSelectionFromOption());
     }
 
     public SegmentedControl()

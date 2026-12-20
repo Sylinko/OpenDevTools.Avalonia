@@ -52,6 +52,11 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             return new SourceNavigationResult(false, "Source file is not available on disk.");
         }
 
+        if (ContainsControlCharacters(filePath))
+        {
+            return new SourceNavigationResult(false, "Source file path contains invalid control characters.");
+        }
+
         try
         {
             if (_options.OpenSourceHandler?.Invoke(filePath, location.LineNumber, location.LinePosition) is true)
@@ -209,11 +214,13 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             ? trimmed.Replace("/{file}", encoded, StringComparison.OrdinalIgnoreCase)
             : trimmed;
 
-        return result
+        var formatted = result
             .Replace("{file}", encoded, StringComparison.OrdinalIgnoreCase)
             .Replace("{fileRaw}", file, StringComparison.OrdinalIgnoreCase)
             .Replace("{line}", line, StringComparison.OrdinalIgnoreCase)
             .Replace("{column}", column, StringComparison.OrdinalIgnoreCase);
+
+        return ContainsControlCharacters(formatted) ? null : formatted;
     }
 
     internal static ExternalEditorLaunchSpec ResolveLaunchSpec(
@@ -230,6 +237,8 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         var hasLine = location.LineNumber > 0;
         var line = Math.Max(1, location.LineNumber);
         var column = Math.Max(1, location.LinePosition);
+        var lineText = line.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var columnText = column.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var resolve = executableResolver ?? ResolveExecutable;
 
         switch (effectiveKind)
@@ -242,18 +251,22 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                     var args = hasLine
                         ? $"--line {line} --column {column} \"{file}\""
                         : $"\"{file}\"";
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "JetBrains Rider");
+                    string[] argList = hasLine
+                        ? ["--line", lineText, "--column", columnText, file]
+                        : [file];
+                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "JetBrains Rider", argList);
                 }
 
                 break;
             }
             case ExternalEditorKind.VisualStudioCode:
             {
-                var exe = resolve("code.cmd") ?? resolve("code");
+                var exe = (OperatingSystem.IsWindows() ? resolve("Code.exe") : null) ?? resolve("code.cmd") ?? resolve("code");
                 if (exe is not null)
                 {
                     var args = hasLine ? $"-g \"{file}:{line}:{column}\"" : $"\"{file}\"";
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "VS Code");
+                    string[] argList = hasLine ? ["-g", $"{file}:{lineText}:{columnText}"] : [file];
+                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "VS Code", argList);
                 }
 
                 var uri = BuildEditorFileUri("vscode", file, hasLine, line, column);
@@ -261,11 +274,12 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             }
             case ExternalEditorKind.Cursor:
             {
-                var exe = resolve("cursor.cmd") ?? resolve("cursor");
+                var exe = (OperatingSystem.IsWindows() ? resolve("Cursor.exe") : null) ?? resolve("cursor.cmd") ?? resolve("cursor");
                 if (exe is not null)
                 {
                     var args = hasLine ? $"-g \"{file}:{line}:{column}\"" : $"\"{file}\"";
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "Cursor");
+                    string[] argList = hasLine ? ["-g", $"{file}:{lineText}:{columnText}"] : [file];
+                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "Cursor", argList);
                 }
 
                 var uri = BuildEditorFileUri("cursor", file, hasLine, line, column);
@@ -279,7 +293,10 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                     var args = hasLine
                         ? $"/Edit \"{file}\" /Command \"Edit.GoTo {line}\""
                         : $"/Edit \"{file}\"";
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "Visual Studio");
+                    string[] argList = hasLine
+                        ? ["/Edit", file, "/Command", $"Edit.GoTo {lineText}"]
+                        : ["/Edit", file];
+                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "Visual Studio", argList);
                 }
 
                 break;
@@ -291,8 +308,8 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                     var template = string.IsNullOrWhiteSpace(customArguments) ? "\"{file}\"" : customArguments;
                     var args = template
                         .Replace("{file}", file, StringComparison.OrdinalIgnoreCase)
-                        .Replace("{line}", line.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)
-                        .Replace("{column}", column.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase);
+                        .Replace("{line}", lineText, StringComparison.OrdinalIgnoreCase)
+                        .Replace("{column}", columnText, StringComparison.OrdinalIgnoreCase);
                     return new ExternalEditorLaunchSpec(customCommand.Trim(), args, UseShellExecute: false, customCommand.Trim());
                 }
 
@@ -333,15 +350,40 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         var startInfo = new ProcessStartInfo
         {
             FileName = spec.FileName,
-            Arguments = spec.Arguments,
             UseShellExecute = spec.UseShellExecute,
         };
+        if (spec.ArgumentList is { Count: > 0 } argList && !spec.UseShellExecute)
+        {
+            foreach (var arg in argList)
+            {
+                startInfo.ArgumentList.Add(arg);
+            }
+        }
+        else
+        {
+            startInfo.Arguments = spec.Arguments;
+        }
+
         if (!spec.UseShellExecute)
         {
             startInfo.CreateNoWindow = true;
         }
 
-        return Process.Start(startInfo) is not null;
+        using var process = Process.Start(startInfo);
+        return process is not null;
+    }
+
+    private static bool ContainsControlCharacters(string value)
+    {
+        for (var i = 0; i < value.Length; i++)
+        {
+            if (value[i] is '\r' or '\n' or '\0')
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static string? ResolveExecutable(string fileName)

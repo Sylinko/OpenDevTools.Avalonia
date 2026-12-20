@@ -40,6 +40,8 @@ internal sealed class PropertyEntry : ObservableObject
     private readonly Action<PropertyEntry>? _removeRequested;
     private readonly Action<PropertyEntry, int>? _moveRequested;
     private readonly string? _staticInterfaceName;
+    private readonly bool _hasSnapshotValue;
+    private readonly object? _snapshotValue;
 
     private object? _value;
     private BindingPriority? _priority;
@@ -76,7 +78,9 @@ internal sealed class PropertyEntry : ObservableObject
         int? collectionIndex = null,
         object? dictionaryKey = null,
         string? staticInterfaceName = null,
-        object? rootTarget = null)
+        object? rootTarget = null,
+        bool hasSnapshotValue = false,
+        object? snapshotValue = null)
     {
         _owner = owner;
         _rootTarget = rootTarget ?? owner;
@@ -85,6 +89,8 @@ internal sealed class PropertyEntry : ObservableObject
         _removeRequested = removeRequested;
         _moveRequested = moveRequested;
         _staticInterfaceName = staticInterfaceName;
+        _hasSnapshotValue = hasSnapshotValue;
+        _snapshotValue = snapshotValue;
 
         Key = key;
         Kind = kind;
@@ -465,6 +471,10 @@ internal sealed class PropertyEntry : ObservableObject
             else if (FieldInfo is { } fieldInfo)
             {
                 nextValue = fieldInfo.GetValue(_owner);
+            }
+            else if (_hasSnapshotValue)
+            {
+                nextValue = _snapshotValue;
             }
             else if (Kind == PropertyEntryKind.CollectionItem &&
                      CollectionIndex is { } idx &&

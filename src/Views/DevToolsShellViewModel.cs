@@ -231,7 +231,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         Events.FilterByTarget(target);
     }
 
-    private void SelectView(DevToolsViewKind kind)
+    public void SelectView(DevToolsViewKind kind)
     {
         SelectedViewKind = kind;
         Events.IsViewActive = kind == DevToolsViewKind.Events;

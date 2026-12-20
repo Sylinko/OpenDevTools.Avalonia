@@ -263,6 +263,11 @@
                   <TextBlock
                     Classes="muted" VerticalAlignment="Center"
                     FontSize="11"
+                    IsVisible="{Binding IsHandledWithoutTarget}"
+                    Text="(handled)"/>
+                  <TextBlock
+                    Classes="muted" VerticalAlignment="Center"
+                    FontSize="11"
                     IsVisible="{Binding IsUnhandled}"
                     Text="(none)"/>
                 </Panel>

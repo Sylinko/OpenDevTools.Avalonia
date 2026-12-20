@@ -319,7 +319,9 @@ internal sealed class TransformEditorViewModel : ObservableObject
                 return;
             }
 
-            _currentGroup.Children.Add(child);
+            var nextGroup = CloneTransformGroup(_currentGroup);
+            nextGroup.Children.Add(child);
+            _currentGroup = nextGroup;
             SyncGroupChildren();
             Session.Commit(_currentGroup);
         });
@@ -425,7 +427,7 @@ internal sealed class TransformEditorViewModel : ObservableObject
                     break;
 
                 case TransformGroup group:
-                    _currentGroup = group;
+                    _currentGroup = CloneTransformGroup(group);
                     SyncGroupChildren();
                     break;
 
@@ -465,6 +467,7 @@ internal sealed class TransformEditorViewModel : ObservableObject
                 Session.Commit(new MatrixTransform(ParseMatrixOrIdentity(MatrixText)));
                 break;
             case TransformEditorMode.Group:
+                _currentGroup = CloneTransformGroup(_currentGroup);
                 SyncGroupChildren();
                 Session.Commit(_currentGroup);
                 break;
@@ -490,11 +493,24 @@ internal sealed class TransformEditorViewModel : ObservableObject
             var child = _currentGroup.Children[i];
             GroupChildren.Add(new TransformGroupChildViewModel(i, child, target =>
             {
-                _currentGroup.Children.Remove(target);
+                var nextGroup = CloneTransformGroup(_currentGroup);
+                nextGroup.Children.Remove(target);
+                _currentGroup = nextGroup;
                 SyncGroupChildren();
                 Session.Commit(_currentGroup);
             }));
         }
+    }
+
+    private static TransformGroup CloneTransformGroup(TransformGroup source)
+    {
+        var clone = new TransformGroup();
+        foreach (var child in source.Children)
+        {
+            clone.Children.Add(child);
+        }
+
+        return clone;
     }
 
     private bool SetDouble(

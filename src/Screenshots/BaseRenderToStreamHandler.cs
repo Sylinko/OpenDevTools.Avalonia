@@ -7,13 +7,38 @@ namespace OpenDevTools.Avalonia.Screenshots;
 /// </summary>
 public abstract class BaseRenderToStreamHandler : IScreenshotHandler
 {
+    private const int MaxScreenshotDimension = 16384;
+
     /// <inheritdoc />
     public async Task Take(Control control)
     {
-        if (control.Bounds.Width <= 0 || control.Bounds.Height <= 0)
+        ArgumentNullException.ThrowIfNull(control);
+
+        var width = control.Bounds.Width;
+        var height = control.Bounds.Height;
+        if (!double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0)
         {
             return;
         }
+
+        var scaling = TopLevel.GetTopLevel(control)?.RenderScaling ?? 1.0;
+        if (!double.IsFinite(scaling) || scaling <= 0)
+        {
+            scaling = 1.0;
+        }
+
+        var pixelWidth = Math.Clamp((int)Math.Ceiling(width * scaling), 1, MaxScreenshotDimension);
+        var pixelHeight = Math.Clamp((int)Math.Ceiling(height * scaling), 1, MaxScreenshotDimension);
+        var dpi = new Vector(96.0 * scaling, 96.0 * scaling);
+
+        using var buffer = new MemoryStream();
+        using (var bitmap = new RenderTargetBitmap(new PixelSize(pixelWidth, pixelHeight), dpi))
+        {
+            bitmap.Render(control);
+            bitmap.Save(buffer);
+        }
+
+        buffer.Position = 0;
 
         await using var output = await GetStream(control);
         if (output is null)
@@ -21,14 +46,7 @@ public abstract class BaseRenderToStreamHandler : IScreenshotHandler
             return;
         }
 
-        var scaling = TopLevel.GetTopLevel(control)?.RenderScaling ?? 1.0;
-        var pixelWidth = Math.Max(1, (int)Math.Ceiling(control.Bounds.Width * scaling));
-        var pixelHeight = Math.Max(1, (int)Math.Ceiling(control.Bounds.Height * scaling));
-        var dpi = new Vector(96.0 * scaling, 96.0 * scaling);
-
-        using var bitmap = new RenderTargetBitmap(new PixelSize(pixelWidth, pixelHeight), dpi);
-        bitmap.Render(control);
-        bitmap.Save(output);
+        await buffer.CopyToAsync(output);
         await output.FlushAsync();
     }
 

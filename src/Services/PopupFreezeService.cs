@@ -7,7 +7,7 @@ namespace OpenDevTools.Avalonia.Services;
 internal sealed class PopupFreezeService : ObservableObject, IDisposable
 {
     private static readonly List<PopupFreezeService> ActiveServices = [];
-    private static readonly HashSet<Popup> OpenPopups = [];
+    private static readonly List<WeakReference<Popup>> OpenPopups = [];
     private static bool s_isPopupHandlerRegistered;
 
     private readonly DevToolsRootRegistry _rootRegistry;
@@ -66,21 +66,25 @@ internal sealed class PopupFreezeService : ObservableObject, IDisposable
 
         _isDisposed = true;
         ActiveServices.Remove(this);
+        if (ActiveServices.Count == 0)
+        {
+            OpenPopups.Clear();
+        }
+
         UnfreezeAllPopups();
     }
 
     private void FreezeOpenHostPopups()
     {
-        foreach (var popup in OpenPopups.ToArray())
+        for (var i = OpenPopups.Count - 1; i >= 0; i--)
         {
-            if (popup.IsOpen)
+            if (!OpenPopups[i].TryGetTarget(out var popup) || !popup.IsOpen)
             {
-                TrackPopup(popup);
+                OpenPopups.RemoveAt(i);
+                continue;
             }
-            else
-            {
-                OpenPopups.Remove(popup);
-            }
+
+            TrackPopup(popup);
         }
 
         foreach (var popup in _rootRegistry.GetAllOpenHostPopups())
@@ -160,16 +164,25 @@ internal sealed class PopupFreezeService : ObservableObject, IDisposable
             return;
         }
 
+        if (ActiveServices.Count == 0)
+        {
+            OpenPopups.Clear();
+            return;
+        }
+
         if (isOpen)
         {
-            OpenPopups.Add(popup);
+            if (!AvaloniaInternals.DoesBelongToDevTools(popup))
+            {
+                AddOpenPopupWeak(popup);
+            }
         }
         else
         {
-            OpenPopups.Remove(popup);
+            RemoveOpenPopupWeak(popup);
         }
 
-        foreach (var service in ActiveServices)
+        foreach (var service in ActiveServices.ToArray())
         {
             if (isOpen && service.IsFrozen)
             {
@@ -178,6 +191,36 @@ internal sealed class PopupFreezeService : ObservableObject, IDisposable
             else if (!isOpen)
             {
                 service.UntrackPopup(popup);
+            }
+        }
+    }
+
+    private static void AddOpenPopupWeak(Popup popup)
+    {
+        for (var i = OpenPopups.Count - 1; i >= 0; i--)
+        {
+            if (!OpenPopups[i].TryGetTarget(out var existing) || !existing.IsOpen)
+            {
+                OpenPopups.RemoveAt(i);
+                continue;
+            }
+
+            if (ReferenceEquals(existing, popup))
+            {
+                return;
+            }
+        }
+
+        OpenPopups.Add(new WeakReference<Popup>(popup));
+    }
+
+    private static void RemoveOpenPopupWeak(Popup popup)
+    {
+        for (var i = OpenPopups.Count - 1; i >= 0; i--)
+        {
+            if (!OpenPopups[i].TryGetTarget(out var existing) || !existing.IsOpen || ReferenceEquals(existing, popup))
+            {
+                OpenPopups.RemoveAt(i);
             }
         }
     }

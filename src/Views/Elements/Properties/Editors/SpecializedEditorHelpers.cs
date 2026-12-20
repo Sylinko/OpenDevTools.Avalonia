@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
@@ -125,7 +126,7 @@ internal static class SpecializedEditorHelpers
                 MinHeight = 0,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Cursor = isReadOnly ? Cursor.Default : new Cursor(StandardCursorType.Hand),
+                Cursor = isReadOnly ? Cursor.Default : DevCursors.Hand,
                 VerticalAlignment = VerticalAlignment.Center,
                 Content = previewControl,
             };
