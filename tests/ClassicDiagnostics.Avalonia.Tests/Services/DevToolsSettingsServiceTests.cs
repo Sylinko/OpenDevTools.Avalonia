@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Styling;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Inspection.Trees;
 using ClassicDiagnostics.Avalonia.Services;
+using ClassicDiagnostics.Avalonia.Views;
 using ClassicDiagnostics.Avalonia.Views.Events;
 
 namespace ClassicDiagnostics.Avalonia.Tests.Services;
@@ -84,6 +86,7 @@ public class DevToolsSettingsServiceTests
             Assert.That(first.ShowImplementedInterfaces, Is.False);
             Assert.That(first.Density, Is.EqualTo(DevToolsDensity.Comfortable));
             Assert.That(first.AlternatingPropertyRows, Is.True);
+            Assert.That(first.IsAccelerateBannerDismissed, Is.False);
 
             first.Theme = DevToolsThemePreference.Dark;
             first.Density = DevToolsDensity.Large;
@@ -96,6 +99,7 @@ public class DevToolsSettingsServiceTests
             first.EventSourceColumnWidth = 172;
             first.EventHandledByColumnWidth = 156;
             first.EventDurationColumnWidth = 78;
+            first.IsAccelerateBannerDismissed = true;
             first.SaveNow();
         }
 
@@ -121,6 +125,7 @@ public class DevToolsSettingsServiceTests
             Assert.That(second.EventSourceColumnWidth, Is.EqualTo(172).Within(0.01));
             Assert.That(second.EventHandledByColumnWidth, Is.EqualTo(156).Within(0.01));
             Assert.That(second.EventDurationColumnWidth, Is.EqualTo(78).Within(0.01));
+            Assert.That(second.IsAccelerateBannerDismissed, Is.True);
 
             // Clamping protects persisted values against out-of-range inputs.
             second.EventTimeColumnWidth = 10;
@@ -143,6 +148,7 @@ public class DevToolsSettingsServiceTests
             Assert.That(second.EventSourceColumnWidth, Is.EqualTo(EventsViewModel.DefaultSourceColumnWidth));
             Assert.That(second.EventHandledByColumnWidth, Is.EqualTo(EventsViewModel.DefaultHandledByColumnWidth));
             Assert.That(second.EventDurationColumnWidth, Is.EqualTo(EventsViewModel.DefaultDurationColumnWidth));
+            Assert.That(second.IsAccelerateBannerDismissed, Is.False);
         }
     }
 
@@ -270,5 +276,62 @@ public class DevToolsSettingsServiceTests
                 Assert.That(second.TimelineWheelMode, Is.EqualTo(TimelineWheelMode.Zoom));
             });
         }
+    }
+
+    [Test]
+    public void DismissBannerCommand_PersistsState_AndResetToDefaultsRestoresVisibility()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            using var session = new DevToolsSession(app, new DevToolsOptions
+            {
+                SettingsDirectory = _tempDir,
+                SettingsProfile = "BannerTest",
+                PersistSettings = true,
+            });
+            var window = new DevToolsWindow(session);
+            try
+            {
+                var vm = window.DataContext as DevToolsShellViewModel;
+                Assert.That(vm, Is.Not.Null);
+                if (vm is null)
+                {
+                    return;
+                }
+
+                Assert.That(vm.IsBannerVisible, Is.True);
+                Assert.That(session.Settings.IsAccelerateBannerDismissed, Is.False);
+
+                vm.DismissBannerCommand.Execute(null);
+                Assert.That(vm.IsBannerVisible, Is.False);
+                Assert.That(session.Settings.IsAccelerateBannerDismissed, Is.True);
+
+                session.Settings.SaveNow();
+                using (var reloaded = new DevToolsSettingsService(new DevToolsOptions
+                       {
+                           SettingsDirectory = _tempDir,
+                           SettingsProfile = "BannerTest",
+                           PersistSettings = true,
+                       }))
+                {
+                    Assert.That(reloaded.IsAccelerateBannerDismissed, Is.True);
+                }
+
+                session.Settings.ResetToDefaults();
+                Assert.That(vm.IsBannerVisible, Is.True);
+                Assert.That(session.Settings.IsAccelerateBannerDismissed, Is.False);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
     }
 }

@@ -264,6 +264,12 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             EventsViewModel.MaxDurationColumnWidth);
     } = EventsViewModel.DefaultDurationColumnWidth;
 
+    public bool IsAccelerateBannerDismissed
+    {
+        get;
+        set => SetSetting(ref field, value);
+    }
+
     public string? StorageWarning
     {
         get;
@@ -475,6 +481,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         EventSourceColumnWidth = EventsViewModel.DefaultSourceColumnWidth;
         EventHandledByColumnWidth = EventsViewModel.DefaultHandledByColumnWidth;
         EventDurationColumnWidth = EventsViewModel.DefaultDurationColumnWidth;
+        IsAccelerateBannerDismissed = false;
     }
 
     private void ApplyPersistedData(DevToolsSettingsData data)
@@ -587,6 +594,11 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         if (data.EventDurationColumnWidth is { } eventDurationWidth)
         {
             EventDurationColumnWidth = eventDurationWidth;
+        }
+
+        if (data.IsAccelerateBannerDismissed is { } dismissed)
+        {
+            IsAccelerateBannerDismissed = dismissed;
         }
     }
 
@@ -703,6 +715,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                 EventSourceColumnWidth = EventSourceColumnWidth,
                 EventHandledByColumnWidth = EventHandledByColumnWidth,
                 EventDurationColumnWidth = EventDurationColumnWidth,
+                IsAccelerateBannerDismissed = IsAccelerateBannerDismissed,
             };
 
             var json = JsonSerializer.Serialize(data, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);

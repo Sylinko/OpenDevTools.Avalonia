@@ -51,6 +51,8 @@ internal sealed class DevToolsSettingsData
     public double? EventHandledByColumnWidth { get; set; }
 
     public double? EventDurationColumnWidth { get; set; }
+
+    public bool? IsAccelerateBannerDismissed { get; set; }
 }
 
 [JsonSourceGenerationOptions(

@@ -85,6 +85,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         StepFrameCommand = new RelayCommand(() => Clock.Step(TimeSpan.FromMilliseconds(16.6667)));
         ResetClockCommand = new RelayCommand(() => Clock.Reset());
         ToggleThemeCommand = new RelayCommand(ToggleTheme);
+        DismissBannerCommand = new RelayCommand(() => _session.Settings.IsAccelerateBannerDismissed = true);
 
         Clock.PropertyChanged += OnClockPropertyChanged;
         Window.ActualThemeVariantChanged += OnWindowActualThemeChanged;
@@ -197,7 +198,11 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
     public ICommand ResetClockCommand { get; }
 
+    public bool IsBannerVisible => !_session.Settings.IsAccelerateBannerDismissed;
+
     public ICommand ToggleThemeCommand { get; }
+
+    public ICommand DismissBannerCommand { get; }
 
     public void Dispose()
     {
@@ -282,6 +287,9 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
             case nameof(DevToolsSettingsService.Density):
             case nameof(DevToolsSettingsService.AlternatingPropertyRows):
                 ApplyLayoutClasses();
+                break;
+            case nameof(DevToolsSettingsService.IsAccelerateBannerDismissed):
+                RaisePropertyChanged(nameof(IsBannerVisible));
                 break;
         }
     }

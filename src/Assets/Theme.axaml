@@ -52,6 +52,14 @@
           <SolidColorBrush
             x:Key="DevRecordBrush" Color="#FFD94B43"/>
           <SolidColorBrush
+            x:Key="DevBannerBgBrush" Color="#FFF5EED6"/>
+          <SolidColorBrush
+            x:Key="DevBannerBorderBrush" Color="#FFE2D7A8"/>
+          <SolidColorBrush
+            x:Key="DevBannerFgBrush" Color="#FF6B5E2E"/>
+          <SolidColorBrush
+            x:Key="DevBannerHoverBrush" Color="#FFEDE3BC"/>
+          <SolidColorBrush
             x:Key="SyntaxTypeBrush" Color="#FF0A4DA2"/>
           <SolidColorBrush
             x:Key="DevLinkBrush" Color="#FF0969DA"/>
@@ -120,6 +128,14 @@
             x:Key="DevDangerTintBrush" Color="#24F87171"/>
           <SolidColorBrush
             x:Key="DevRecordBrush" Color="#FFE46962"/>
+          <SolidColorBrush
+            x:Key="DevBannerBgBrush" Color="#FF2C271B"/>
+          <SolidColorBrush
+            x:Key="DevBannerBorderBrush" Color="#FF463C24"/>
+          <SolidColorBrush
+            x:Key="DevBannerFgBrush" Color="#FFE6CF8B"/>
+          <SolidColorBrush
+            x:Key="DevBannerHoverBrush" Color="#FF383121"/>
           <SolidColorBrush
             x:Key="SyntaxTypeBrush" Color="#FFDCEBFB"/>
           <SolidColorBrush
@@ -1336,5 +1352,50 @@
   </Style>
   <Style Selector="Button.dev-record-btn.recording Border.record-stop">
     <Setter Property="Background" Value="{DynamicResource DevRecordBrush}"/>
+  </Style>
+
+  <Style Selector="Border.dev-banner">
+    <Setter Property="Background" Value="{DynamicResource DevBannerBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBannerBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+  </Style>
+  <Style Selector="HyperlinkButton.dev-banner-link">
+    <Setter Property="Padding" Value="8,3"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevBannerFgBrush}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="HyperlinkButton.dev-banner-link:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource DevBannerFgBrush}"/>
+  </Style>
+  <Style Selector="HyperlinkButton.dev-banner-link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevBannerHoverBrush}"/>
+  </Style>
+  <Style Selector="HyperlinkButton.dev-banner-link:pressed">
+    <Setter Property="Foreground" Value="{DynamicResource DevBannerFgBrush}"/>
+  </Style>
+  <Style Selector="HyperlinkButton.dev-banner-link:visited">
+    <Setter Property="Foreground" Value="{DynamicResource DevBannerFgBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-banner-close">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevBannerFgBrush}"/>
+    <Setter Property="Opacity" Value="0.72"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-banner-close:pointerover">
+    <Setter Property="Opacity" Value="1"/>
+  </Style>
+  <Style Selector="Button.dev-banner-close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevBannerHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
   </Style>
 </Styles>

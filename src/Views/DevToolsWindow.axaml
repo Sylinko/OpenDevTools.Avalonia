@@ -22,14 +22,27 @@
   </Window.Resources>
 
   <Grid RowDefinitions="Auto,Auto,*,Auto">
-    <!--  Preserved Accelerate Banner  -->
-    <HyperlinkButton
-      Grid.Row="0" Padding="0,3"
-      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-      VerticalContentAlignment="Center" Background="#F3ECC0"
-      Content="Try the new Avalonia Dev Tools - now available in Accelerate." CornerRadius="0"
-      FontSize="12" FontWeight="Bold"
-      Foreground="#746D44" NavigateUri="https://avaloniaui.net/accelerate"/>
+    <!--  Theme-Adaptive Dismissible Accelerate Banner  -->
+    <Border
+      Classes="dev-banner" Grid.Row="0"
+      IsVisible="{Binding IsBannerVisible}">
+      <Grid>
+        <HyperlinkButton
+          Classes="dev-banner-link" HorizontalAlignment="Center"
+          VerticalAlignment="Center"
+          Content="Try the new Avalonia Dev Tools - now available in Accelerate."
+          NavigateUri="https://avaloniaui.net/accelerate"/>
+        <Button
+          Classes="dev-banner-close" Width="20"
+          Height="20" Margin="0,0,4,0"
+          HorizontalAlignment="Right" VerticalAlignment="Center"
+          Command="{Binding DismissBannerCommand}"
+          ToolTip.Tip="Dismiss banner">
+          <controls:DevIcon
+            Kind="Close" Size="11"/>
+        </Button>
+      </Grid>
+    </Border>
 
     <!--  28px Edge/Chrome DevTools Top Bar with OverflowTabBar  -->
     <Border
