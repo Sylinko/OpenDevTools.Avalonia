@@ -52,7 +52,7 @@ public sealed class FilePickerHandler : BaseRenderToStreamHandler
 
             defaultFolder ??= await storageProvider.TryGetWellKnownFolderAsync(WellKnownFolder.Pictures);
 
-            var result = await storageProvider.SaveFilePickerAsync(
+            using var result = await storageProvider.SaveFilePickerAsync(
                 new FilePickerSaveOptions
                 {
                     SuggestedStartLocation = defaultFolder,

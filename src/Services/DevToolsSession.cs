@@ -13,13 +13,15 @@ namespace OpenDevTools.Avalonia.Services;
 internal sealed class DevToolsSession : IDisposable
 {
     private readonly CompositeDisposable _disposables = new();
+    private readonly Action<DevToolsSession>? _onDisposed;
     private DevToolsWindow? _window;
     private bool _isDisposed;
 
-    public DevToolsSession(Application application, DevToolsOptions options)
+    public DevToolsSession(Application application, DevToolsOptions options, Action<DevToolsSession>? onDisposed = null)
     {
         Application = application ?? throw new ArgumentNullException(nameof(application));
         Options = options ?? throw new ArgumentNullException(nameof(options));
+        _onDisposed = onDisposed;
 
         var realGlobalClock = AvaloniaInternals.GetGlobalClock()
             ?? throw new InvalidOperationException("IGlobalClock is not registered on AvaloniaLocator. AttachDevTools must be called after framework initialization.");
@@ -106,11 +108,11 @@ internal sealed class DevToolsSession : IDisposable
 
     public ElementPickerService PickerService { get; }
 
-    public void ShowOrActivate(DevToolsViewKind? initialView = null)
+    public bool ShowOrActivate(DevToolsViewKind? initialView = null)
     {
         if (_isDisposed)
         {
-            return;
+            return false;
         }
 
         if (_window is { } existingWindow)
@@ -124,7 +126,7 @@ internal sealed class DevToolsSession : IDisposable
             PickerService.IsHotKeysActive = true;
             existingWindow.Activate();
             PickerService.SelectInitialFocusIfEmpty();
-            return;
+            return true;
         }
 
         var window = new DevToolsWindow(this)
@@ -133,18 +135,36 @@ internal sealed class DevToolsSession : IDisposable
             Height = Options.Size.Height,
         };
 
-        if (initialView is { } launchView)
-        {
-            window.ViewModel.SelectView(launchView);
-        }
-
         window.Closed += OnWindowClosed;
         _window = window;
 
-        EventRecorder.SetDevToolsWindowOpen(true);
-        PickerService.IsHotKeysActive = true;
-        PickerService.SelectInitialFocusIfEmpty();
-        window.Show();
+        try
+        {
+            if (initialView is { } launchView)
+            {
+                window.ViewModel.SelectView(launchView);
+            }
+
+            EventRecorder.SetDevToolsWindowOpen(true);
+            PickerService.IsHotKeysActive = true;
+            PickerService.SelectInitialFocusIfEmpty();
+            window.Show();
+            return true;
+        }
+        catch
+        {
+            window.Closed -= OnWindowClosed;
+            if (ReferenceEquals(_window, window))
+            {
+                _window = null;
+            }
+
+            EventRecorder.SetDevToolsWindowOpen(false);
+            PickerService.IsHotKeysActive = false;
+            PickerService.IsPicking = false;
+            window.ViewModel.Dispose();
+            throw;
+        }
     }
 
     public void Dispose()
@@ -170,6 +190,7 @@ internal sealed class DevToolsSession : IDisposable
         }
 
         _disposables.Dispose();
+        _onDisposed?.Invoke(this);
     }
 
     private void OnInputPreProcess(RawInputEventArgs e)

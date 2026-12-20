@@ -1409,7 +1409,7 @@ public class EventsViewTests
                         isInitiallyActive: false);
                     Assert.That(inactiveVm.Events, Is.Empty);
 
-                    inactiveVm.IsTabActive = true;
+                    inactiveVm.IsViewActive = true;
                     Assert.That(inactiveVm.Events, Is.Not.Empty);
                 }
                 finally

@@ -310,12 +310,21 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             {
                 if (!string.IsNullOrWhiteSpace(customCommand))
                 {
+                    var trimmed = customCommand.Trim();
+                    var exe = trimmed;
+                    if (OperatingSystem.IsWindows() &&
+                        trimmed.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]) < 0 &&
+                        !Path.HasExtension(trimmed))
+                    {
+                        exe = resolve(trimmed + ".exe") ?? resolve(trimmed + ".cmd") ?? resolve(trimmed + ".bat") ?? resolve(trimmed) ?? trimmed;
+                    }
+
                     var template = string.IsNullOrWhiteSpace(customArguments) ? "\"{file}\"" : customArguments;
                     var args = template
                         .Replace("{file}", file, StringComparison.OrdinalIgnoreCase)
                         .Replace("{line}", lineText, StringComparison.OrdinalIgnoreCase)
                         .Replace("{column}", columnText, StringComparison.OrdinalIgnoreCase);
-                    return new ExternalEditorLaunchSpec(customCommand.Trim(), args, UseShellExecute: false, customCommand.Trim());
+                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, trimmed);
                 }
 
                 break;

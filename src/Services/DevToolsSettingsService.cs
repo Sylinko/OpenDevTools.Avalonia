@@ -133,7 +133,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     {
         get;
         set => SetSetting(ref field, value);
-    } = "{file}:{line}:{column}";
+    } = "\"{file}:{line}:{column}\"";
 
     public string CustomEditorUrlTemplate
     {
@@ -299,8 +299,14 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         _isLoading = true;
         try
         {
+            lock (_saveLock)
+            {
+                CancelScheduledTimerLocked();
+                _hasPendingSave = false;
+                _hasPendingLocalEdits = false;
+            }
+
             ApplyDefaultsFromOptions();
-            _hasPendingLocalEdits = false;
 
             if (!IsPersistenceEnabled)
             {
@@ -451,6 +457,14 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         }
 
         FlushPendingSave();
+
+        if (IsPersistenceEnabled)
+        {
+            // Wait for any in-flight background timer write to finish before returning.
+            lock (_writeLock)
+            {
+            }
+        }
     }
 
     private void ApplyDefaultsFromOptions()
@@ -465,7 +479,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         PropertyValueColumnWidth = DevToolsColumnDefaults.DefaultPropertyValueWidth;
         ExternalEditor = ExternalEditorKind.AutoDetect;
         CustomEditorCommand = string.Empty;
-        CustomEditorArguments = "{file}:{line}:{column}";
+        CustomEditorArguments = "\"{file}:{line}:{column}\"";
         CustomEditorUrlTemplate = "vscode://file/{file}:{line}:{column}";
         EventRecorderMode = Enum.IsDefined(_options.EventRecorder.InitialMode)
             ? _options.EventRecorder.InitialMode

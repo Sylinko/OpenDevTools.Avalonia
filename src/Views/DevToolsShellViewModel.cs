@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using Avalonia.Threading;
 using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Services;
@@ -13,6 +14,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 {
     private readonly DevToolsSession _session;
     private readonly CompositeDisposable _subscriptions = new();
+    private readonly Dictionary<DevToolsViewKind, ActivatableViewModel> _activatableViews;
     private DevToolsViewKind _selectedViewKind;
     private bool _isDarkTheme;
     private bool _isDisposed;
@@ -28,6 +30,13 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         Changes = new ChangesViewModel(session, () => window.Clipboard, NavigateToElement);
         Events = new EventsViewModel(session, () => window.Clipboard, NavigateToElement);
         Settings = new SettingsViewModel(session, () => window.Clipboard);
+
+        _activatableViews = new Dictionary<DevToolsViewKind, ActivatableViewModel>
+        {
+            [DevToolsViewKind.Elements] = Elements,
+            [DevToolsViewKind.Changes] = Changes,
+            [DevToolsViewKind.Events] = Events,
+        };
 
         var changesTab = new NavTabItem(DevToolsViewKind.Changes, "Changes", DevIconKind.Changes, SelectView)
         {
@@ -212,6 +221,11 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         }
 
         _isDisposed = true;
+        foreach (var view in _activatableViews.Values)
+        {
+            view.IsViewActive = false;
+        }
+
         Elements.Dispose();
         Changes.Dispose();
         Events.Dispose();
@@ -234,8 +248,11 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public void SelectView(DevToolsViewKind kind)
     {
         SelectedViewKind = kind;
-        Changes.IsViewActive = kind == DevToolsViewKind.Changes;
-        Events.IsViewActive = kind == DevToolsViewKind.Events;
+        foreach (var (viewKind, view) in _activatableViews)
+        {
+            view.IsViewActive = viewKind == kind;
+        }
+
         foreach (var tab in Tabs)
         {
             tab.IsSelected = tab.Kind == kind;
@@ -314,6 +331,27 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
     private void OnChangeLedgerEntriesChanged(object? sender, EventArgs e)
     {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(UpdateChangesBadgeCount);
+            return;
+        }
+
+        UpdateChangesBadgeCount();
+    }
+
+    private void UpdateChangesBadgeCount()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
         var changesTab = Tabs.FirstOrDefault(static tab => tab.Kind == DevToolsViewKind.Changes);
         if (changesTab is not null)
         {

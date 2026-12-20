@@ -61,4 +61,37 @@ public class DevToolsAttachTests
             }
         });
     }
+
+    [Test]
+    public void SessionHandle_OffUiThreadDispose_DoesNotConsumeHandle()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var originalClock = AvaloniaInternals.GetGlobalClock();
+            var handle = app.AttachDevTools(new DevToolsOptions { PersistSettings = false });
+            try
+            {
+                Task.Run(() => Assert.Throws<InvalidOperationException>(() => handle.Dispose())).GetAwaiter().GetResult();
+                Assert.That(app.OpenDevTools(), Is.True);
+
+                handle.Dispose();
+                Assert.That(app.OpenDevTools(), Is.False);
+            }
+            finally
+            {
+                handle.Dispose();
+                if (originalClock is not null)
+                {
+                    AvaloniaInternals.SetGlobalClock(originalClock);
+                }
+            }
+        });
+    }
 }

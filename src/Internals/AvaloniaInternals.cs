@@ -184,9 +184,9 @@ internal static class AvaloniaInternals
             return false;
         }
 
-        if (TryResolveLiveRootTopLevel(obj, out var rootTopLevel))
+        if (TryResolveLiveRootTopLevel(obj, out var rootTopLevel, out var isDevTools))
         {
-            if (rootTopLevel is IDevToolsRoot)
+            if (isDevTools)
             {
                 return false;
             }
@@ -218,20 +218,13 @@ internal static class AvaloniaInternals
             return true;
         }
 
-        return TryResolveLiveRootTopLevel(obj, out var rootTopLevel) && rootTopLevel is IDevToolsRoot;
+        return TryResolveLiveRootTopLevel(obj, out _, out var isDevTools) && isDevTools;
     }
 
-    private static bool TryResolveLiveRootTopLevel(object obj, out TopLevel? rootTopLevel)
+    private static bool TryResolveLiveRootTopLevel(object obj, out TopLevel? rootTopLevel, out bool isDevTools)
     {
         rootTopLevel = null;
-        if (obj is Visual initialVisual && TopLevel.GetTopLevel(initialVisual) is { } initialTopLevel)
-        {
-            if (initialTopLevel is not PopupRoot)
-            {
-                rootTopLevel = initialTopLevel;
-                return true;
-            }
-        }
+        isDevTools = false;
 
         HashSet<object>? visited = null;
         var current = obj;
@@ -253,24 +246,17 @@ internal static class AvaloniaInternals
             switch (current)
             {
                 case IDevToolsRoot devToolsRoot:
+                    isDevTools = true;
                     rootTopLevel = devToolsRoot as TopLevel;
                     return true;
                 case PopupRoot popupRoot:
-                    current = popupRoot.Parent ?? GetPopupParentTopLevel(popupRoot);
+                    current = (object?)GetPopupParentTopLevel(popupRoot) ?? popupRoot.Parent;
                     continue;
+                case TopLevel topLevel:
+                    rootTopLevel = topLevel;
+                    isDevTools = topLevel is IDevToolsRoot;
+                    return true;
                 case Visual visual:
-                    if (TopLevel.GetTopLevel(visual) is { } topLevel && !ReferenceEquals(topLevel, visual))
-                    {
-                        if (topLevel is not PopupRoot)
-                        {
-                            rootTopLevel = topLevel;
-                            return true;
-                        }
-
-                        current = topLevel;
-                        continue;
-                    }
-
                     current = visual.GetVisualParent() ?? visual.Parent;
                     continue;
                 case StyledElement styledElement:

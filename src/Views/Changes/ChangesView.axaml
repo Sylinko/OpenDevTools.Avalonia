@@ -633,12 +633,14 @@
 
                     <Button
                       Classes="dev-link-btn" HorizontalAlignment="Left"
+                      ClipToBounds="True"
                       Command="{Binding OpenActiveSourceCommand}"
                       IsEnabled="{Binding CanOpenActiveSource}"
                       ToolTip.Tip="{Binding ActiveSourceToolTip}">
-                      <StackPanel
-                        Orientation="Horizontal" Spacing="4">
+                      <DockPanel LastChildFill="True">
                         <controls:DevIcon
+                          DockPanel.Dock="Left" Margin="0,0,4,0"
+                          VerticalAlignment="Center"
                           IsVisible="{Binding CanOpenActiveSource}"
                           Kind="ExternalLink" Size="11"/>
                         <TextBlock
@@ -646,7 +648,7 @@
                           FontSize="11.5" FontWeight="SemiBold"
                           Text="{Binding SourceHeaderText}"
                           TextTrimming="CharacterEllipsis"/>
-                      </StackPanel>
+                      </DockPanel>
                     </Button>
                   </DockPanel>
 

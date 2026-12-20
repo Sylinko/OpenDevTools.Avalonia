@@ -34,6 +34,11 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
 
     public void RefreshHostTopLevels()
     {
+        if (_isDisposed)
+        {
+            return;
+        }
+
         var updated = CollectHostTopLevels();
         if (AreSameTopLevelSequence(_hostTopLevels, updated))
         {
@@ -127,6 +132,10 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
 
     private static void CollectOpenPopups(TopLevel root, HashSet<Popup> seen, List<Popup> result)
     {
+        var queue = new Queue<Visual>();
+        var visitedRoots = new HashSet<Visual> { root };
+        queue.Enqueue(root);
+
         void TryAddPopup(Popup? popup)
         {
             if (popup is { IsOpen: true } &&
@@ -134,6 +143,10 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
                 seen.Add(popup))
             {
                 result.Add(popup);
+                if (AvaloniaInternals.GetPopupHost(popup) is PopupRoot nestedRoot && visitedRoots.Add(nestedRoot))
+                {
+                    queue.Enqueue(nestedRoot);
+                }
             }
         }
 
@@ -145,19 +158,23 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
             }
         }
 
-        foreach (var control in root.GetVisualDescendants().OfType<Control>())
+        while (queue.Count > 0)
         {
-            if (control is Popup popup)
+            var currentRoot = queue.Dequeue();
+            foreach (var control in currentRoot.GetSelfAndVisualDescendants().OfType<Control>())
             {
-                TryAddPopup(popup);
-            }
+                if (control is Popup popup)
+                {
+                    TryAddPopup(popup);
+                }
 
-            ProcessProvider(control, Popup.ChildProperty);
-            ProcessProvider(control, Control.ContextFlyoutProperty);
-            ProcessProvider(control, Control.ContextMenuProperty);
-            ProcessProvider(control, FlyoutBase.AttachedFlyoutProperty);
-            ProcessProvider(control, ToolTipDiagnostics.ToolTipProperty);
-            ProcessProvider(control, Button.FlyoutProperty);
+                ProcessProvider(control, Popup.ChildProperty);
+                ProcessProvider(control, Control.ContextFlyoutProperty);
+                ProcessProvider(control, Control.ContextMenuProperty);
+                ProcessProvider(control, FlyoutBase.AttachedFlyoutProperty);
+                ProcessProvider(control, ToolTipDiagnostics.ToolTipProperty);
+                ProcessProvider(control, Button.FlyoutProperty);
+            }
         }
     }
 
@@ -200,6 +217,11 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
 
         foreach (var activeRegistry in ActiveRegistries.ToArray())
         {
+            if (activeRegistry._isDisposed)
+            {
+                continue;
+            }
+
             activeRegistry._trackedWindows.Add(window);
             activeRegistry.RefreshHostTopLevels();
         }
@@ -214,6 +236,11 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
 
         foreach (var activeRegistry in ActiveRegistries.ToArray())
         {
+            if (activeRegistry._isDisposed)
+            {
+                continue;
+            }
+
             activeRegistry._trackedWindows.Remove(window);
             activeRegistry.RefreshHostTopLevels();
         }

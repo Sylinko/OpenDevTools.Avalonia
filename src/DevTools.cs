@@ -36,20 +36,37 @@ public static class DevTools
             existing.Dispose();
         }
 
-        var session = new DevToolsSession(application, options ?? new DevToolsOptions());
+        var session = new DevToolsSession(
+            application,
+            options ?? new DevToolsOptions(),
+            onDisposed: disposedSession =>
+            {
+                if (AttachedSessions.TryGetValue(application, out var current) && ReferenceEquals(current, disposedSession))
+                {
+                    AttachedSessions.Remove(application);
+                }
+            });
         AttachedSessions.Add(application, session);
 
-        return new ActionDisposable(() =>
+        return new SessionHandle(session);
+    }
+
+    private sealed class SessionHandle(DevToolsSession session) : IDisposable
+    {
+        private bool _isDisposed;
+
+        public void Dispose()
         {
             Dispatcher.UIThread.VerifyAccess();
 
-            if (AttachedSessions.TryGetValue(application, out var current) && ReferenceEquals(current, session))
+            if (_isDisposed)
             {
-                AttachedSessions.Remove(application);
+                return;
             }
 
+            _isDisposed = true;
             session.Dispose();
-        });
+        }
     }
 
     /// <summary>
@@ -68,7 +85,6 @@ public static class DevTools
             return false;
         }
 
-        session.ShowOrActivate(initialView);
-        return true;
+        return session.ShowOrActivate(initialView);
     }
 }

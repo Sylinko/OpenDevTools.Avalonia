@@ -66,8 +66,10 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
 
     public void RecordMutation(PropertyMutationRecord record)
     {
+        var isStyleClass = record.MutationKind is PropertyMutationKind.StyleClassAdd or PropertyMutationKind.StyleClassRemove;
         bool entriesChanged;
-        Action? postLockApply;
+        Action? postLockNotify;
+
         lock (_sync)
         {
             if (_revertDepth > 0)
@@ -75,10 +77,96 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
                 return;
             }
 
-            (entriesChanged, postLockApply) = ApplyRecordToEntriesLocked(record);
+            var existingIndex = FindEntryIndexLocked(record, isStyleClass);
+            if (existingIndex >= 0)
+            {
+                postLockNotify = ApplyUpdateToExistingLocked(existingIndex, record);
+                entriesChanged = true;
+            }
+            else if (IsNoOpRecord(record, isStyleClass))
+            {
+                entriesChanged = false;
+                postLockNotify = null;
+            }
+            else
+            {
+                // Capture source location and tree context outside _sync (PDB/PE disk I/O + visual tree walk).
+                entriesChanged = false;
+                postLockNotify = null;
+                goto CaptureNewEntry;
+            }
         }
 
-        postLockApply?.Invoke();
+        postLockNotify?.Invoke();
+        MutationRecorded?.Invoke(this, record);
+        if (entriesChanged)
+        {
+            NotifyEntriesChanged();
+        }
+
+        return;
+
+    CaptureNewEntry:
+        var rootTarget = record.RootTarget ?? record.Target;
+        var sourceLocation = _sourceLocator.Locate(rootTarget);
+        var context = ChangeContextCapture.Capture(record, rootTarget, _sourceLocator);
+        var originalClassPresent = isStyleClass && record.MutationKind == PropertyMutationKind.StyleClassRemove;
+        var currentClassPresent = isStyleClass && record.MutationKind == PropertyMutationKind.StyleClassAdd;
+
+        lock (_sync)
+        {
+            if (_revertDepth > 0)
+            {
+                return;
+            }
+
+            var existingIndex = FindEntryIndexLocked(record, isStyleClass);
+            if (existingIndex >= 0)
+            {
+                postLockNotify = ApplyUpdateToExistingLocked(existingIndex, record);
+                entriesChanged = true;
+            }
+            else if (IsNoOpRecord(record, isStyleClass))
+            {
+                entriesChanged = false;
+                postLockNotify = null;
+            }
+            else
+            {
+                var entry = new ChangeEntry(
+                    Guid.NewGuid(),
+                    record.Target,
+                    rootTarget,
+                    FormatElementDescription(record.Target),
+                    FormatElementDescription(rootTarget),
+                    record.PropertyPath,
+                    record.PropertyName,
+                    record.EntryKind,
+                    record.MutationKind,
+                    record.AvaloniaProperty,
+                    record.ClrProperty,
+                    record.ClrField,
+                    record.IsAttached,
+                    isStyleClass,
+                    sourceLocation,
+                    record.OldValue,
+                    record.OldPriority,
+                    record.HadLocalValue,
+                    originalClassPresent,
+                    record.NewValue,
+                    isCleared: record.MutationKind == PropertyMutationKind.ClearValue,
+                    currentClassPresent,
+                    record.Timestamp,
+                    rootTarget.GetType().Name,
+                    context);
+
+                _entries.Add(entry);
+                entriesChanged = true;
+                postLockNotify = null;
+            }
+        }
+
+        postLockNotify?.Invoke();
         MutationRecorded?.Invoke(this, record);
         if (entriesChanged)
         {
@@ -173,24 +261,24 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
             return;
         }
 
-        var toUpdate = new List<ChangeEntry>();
+        var toNotify = new List<ChangeEntry>();
         lock (_sync)
         {
             foreach (var entry in _entries)
             {
-                if (ids.Contains(entry.Id) && entry.Status != ChangeEntryStatus.Applied)
+                if (ids.Contains(entry.Id) && entry.TrySetStatusSilent(ChangeEntryStatus.Applied))
                 {
-                    toUpdate.Add(entry);
+                    toNotify.Add(entry);
                 }
             }
         }
 
-        foreach (var entry in toUpdate)
+        foreach (var entry in toNotify)
         {
-            entry.Status = ChangeEntryStatus.Applied;
+            entry.NotifyStatusChanged();
         }
 
-        if (toUpdate.Count > 0)
+        if (toNotify.Count > 0)
         {
             NotifyEntriesChanged();
         }
@@ -204,24 +292,24 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
             return;
         }
 
-        var toUpdate = new List<ChangeEntry>();
+        var toNotify = new List<ChangeEntry>();
         lock (_sync)
         {
             foreach (var entry in _entries)
             {
-                if (ids.Contains(entry.Id) && entry.Status != ChangeEntryStatus.Pending)
+                if (ids.Contains(entry.Id) && entry.TrySetStatusSilent(ChangeEntryStatus.Pending))
                 {
-                    toUpdate.Add(entry);
+                    toNotify.Add(entry);
                 }
             }
         }
 
-        foreach (var entry in toUpdate)
+        foreach (var entry in toNotify)
         {
-            entry.Status = ChangeEntryStatus.Pending;
+            entry.NotifyStatusChanged();
         }
 
-        if (toUpdate.Count > 0)
+        if (toNotify.Count > 0)
         {
             NotifyEntriesChanged();
         }
@@ -357,91 +445,31 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
         }
     }
 
-    private (bool EntriesChanged, Action? PostLockApply) ApplyRecordToEntriesLocked(PropertyMutationRecord record)
+    private Action? ApplyUpdateToExistingLocked(int existingIndex, PropertyMutationRecord record)
     {
-        var isStyleClass = record.MutationKind is PropertyMutationKind.StyleClassAdd or PropertyMutationKind.StyleClassRemove;
-        var existingIndex = FindEntryIndexLocked(record, isStyleClass);
+        var existing = _entries[existingIndex];
+        var timestamp = record.Timestamp;
+        var mutationKind = record.MutationKind;
 
-        if (existingIndex >= 0)
+        if (existing.IsStyleClassChange)
         {
-            var existing = _entries[existingIndex];
-            var timestamp = record.Timestamp;
-            var mutationKind = record.MutationKind;
-
-            if (existing.IsStyleClassChange)
-            {
-                var nextClassPresent = mutationKind == PropertyMutationKind.StyleClassAdd;
-                if (nextClassPresent == existing.OriginalClassPresent)
-                {
-                    _entries.RemoveAt(existingIndex);
-                }
-
-                return (true, () =>
-                {
-                    existing.LastModifiedAt = timestamp;
-                    existing.LastMutationKind = mutationKind;
-                    existing.Status = ChangeEntryStatus.Pending;
-                    existing.CurrentClassPresent = nextClassPresent;
-                });
-            }
-
-            var nextIsCleared = mutationKind == PropertyMutationKind.ClearValue;
-            var nextValue = record.NewValue;
-            if (HasReturnedToBaseline(existing, nextIsCleared, nextValue))
+            var nextClassPresent = mutationKind == PropertyMutationKind.StyleClassAdd;
+            if (nextClassPresent == existing.OriginalClassPresent)
             {
                 _entries.RemoveAt(existingIndex);
             }
 
-            return (true, () =>
-            {
-                existing.LastModifiedAt = timestamp;
-                existing.LastMutationKind = mutationKind;
-                existing.Status = ChangeEntryStatus.Pending;
-                existing.IsCleared = nextIsCleared;
-                existing.CurrentValue = nextValue;
-            });
+            return existing.ApplyStyleClassUpdateSilent(timestamp, mutationKind, nextClassPresent);
         }
 
-        if (IsNoOpRecord(record, isStyleClass))
+        var nextIsCleared = mutationKind == PropertyMutationKind.ClearValue;
+        var nextValue = record.NewValue;
+        if (HasReturnedToBaseline(existing, nextIsCleared, nextValue))
         {
-            return (false, null);
+            _entries.RemoveAt(existingIndex);
         }
 
-        var rootTarget = record.RootTarget ?? record.Target;
-        var sourceLocation = _sourceLocator.Locate(rootTarget);
-        var context = ChangeContextCapture.Capture(record, rootTarget, _sourceLocator);
-        var originalClassPresent = isStyleClass && record.MutationKind == PropertyMutationKind.StyleClassRemove;
-        var currentClassPresent = isStyleClass && record.MutationKind == PropertyMutationKind.StyleClassAdd;
-
-        var entry = new ChangeEntry(
-            Guid.NewGuid(),
-            record.Target,
-            rootTarget,
-            FormatElementDescription(record.Target),
-            FormatElementDescription(rootTarget),
-            record.PropertyPath,
-            record.PropertyName,
-            record.EntryKind,
-            record.MutationKind,
-            record.AvaloniaProperty,
-            record.ClrProperty,
-            record.ClrField,
-            record.IsAttached,
-            isStyleClass,
-            sourceLocation,
-            record.OldValue,
-            record.OldPriority,
-            record.HadLocalValue,
-            originalClassPresent,
-            record.NewValue,
-            isCleared: record.MutationKind == PropertyMutationKind.ClearValue,
-            currentClassPresent,
-            record.Timestamp,
-            rootTarget.GetType().Name,
-            context);
-
-        _entries.Add(entry);
-        return (true, null);
+        return existing.ApplyValueUpdateSilent(timestamp, mutationKind, nextIsCleared, nextValue);
     }
 
     private int FindEntryIndexLocked(PropertyMutationRecord record, bool isStyleClass)

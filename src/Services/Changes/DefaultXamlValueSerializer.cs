@@ -401,7 +401,9 @@ internal sealed class DefaultXamlValueSerializer : IXamlValueSerializer
             .Replace("&", "&amp;", StringComparison.Ordinal)
             .Replace("<", "&lt;", StringComparison.Ordinal)
             .Replace(">", "&gt;", StringComparison.Ordinal)
-            .Replace("\"", "&quot;", StringComparison.Ordinal);
+            .Replace("\"", "&quot;", StringComparison.Ordinal)
+            .Replace("\r", "&#xD;", StringComparison.Ordinal)
+            .Replace("\n", "&#xA;", StringComparison.Ordinal);
     }
 
     private static string FormatDouble(double value)

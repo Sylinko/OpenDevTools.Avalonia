@@ -26,7 +26,7 @@ internal enum EventsSortDirection
     Descending,
 }
 
-internal sealed class EventsViewModel : ObservableObject, IDisposable
+internal sealed class EventsViewModel : ActivatableViewModel
 {
     public const double DefaultTimeColumnWidth = DevToolsColumnDefaults.DefaultEventTimeWidth;
     public const double MinTimeColumnWidth = DevToolsColumnDefaults.MinEventTimeWidth;
@@ -57,9 +57,7 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
     private readonly Action<object> _locateElementAction;
     private readonly DispatcherTimer _refreshTimer;
     private readonly DispatcherTimer _copiedResetTimer;
-    private readonly CompositeDisposable _subscriptions = new();
 
-    private bool _isViewActive;
     private bool _isRefreshPending;
     private int _filterBatchDepth;
     private bool _batchNeedsLanesRebuild;
@@ -67,7 +65,6 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
     private bool _batchNeedsRefresh;
     private bool _isSyncingSelection;
     private bool _isSyncingSettings;
-    private bool _isDisposed;
     private int _totalSnapshotCount;
     private long? _epochOriginTicks;
     private long _lastOriginTicks;
@@ -87,7 +84,7 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
 
         Filter = new FilterMatcher();
         Filter.FilterChanged += OnFilterChanged;
-        _subscriptions.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
+        LifetimeDisposables.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
 
         Waterfall = new EventWaterfallViewModel(
             _session.SourceLocator,
@@ -99,7 +96,7 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         _refreshTimer.Tick += (_, _) =>
         {
             _refreshTimer.Stop();
-            if (_isRefreshPending && _isViewActive && !_isDisposed)
+            if (_isRefreshPending && IsViewActive && !IsDisposed)
             {
                 RefreshNow();
             }
@@ -156,9 +153,9 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         }
 
         _session.EventRecorder.RecordingChanged += OnRecordingChanged;
-        _subscriptions.Add(new ActionDisposable(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
-        _subscriptions.SubscribePropertyChanged(_session.EventRecorder, OnRecorderPropertyChanged);
-        _subscriptions.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
+        LifetimeDisposables.Add(new ActionDisposable(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
+        LifetimeDisposables.SubscribePropertyChanged(_session.EventRecorder, OnRecorderPropertyChanged);
+        LifetimeDisposables.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
 
         TimelineLanes = BuildTimelineLanes();
         UpdateTelemetrySummary();
@@ -334,23 +331,6 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
     }
 
     public bool HasAnyEvents => FilteredEvents.Count > 0;
-
-    public bool IsViewActive
-    {
-        get => _isViewActive;
-        set
-        {
-            if (SetProperty(ref _isViewActive, value) && value)
-            {
-                _session.EventRecorder.SyncRegisteredEvents();
-                RefreshNow();
-            }
-            else if (!value)
-            {
-                _refreshTimer.Stop();
-            }
-        }
-    }
 
     public EventRecorderMode RecorderMode
     {
@@ -1295,18 +1275,17 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         }
     }
 
-    public void Dispose()
+    protected override void OnActivated(CompositeDisposable activeDisposables)
     {
-        if (_isDisposed)
-        {
-            return;
-        }
+        activeDisposables.Add(new ActionDisposable(_refreshTimer.Stop));
+        _session.EventRecorder.SyncRegisteredEvents();
+        RefreshNow();
+    }
 
-        _isDisposed = true;
-        _refreshTimer.Stop();
+    protected override void OnDisposing()
+    {
         _copiedResetTimer.Stop();
         Waterfall.Dispose();
-        _subscriptions.Dispose();
     }
 
     private bool MatchesNonTimeFilters(RecordedEventEntry entry, TrackedElementRef? pinnedTarget, object? pinnedObj)
@@ -1729,7 +1708,7 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
 
     private void OnRecordingChanged(EventRecorderChangeKind kind, RecordedEventEntry? entry)
     {
-        if (_isDisposed)
+        if (IsDisposed)
         {
             return;
         }
@@ -1766,7 +1745,7 @@ internal sealed class EventsViewModel : ObservableObject, IDisposable
         }
 
         _isRefreshPending = true;
-        if (_isViewActive && !_refreshTimer.IsEnabled)
+        if (IsViewActive && !_refreshTimer.IsEnabled)
         {
             _refreshTimer.Start();
         }

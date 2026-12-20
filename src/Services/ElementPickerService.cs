@@ -24,6 +24,8 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     private PixelPoint? _lastHostScreenPoint;
     private BoxModelAdorner? _hoverAdorner;
     private bool _shouldSuppressNextLeftButtonUp;
+    private bool _shouldSuppressNextRightButtonUp;
+    private bool _isHotKeysActive;
     private bool _isDisposed;
 
     public ElementPickerService(
@@ -56,7 +58,26 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         _subscriptions.Add(new ActionDisposable(() => _rootRegistry.RootsChanged -= OnRootsChanged));
     }
 
-    public bool IsHotKeysActive { get; set; }
+    public bool IsHotKeysActive
+    {
+        get => _isHotKeysActive;
+        set
+        {
+            if (_isHotKeysActive == value)
+            {
+                return;
+            }
+
+            _isHotKeysActive = value;
+            if (!value && !IsPicking)
+            {
+                _lastHostTopLevel = null;
+                _lastHostScreenPoint = null;
+                PointerOverRoot = null;
+                PointerOverElement = null;
+            }
+        }
+    }
 
     public bool IsPicking
     {
@@ -74,31 +95,20 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             }
 
             _shouldSuppressNextLeftButtonUp = false;
+            _shouldSuppressNextRightButtonUp = false;
         }
     }
 
     public Visual? HoveredVisual
     {
         get;
-        private set
-        {
-            if (SetProperty(ref field, value))
-            {
-                RaisePropertyChanged(nameof(HoveredSummary));
-            }
-        }
+        private set => SetProperty(ref field, value);
     }
 
     public Visual? SelectedVisual
     {
         get;
-        set
-        {
-            if (SetProperty(ref field, value))
-            {
-                RaisePropertyChanged(nameof(SelectedSummary));
-            }
-        }
+        set => SetProperty(ref field, value);
     }
 
     public IInputRoot? PointerOverRoot
@@ -134,10 +144,6 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     }
 
     public string FocusedElementName => FocusedElement?.GetType().Name ?? "(none)";
-
-    public string HoveredSummary => FormatVisualSummary(HoveredVisual);
-
-    public string SelectedSummary => FormatVisualSummary(SelectedVisual);
 
     public event Action<Visual>? VisualSelected;
 
@@ -178,6 +184,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         _isDisposed = true;
         _shouldSuppressNextLeftButtonUp = false;
+        _shouldSuppressNextRightButtonUp = false;
         _lastHostTopLevel = null;
         _lastHostScreenPoint = null;
         SelectedVisual = null;
@@ -197,7 +204,11 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (e is RawPointerEventArgs pointerArgs)
         {
-            TrackPointer(pointerArgs);
+            if (IsHotKeysActive || IsPicking)
+            {
+                TrackPointer(pointerArgs);
+            }
+
             if (_shouldSuppressNextLeftButtonUp && pointerArgs.Type == RawPointerEventType.LeftButtonUp)
             {
                 _shouldSuppressNextLeftButtonUp = false;
@@ -210,6 +221,20 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             else if (_shouldSuppressNextLeftButtonUp && pointerArgs.Type == RawPointerEventType.LeftButtonDown)
             {
                 _shouldSuppressNextLeftButtonUp = false;
+            }
+
+            if (_shouldSuppressNextRightButtonUp && pointerArgs.Type == RawPointerEventType.RightButtonUp)
+            {
+                _shouldSuppressNextRightButtonUp = false;
+                if (!AvaloniaInternals.DoesBelongToDevTools(pointerArgs.Root.FocusRoot))
+                {
+                    pointerArgs.Handled = true;
+                    return;
+                }
+            }
+            else if (_shouldSuppressNextRightButtonUp && pointerArgs.Type == RawPointerEventType.RightButtonDown)
+            {
+                _shouldSuppressNextRightButtonUp = false;
             }
 
             if (IsPicking)
@@ -318,6 +343,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
             case { Type: RawPointerEventType.RightButtonDown }:
                 IsPicking = false;
+                _shouldSuppressNextRightButtonUp = true;
                 e.Handled = true;
                 break;
         }
@@ -498,7 +524,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         {
             if (topLevel is null)
             {
-                return true;
+                return false;
             }
 
             if (topLevel is PopupRoot popupRoot)
@@ -513,6 +539,12 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         {
             _lastHostTopLevel = null;
             _lastHostScreenPoint = null;
+        }
+
+        if ((HoveredVisual is not null && !IsStillTracked(TopLevel.GetTopLevel(HoveredVisual))) ||
+            (_currentHitStack.Count > 0 && !IsStillTracked(TopLevel.GetTopLevel(_currentHitStack[0]))))
+        {
+            ClearHover();
         }
 
         if (SelectedVisual is not null && !IsStillTracked(TopLevel.GetTopLevel(SelectedVisual)))
@@ -539,17 +571,5 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         {
             FocusedElement = element;
         }
-    }
-
-    private static string FormatVisualSummary(Visual? visual)
-    {
-        if (visual is null)
-        {
-            return "(none)";
-        }
-
-        var name = visual.Name;
-        var typeName = visual.GetType().Name;
-        return string.IsNullOrEmpty(name) ? typeName : $"{typeName}#{name}";
     }
 }

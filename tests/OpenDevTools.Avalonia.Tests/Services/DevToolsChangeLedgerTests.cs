@@ -564,6 +564,47 @@ public class DevToolsChangeLedgerTests
         Assert.That(ledger.Entries, Has.Count.EqualTo(2));
     }
 
+    [Test]
+    public void XamlSerializerAndExportService_EscapeNewlinesAndStripSubObjectNames()
+    {
+        var serializer = new DefaultXamlValueSerializer();
+        var serialized = serializer.SerializeProperty("TextBlock", "Text", "line1\r\nline2", typeof(string), false, null);
+        Assert.That(serialized.Text, Is.EqualTo("Text=\"line1&#xD;&#xA;line2\""));
+
+        var exportService = new ChangeExportService(serializer, new SourceSnippetReader());
+        var root = new Border { Name = "Card" };
+        var sub = new SolidColorBrush(Colors.Red);
+        var entry = new ChangeEntry(
+            Guid.NewGuid(),
+            sub,
+            root,
+            "SolidColorBrush#AccentBrush",
+            "Border#Card",
+            "Background.Color",
+            "Grid.Color",
+            PropertyEntryKind.ClrProperty,
+            PropertyMutationKind.SetValue,
+            avaloniaProperty: null,
+            clrProperty: null,
+            clrField: null,
+            isAttached: true,
+            isStyleClassChange: false,
+            sourceLocation: null,
+            originalValue: Colors.Blue,
+            originalPriority: null,
+            originallyHadLocalValue: true,
+            originalClassPresent: false,
+            currentValue: new SolidColorBrush(Colors.Green),
+            isCleared: false,
+            currentClassPresent: false,
+            lastModifiedAt: DateTimeOffset.UtcNow,
+            rootElementTypeName: "Border");
+
+        var xaml = exportService.FormatEntryXaml(entry);
+        Assert.That(xaml, Does.Not.Contain("#AccentBrush"));
+        Assert.That(xaml, Does.Not.Contain("Grid.Grid."));
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference<object> RecordTemporaryTarget(DevToolsChangeLedger ledger)
     {

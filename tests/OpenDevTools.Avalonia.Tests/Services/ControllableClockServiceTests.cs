@@ -119,6 +119,41 @@ public class ControllableClockServiceTests
         Assert.That(observer.Completed, Is.True);
     }
 
+    [Test]
+    public void Subscribe_WhenRealClockEmitsSynchronouslyAndTriggersReentrantSubscribe_SubscribesOnce()
+    {
+        var realClock = new ReentrantGlobalClock();
+        using var clock = new ControllableClockService(realClock, registerAsGlobal: false);
+        var ticks = 0;
+
+        realClock.OnSubscribe = () =>
+        {
+            if (realClock.SubscribeCount == 1)
+            {
+                clock.Subscribe(new RecordingObserver(_ => ticks++));
+            }
+        };
+
+        using var outer = clock.Subscribe(new RecordingObserver(_ => { }));
+        Assert.That(realClock.SubscribeCount, Is.EqualTo(1));
+    }
+
+    private sealed class ReentrantGlobalClock : IGlobalClock
+    {
+        public PlayState PlayState { get; set; } = PlayState.Run;
+
+        public int SubscribeCount { get; private set; }
+
+        public Action? OnSubscribe { get; set; }
+
+        public IDisposable Subscribe(IObserver<TimeSpan> observer)
+        {
+            SubscribeCount++;
+            OnSubscribe?.Invoke();
+            return new ActionDisposable(() => { });
+        }
+    }
+
     private sealed class CompletionTrackingObserver : IObserver<TimeSpan>
     {
         public bool Completed { get; private set; }

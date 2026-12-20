@@ -18,6 +18,7 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
     private bool _isFrozen;
     private double _speedScale = 1.0;
     private PlayState _playState = PlayState.Run;
+    private bool _isSubscribingToRealClock;
     private bool _isDisposed;
 
     public ControllableClockService(IGlobalClock realClock, bool registerAsGlobal = true)
@@ -72,11 +73,7 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
 
     public bool IsModified => _isFrozen || Math.Abs(_speedScale - 1.0) > 0.001;
 
-    public TimeSpan VirtualTime
-    {
-        get => _virtualTime;
-        private set => SetProperty(ref _virtualTime, value);
-    }
+    public TimeSpan VirtualTime => _virtualTime;
 
     public string StatusLabel => _isFrozen ? "Frozen" : $"{_speedScale:0.##}x";
 
@@ -103,7 +100,7 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
             return;
         }
 
-        VirtualTime += delta;
+        _virtualTime += delta;
         PublishVirtualTime();
     }
 
@@ -167,20 +164,28 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
 
     private void EnsureSubscribedToRealClock()
     {
-        if (_realSubscription is not null || _isDisposed)
+        if (_realSubscription is not null || _isSubscribingToRealClock || _isDisposed)
         {
             return;
         }
 
-        _lastRealTime = null;
-        var subscription = RealClock.Subscribe(_realObserver);
-        if (_isDisposed || _observers.Count == 0)
+        _isSubscribingToRealClock = true;
+        try
         {
-            subscription.Dispose();
-            return;
-        }
+            _lastRealTime = null;
+            var subscription = RealClock.Subscribe(_realObserver);
+            if (_isDisposed || _observers.Count == 0)
+            {
+                subscription.Dispose();
+                return;
+            }
 
-        _realSubscription = subscription;
+            _realSubscription = subscription;
+        }
+        finally
+        {
+            _isSubscribingToRealClock = false;
+        }
     }
 
     private void DetachFromRealClock()
@@ -222,7 +227,7 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
             return;
         }
 
-        VirtualTime += TimeSpan.FromTicks(scaledTicks);
+        _virtualTime += TimeSpan.FromTicks(scaledTicks);
         PublishVirtualTime();
     }
 

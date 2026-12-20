@@ -15,6 +15,8 @@ internal sealed record FilterMatcherState(
 
 internal sealed class FilterMatcher : ObservableObject
 {
+    private static readonly TimeSpan RegexMatchTimeout = TimeSpan.FromMilliseconds(100);
+
     private string _filterText = string.Empty;
     private bool _useCaseSensitive;
     private bool _useWholeWord;
@@ -27,11 +29,17 @@ internal sealed class FilterMatcher : ObservableObject
         get => _filterText;
         set
         {
-            if (SetProperty(ref _filterText, value))
+            var normalized = value ?? string.Empty;
+            if (string.Equals(_filterText, normalized, StringComparison.Ordinal))
             {
-                InvalidateRegex();
-                FilterChanged?.Invoke(this, EventArgs.Empty);
+                return;
             }
+
+            _filterText = normalized;
+            InvalidateRegex();
+            RaisePropertyChanged();
+            RaisePropertyChanged(nameof(HasActiveFilter));
+            FilterChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -40,11 +48,15 @@ internal sealed class FilterMatcher : ObservableObject
         get => _useCaseSensitive;
         set
         {
-            if (SetProperty(ref _useCaseSensitive, value))
+            if (_useCaseSensitive == value)
             {
-                InvalidateRegex();
-                FilterChanged?.Invoke(this, EventArgs.Empty);
+                return;
             }
+
+            _useCaseSensitive = value;
+            InvalidateRegex();
+            RaisePropertyChanged();
+            FilterChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -53,11 +65,15 @@ internal sealed class FilterMatcher : ObservableObject
         get => _useWholeWord;
         set
         {
-            if (SetProperty(ref _useWholeWord, value))
+            if (_useWholeWord == value)
             {
-                InvalidateRegex();
-                FilterChanged?.Invoke(this, EventArgs.Empty);
+                return;
             }
+
+            _useWholeWord = value;
+            InvalidateRegex();
+            RaisePropertyChanged();
+            FilterChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -66,11 +82,15 @@ internal sealed class FilterMatcher : ObservableObject
         get => _useRegex;
         set
         {
-            if (SetProperty(ref _useRegex, value))
+            if (_useRegex == value)
             {
-                InvalidateRegex();
-                FilterChanged?.Invoke(this, EventArgs.Empty);
+                return;
             }
+
+            _useRegex = value;
+            InvalidateRegex();
+            RaisePropertyChanged();
+            FilterChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -91,43 +111,48 @@ internal sealed class FilterMatcher : ObservableObject
 
     public void ApplyState(FilterMatcherState state, bool notify = true)
     {
-        var changed = false;
-        if (!string.Equals(_filterText, state.FilterText, StringComparison.Ordinal))
+        var normalizedText = state.FilterText ?? string.Empty;
+        var textChanged = !string.Equals(_filterText, normalizedText, StringComparison.Ordinal);
+        var caseChanged = _useCaseSensitive != state.UseCaseSensitive;
+        var wholeWordChanged = _useWholeWord != state.UseWholeWord;
+        var regexChanged = _useRegex != state.UseRegex;
+        var changed = textChanged || caseChanged || wholeWordChanged || regexChanged;
+
+        if (!changed)
         {
-            _filterText = state.FilterText;
+            return;
+        }
+
+        _filterText = normalizedText;
+        _useCaseSensitive = state.UseCaseSensitive;
+        _useWholeWord = state.UseWholeWord;
+        _useRegex = state.UseRegex;
+        InvalidateRegex();
+
+        if (textChanged)
+        {
             RaisePropertyChanged(nameof(FilterText));
             RaisePropertyChanged(nameof(HasActiveFilter));
-            changed = true;
         }
 
-        if (_useCaseSensitive != state.UseCaseSensitive)
+        if (caseChanged)
         {
-            _useCaseSensitive = state.UseCaseSensitive;
             RaisePropertyChanged(nameof(UseCaseSensitive));
-            changed = true;
         }
 
-        if (_useWholeWord != state.UseWholeWord)
+        if (wholeWordChanged)
         {
-            _useWholeWord = state.UseWholeWord;
             RaisePropertyChanged(nameof(UseWholeWord));
-            changed = true;
         }
 
-        if (_useRegex != state.UseRegex)
+        if (regexChanged)
         {
-            _useRegex = state.UseRegex;
             RaisePropertyChanged(nameof(UseRegex));
-            changed = true;
         }
 
-        if (changed)
+        if (notify)
         {
-            InvalidateRegex();
-            if (notify)
-            {
-                FilterChanged?.Invoke(this, EventArgs.Empty);
-            }
+            FilterChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -144,7 +169,19 @@ internal sealed class FilterMatcher : ObservableObject
         }
 
         var regex = EnsureRegex();
-        return regex is not null && regex.IsMatch(input);
+        if (regex is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return regex.IsMatch(input);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 
     private Regex? EnsureRegex()
@@ -166,7 +203,7 @@ internal sealed class FilterMatcher : ObservableObject
                 ? RegexOptions.CultureInvariant
                 : RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-            _compiledRegex = new Regex(pattern, options);
+            _compiledRegex = new Regex(pattern, options, RegexMatchTimeout);
             HasRegexError = false;
         }
         catch (ArgumentException)

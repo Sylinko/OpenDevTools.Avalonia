@@ -131,8 +131,8 @@ internal sealed class ChangeExportService
             }
 
             return _serializer.SerializeProperty(
-                entry.TargetDescription,
-                entry.PropertyName,
+                StripElementName(entry.TargetDescription),
+                GetUnprefixedPropertyName(entry),
                 entry.CurrentValue,
                 GetDeclaredType(entry),
                 entry.IsAttached,
@@ -147,6 +147,12 @@ internal sealed class ChangeExportService
             GetDeclaredType(entry),
             entry.IsAttached,
             entry.AvaloniaProperty?.OwnerType);
+    }
+
+    private static string StripElementName(string description)
+    {
+        var hashIndex = description.IndexOf('#');
+        return hashIndex > 0 ? description[..hashIndex] : description;
     }
 
     public string FormatEntryXaml(ChangeEntry entry)

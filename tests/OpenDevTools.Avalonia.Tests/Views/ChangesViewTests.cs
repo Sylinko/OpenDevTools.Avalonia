@@ -561,6 +561,16 @@ public class ChangesViewTests
 
                 changesVm.IsViewActive = true;
                 Assert.That(changesVm.Groups, Has.Count.EqualTo(1));
+                Assert.That(changesVm.FocusedItem, Is.Not.Null);
+
+                changesVm.Filter.FilterText = "no-such-change-xyz";
+                Assert.Multiple(() =>
+                {
+                    Assert.That(changesVm.Groups, Is.Empty);
+                    Assert.That(changesVm.FocusedItem, Is.Null);
+                    Assert.That(changesVm.ActiveSourceLocation, Is.Null);
+                    Assert.That(changesVm.SourceHeaderText, Is.EqualTo("No selection"));
+                });
             }
             finally
             {

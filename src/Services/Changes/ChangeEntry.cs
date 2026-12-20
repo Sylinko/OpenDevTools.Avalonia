@@ -13,6 +13,13 @@ internal enum ChangeEntryStatus
 
 internal sealed class ChangeEntry : ObservableObject
 {
+    private object? _currentValue;
+    private bool _isCleared;
+    private bool _currentClassPresent;
+    private DateTimeOffset _lastModifiedAt;
+    private ChangeEntryStatus _status;
+    private bool _isSelectedForExport = true;
+
     public ChangeEntry(
         Guid id,
         object target,
@@ -120,10 +127,10 @@ internal sealed class ChangeEntry : ObservableObject
 
     public object? CurrentValue
     {
-        get;
+        get => _currentValue;
         internal set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref _currentValue, value))
             {
                 RaisePropertyChanged(nameof(NewValueSummary));
             }
@@ -132,10 +139,10 @@ internal sealed class ChangeEntry : ObservableObject
 
     public bool IsCleared
     {
-        get;
+        get => _isCleared;
         internal set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref _isCleared, value))
             {
                 RaisePropertyChanged(nameof(NewValueSummary));
             }
@@ -144,10 +151,10 @@ internal sealed class ChangeEntry : ObservableObject
 
     public bool CurrentClassPresent
     {
-        get;
+        get => _currentClassPresent;
         internal set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref _currentClassPresent, value))
             {
                 RaisePropertyChanged(nameof(OldValueSummary));
                 RaisePropertyChanged(nameof(NewValueSummary));
@@ -157,16 +164,16 @@ internal sealed class ChangeEntry : ObservableObject
 
     public DateTimeOffset LastModifiedAt
     {
-        get;
-        internal set => SetProperty(ref field, value);
+        get => _lastModifiedAt;
+        internal set => SetProperty(ref _lastModifiedAt, value);
     }
 
     public ChangeEntryStatus Status
     {
-        get;
+        get => _status;
         internal set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref _status, value))
             {
                 IsSelectedForExport = value != ChangeEntryStatus.Applied;
                 RaisePropertyChanged(nameof(IsPending));
@@ -177,9 +184,129 @@ internal sealed class ChangeEntry : ObservableObject
 
     public bool IsSelectedForExport
     {
-        get;
-        set => SetProperty(ref field, value);
-    } = true;
+        get => _isSelectedForExport;
+        set => SetProperty(ref _isSelectedForExport, value);
+    }
+
+    internal Action? ApplyStyleClassUpdateSilent(DateTimeOffset timestamp, PropertyMutationKind mutationKind, bool nextClassPresent)
+    {
+        var classChanged = _currentClassPresent != nextClassPresent;
+        var timeChanged = _lastModifiedAt != timestamp;
+        var statusChanged = _status != ChangeEntryStatus.Pending;
+
+        LastMutationKind = mutationKind;
+        _lastModifiedAt = timestamp;
+        _currentClassPresent = nextClassPresent;
+        if (statusChanged)
+        {
+            _status = ChangeEntryStatus.Pending;
+            _isSelectedForExport = true;
+        }
+
+        if (!classChanged && !timeChanged && !statusChanged)
+        {
+            return null;
+        }
+
+        return () => NotifyStyleClassUpdated(classChanged, timeChanged, statusChanged);
+    }
+
+    internal void NotifyStyleClassUpdated() => NotifyStyleClassUpdated(true, true, true);
+
+    private void NotifyStyleClassUpdated(bool classChanged, bool timeChanged, bool statusChanged)
+    {
+        if (timeChanged)
+        {
+            RaisePropertyChanged(nameof(LastModifiedAt));
+        }
+
+        if (statusChanged)
+        {
+            NotifyStatusChanged();
+        }
+
+        if (classChanged)
+        {
+            RaisePropertyChanged(nameof(CurrentClassPresent));
+            RaisePropertyChanged(nameof(OldValueSummary));
+            RaisePropertyChanged(nameof(NewValueSummary));
+        }
+    }
+
+    internal Action? ApplyValueUpdateSilent(DateTimeOffset timestamp, PropertyMutationKind mutationKind, bool nextIsCleared, object? nextValue)
+    {
+        var valueChanged = !EqualityComparer<object?>.Default.Equals(_currentValue, nextValue);
+        var clearedChanged = _isCleared != nextIsCleared;
+        var timeChanged = _lastModifiedAt != timestamp;
+        var statusChanged = _status != ChangeEntryStatus.Pending;
+
+        LastMutationKind = mutationKind;
+        _lastModifiedAt = timestamp;
+        _isCleared = nextIsCleared;
+        _currentValue = nextValue;
+        if (statusChanged)
+        {
+            _status = ChangeEntryStatus.Pending;
+            _isSelectedForExport = true;
+        }
+
+        if (!valueChanged && !clearedChanged && !timeChanged && !statusChanged)
+        {
+            return null;
+        }
+
+        return () => NotifyValueUpdated(valueChanged, clearedChanged, timeChanged, statusChanged);
+    }
+
+    internal void NotifyValueUpdated() => NotifyValueUpdated(true, true, true, true);
+
+    private void NotifyValueUpdated(bool valueChanged, bool clearedChanged, bool timeChanged, bool statusChanged)
+    {
+        if (timeChanged)
+        {
+            RaisePropertyChanged(nameof(LastModifiedAt));
+        }
+
+        if (statusChanged)
+        {
+            NotifyStatusChanged();
+        }
+
+        if (clearedChanged)
+        {
+            RaisePropertyChanged(nameof(IsCleared));
+        }
+
+        if (valueChanged)
+        {
+            RaisePropertyChanged(nameof(CurrentValue));
+        }
+
+        if (valueChanged || clearedChanged)
+        {
+            RaisePropertyChanged(nameof(NewValueSummary));
+        }
+    }
+
+    internal bool TrySetStatusSilent(ChangeEntryStatus status)
+    {
+        if (_status == status)
+        {
+            return false;
+        }
+
+        _status = status;
+        _isSelectedForExport = status != ChangeEntryStatus.Applied;
+        return true;
+    }
+
+    internal void NotifyStatusChanged()
+    {
+        RaisePropertyChanged(nameof(Status));
+        RaisePropertyChanged(nameof(IsSelectedForExport));
+        RaisePropertyChanged(nameof(IsPending));
+        RaisePropertyChanged(nameof(IsApplied));
+    }
 
     public bool IsPending => Status == ChangeEntryStatus.Pending;
 

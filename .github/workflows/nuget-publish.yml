@@ -50,9 +50,17 @@ jobs:
             $versionParts += '0'
           }
 
+          $year = (Get-Date).Year
+          if ($year -eq 2026) {
+            $copyright = "Copyright (c) 2026 Sylinko"
+          } else {
+            $copyright = "Copyright (c) 2026-$year Sylinko"
+          }
+
           $assemblyVersion = $versionParts -join '.'
           "PACKAGE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "ASSEMBLY_VERSION=$assemblyVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PACKAGE_COPYRIGHT=$copyright" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Restore dependencies
         shell: pwsh
@@ -69,6 +77,7 @@ jobs:
             "-p:FileVersion=$env:ASSEMBLY_VERSION"
             "-p:InformationalVersion=$env:PACKAGE_VERSION"
             "-p:IncludeSourceRevisionInInformationalVersion=false"
+            "-p:Copyright=$env:PACKAGE_COPYRIGHT"
           )
 
           dotnet build $env:PROJECT --configuration $env:CONFIGURATION --no-restore @versionProperties
@@ -76,13 +85,6 @@ jobs:
       - name: Pack
         shell: pwsh
         run: |
-          $year = (Get-Date).Year
-          if ($year -eq 2026) {
-            $copyright = "Copyright (c) 2026 Sylinko"
-          } else {
-            $copyright = "Copyright (c) 2026-$year Sylinko"
-          }
-
           $versionProperties = @(
             "-p:Version=$env:PACKAGE_VERSION"
             "-p:PackageVersion=$env:PACKAGE_VERSION"
@@ -99,11 +101,11 @@ jobs:
           }
 
           # The outer pack build reads this MSBuild property from the environment.
-          # Preserve literal percent escapes (such as %20) and item expressions (such as @(Item)).
-          $env:PackageReleaseNotes = $releaseNotes.Replace('%', '%25').Replace('@', '%40')
+          # Preserve literal percent escapes (such as %20), property expressions ($(...)), and item expressions (@(Item)).
+          $env:PackageReleaseNotes = $releaseNotes.Replace('%', '%25').Replace('$', '%24').Replace('@', '%40')
 
           $packProperties = $versionProperties + @(
-            "-p:Copyright=$copyright"
+            "-p:Copyright=$env:PACKAGE_COPYRIGHT"
             "-p:IncludeSymbols=true"
             "-p:SymbolPackageFormat=snupkg"
           )

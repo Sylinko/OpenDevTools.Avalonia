@@ -208,6 +208,11 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
             }
         }
 
+        if (type.TypeInitializer is { } cctor)
+        {
+            candidates.Add(cctor);
+        }
+
         return candidates;
     }
 

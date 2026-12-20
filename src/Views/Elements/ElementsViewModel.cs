@@ -19,11 +19,10 @@ internal enum ElementsDetailsTab
     Events,
 }
 
-internal sealed class ElementsViewModel : ObservableObject, IDisposable
+internal sealed class ElementsViewModel : ActivatableViewModel
 {
     private readonly DevToolsSession _session;
     private readonly Action<object>? _openInGlobalEventsAction;
-    private readonly CompositeDisposable _subscriptions = new();
     private readonly BoxModelAdorner _treeHoverAdorner = new();
     private readonly List<ElementTreeNode> _searchMatches = [];
     private int _searchMatchIndex = -1;
@@ -36,7 +35,6 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     private string _findStatusText = string.Empty;
     private bool _isSyncingSelection;
     private bool _isSyncingSettings;
-    private bool _isDisposed;
     private SourceLocation? _selectedSourceLocation;
     private PropertyPaneFilterState _savedPropertyFilterState = PropertyPaneFilterState.Default;
     private StylesFilterState _savedStylesFilterState = StylesFilterState.Default;
@@ -52,7 +50,7 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
         TreeFilter = new FilterMatcher();
         TreeFilter.FilterChanged += OnTreeFilterChanged;
-        _subscriptions.Add(new ActionDisposable(() => TreeFilter.FilterChanged -= OnTreeFilterChanged));
+        LifetimeDisposables.Add(new ActionDisposable(() => TreeFilter.FilterChanged -= OnTreeFilterChanged));
 
         SelectTreeModeCommand = new RelayCommand<ElementsTreeMode>(SetTreeMode);
         SelectDetailsTabCommand = new RelayCommand<ElementsDetailsTab>(tab => SelectedDetailsTab = tab);
@@ -70,9 +68,9 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
         _session.PickerService.VisualSelected += OnPickerVisualSelected;
         _session.PickerService.ValueFramesFreezeRequested += OnValueFramesFreezeRequested;
-        _subscriptions.Add(new ActionDisposable(() => _session.PickerService.VisualSelected -= OnPickerVisualSelected));
-        _subscriptions.Add(new ActionDisposable(() => _session.PickerService.ValueFramesFreezeRequested -= OnValueFramesFreezeRequested));
-        _subscriptions.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
+        LifetimeDisposables.Add(new ActionDisposable(() => _session.PickerService.VisualSelected -= OnPickerVisualSelected));
+        LifetimeDisposables.Add(new ActionDisposable(() => _session.PickerService.ValueFramesFreezeRequested -= OnValueFramesFreezeRequested));
+        LifetimeDisposables.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
 
         RebuildTree();
 
@@ -84,6 +82,8 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         {
             SelectTarget(_session.RootRegistry.HostTopLevels[0]);
         }
+
+        IsViewActive = true;
     }
 
     public ObservableCollection<ElementTreeNode> RootNodes { get; } = [];
@@ -125,7 +125,7 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
                 if (CurrentEvents is { } eventsVm)
                 {
-                    eventsVm.IsTabActive = value == ElementsDetailsTab.Events;
+                    eventsVm.IsViewActive = IsViewActive && value == ElementsDetailsTab.Events;
                 }
             }
         }
@@ -330,24 +330,36 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         CurrentProperties?.RefreshImplementedInterfacesVisibility();
     }
 
-    public void Dispose()
+    protected override void OnActivated(CompositeDisposable activeDisposables)
     {
-        if (_isDisposed)
+        if (CurrentEvents is { } eventsVm)
         {
-            return;
+            eventsVm.IsViewActive = _selectedDetailsTab == ElementsDetailsTab.Events;
+        }
+    }
+
+    protected override void OnDeactivated()
+    {
+        if (CurrentEvents is { } eventsVm)
+        {
+            eventsVm.IsViewActive = false;
         }
 
-        _isDisposed = true;
+        _treeHoverAdorner.Detach();
+    }
+
+    protected override void OnDisposing()
+    {
         _treeHoverAdorner.Detach();
         DisposeCurrentDetails();
         _rootNode?.Dispose();
         _rootNode = null;
         RootNodes.Clear();
-        _subscriptions.Dispose();
     }
 
     private void RebuildTree()
     {
+        _treeHoverAdorner.Detach();
         _rootNode?.Dispose();
         RootNodes.Clear();
 
@@ -415,7 +427,7 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 SelectTarget,
                 _openInGlobalEventsAction,
                 _savedElementEventsFilterState,
-                isInitiallyActive: _selectedDetailsTab == ElementsDetailsTab.Events);
+                isInitiallyActive: IsViewActive && _selectedDetailsTab == ElementsDetailsTab.Events);
             CurrentEvents = elementEvents;
         }
 
@@ -566,7 +578,7 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_isSyncingSettings || _isDisposed)
+        if (_isSyncingSettings || IsDisposed)
         {
             return;
         }
@@ -797,9 +809,10 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static IClipboard? GetClipboard(AvaloniaObject? target)
+    private IClipboard? GetClipboard(AvaloniaObject? target)
     {
-        return target is Visual visual ? TopLevel.GetTopLevel(visual)?.Clipboard : null;
+        var clipboard = target is Visual visual ? TopLevel.GetTopLevel(visual)?.Clipboard : null;
+        return clipboard ?? _session.RootRegistry.HostTopLevels.FirstOrDefault()?.Clipboard;
     }
 
     internal sealed record BreadcrumbSegment(

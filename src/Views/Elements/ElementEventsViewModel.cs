@@ -20,7 +20,7 @@ internal sealed record ElementEventsFilterState(
         FilterMatcherState.Default);
 }
 
-internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
+internal sealed class ElementEventsViewModel : ActivatableViewModel
 {
     private static readonly TimeSpan RefreshThrottleInterval = TimeSpan.FromMilliseconds(80);
 
@@ -30,12 +30,9 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
     private readonly Action<object>? _openInGlobalEventsAction;
     private readonly DispatcherTimer _refreshTimer;
     private readonly DispatcherTimer _copiedResetTimer;
-    private readonly CompositeDisposable _subscriptions = new();
 
     private EventTargetScope _scope = EventTargetScope.AllOnRoute;
-    private bool _isTabActive;
     private bool _isRefreshPending;
-    private bool _isDisposed;
     private long? _epochOriginTicks;
     private long _lastOriginTicks;
     private int _lastFilterVersion;
@@ -61,7 +58,7 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
         Filter = new FilterMatcher();
         Filter.ApplyState(state.TextFilter, notify: false);
         Filter.FilterChanged += OnFilterChanged;
-        _subscriptions.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
+        LifetimeDisposables.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
 
         Waterfall = new EventWaterfallViewModel(
             _session.SourceLocator,
@@ -73,7 +70,7 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
         _refreshTimer.Tick += (_, _) =>
         {
             _refreshTimer.Stop();
-            if (_isRefreshPending && _isTabActive && !_isDisposed)
+            if (_isRefreshPending && IsViewActive && !IsDisposed)
             {
                 RefreshNow();
             }
@@ -93,12 +90,11 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
         ClearAllEventsCommand = new RelayCommand(() => _session.EventRecorder.Clear());
 
         _session.EventRecorder.RecordingChanged += OnRecordingChanged;
-        _subscriptions.Add(new ActionDisposable(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
+        LifetimeDisposables.Add(new ActionDisposable(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
 
-        _isTabActive = isInitiallyActive;
         if (isInitiallyActive)
         {
-            RefreshNow();
+            IsViewActive = true;
         }
     }
 
@@ -115,23 +111,6 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
             {
                 _filterVersion++;
                 RefreshNow();
-            }
-        }
-    }
-
-    public bool IsTabActive
-    {
-        get => _isTabActive;
-        set
-        {
-            if (SetProperty(ref _isTabActive, value) && value)
-            {
-                _session.EventRecorder.SyncRegisteredEvents();
-                RefreshNow();
-            }
-            else if (!value)
-            {
-                _refreshTimer.Stop();
             }
         }
     }
@@ -374,18 +353,17 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
         return new RecordedEventRowViewModel(entry, originTicks, role);
     }
 
-    public void Dispose()
+    protected override void OnActivated(CompositeDisposable activeDisposables)
     {
-        if (_isDisposed)
-        {
-            return;
-        }
+        activeDisposables.Add(new ActionDisposable(_refreshTimer.Stop));
+        _session.EventRecorder.SyncRegisteredEvents();
+        RefreshNow();
+    }
 
-        _isDisposed = true;
-        _refreshTimer.Stop();
+    protected override void OnDisposing()
+    {
         _copiedResetTimer.Stop();
         Waterfall.Dispose();
-        _subscriptions.Dispose();
     }
 
     private void OnFilterChanged(object? sender, EventArgs e)
@@ -396,7 +374,7 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
 
     private void OnRecordingChanged(EventRecorderChangeKind kind, RecordedEventEntry? entry)
     {
-        if (_isDisposed)
+        if (IsDisposed)
         {
             return;
         }
@@ -421,7 +399,7 @@ internal sealed class ElementEventsViewModel : ObservableObject, IDisposable
         }
 
         _isRefreshPending = true;
-        if (_isTabActive && !_refreshTimer.IsEnabled)
+        if (IsViewActive && !_refreshTimer.IsEnabled)
         {
             _refreshTimer.Start();
         }

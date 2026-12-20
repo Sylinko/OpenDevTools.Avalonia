@@ -27,8 +27,8 @@ public abstract class BaseRenderToStreamHandler : IScreenshotHandler
             scaling = 1.0;
         }
 
-        var pixelWidth = Math.Clamp((int)Math.Ceiling(width * scaling), 1, MaxScreenshotDimension);
-        var pixelHeight = Math.Clamp((int)Math.Ceiling(height * scaling), 1, MaxScreenshotDimension);
+        var pixelWidth = (int)Math.Clamp(Math.Ceiling(width * scaling), 1.0, MaxScreenshotDimension);
+        var pixelHeight = (int)Math.Clamp(Math.Ceiling(height * scaling), 1.0, MaxScreenshotDimension);
         var dpi = new Vector(96.0 * scaling, 96.0 * scaling);
 
         using var buffer = new MemoryStream();

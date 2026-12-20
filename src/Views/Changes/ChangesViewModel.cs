@@ -614,12 +614,11 @@ internal sealed class ChangeGroupViewModel : ObservableObject
     }
 }
 
-internal sealed class ChangesViewModel : ObservableObject, IDisposable
+internal sealed class ChangesViewModel : ActivatableViewModel
 {
     private readonly DevToolsSession _session;
     private readonly Func<IClipboard?> _clipboardProvider;
     private readonly Action<object> _navigateToElement;
-    private readonly CompositeDisposable _subscriptions = new();
     private readonly HashSet<string> _collapsedGroupKeys = new(StringComparer.Ordinal);
     private readonly DispatcherTimer _feedbackTimer;
     private ChangesGroupMode _groupMode = ChangesGroupMode.ByElement;
@@ -633,9 +632,7 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
     private bool _includeSourceSnippet = true;
     private Guid? _focusedEntryId;
     private ChangeItemViewModel? _focusedItem;
-    private bool _isViewActive = true;
     private bool _isRefreshPending;
-    private bool _isDisposed;
 
     public ChangesViewModel(
         DevToolsSession session,
@@ -648,10 +645,10 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
 
         Filter = new FilterMatcher();
         Filter.FilterChanged += OnFilterChanged;
-        _subscriptions.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
+        LifetimeDisposables.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
 
         _session.ChangeLedger.EntriesChanged += OnLedgerEntriesChanged;
-        _subscriptions.Add(new ActionDisposable(() => _session.ChangeLedger.EntriesChanged -= OnLedgerEntriesChanged));
+        LifetimeDisposables.Add(new ActionDisposable(() => _session.ChangeLedger.EntriesChanged -= OnLedgerEntriesChanged));
 
         _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1800) };
         _feedbackTimer.Tick += OnFeedbackTimerTick;
@@ -663,27 +660,15 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
         SelectNoneCommand = new RelayCommand(() => SetAllVisibleSelected(false), () => Groups.Count > 0);
         ClearDoneCommand = new RelayCommand(() => _session.ChangeLedger.ClearApplied(), () => DoneCount > 0);
         PruneUnloadedCommand = new RelayCommand(() => _session.ChangeLedger.PruneDeadTargets(), () => HasUnloadedEntries);
-        RevertAllCommand = new RelayCommand(() => _session.ChangeLedger.RevertAll(), () => HasAnyChanges);
+        RevertAllCommand = new RelayCommand(() => _session.ChangeLedger.RevertAll(), () => HasRevertibleChanges);
         OpenActiveSourceCommand = new RelayCommand(OpenActiveSource, () => CanOpenActiveSource);
         CopyActiveSourcePathCommand = new RelayCommand(CopyActiveSourcePath, () => ActiveSourceLocation is not null);
 
-        RefreshFromLedger();
+        _isRefreshPending = true;
+        IsViewActive = true;
     }
 
     public FilterMatcher Filter { get; }
-
-    public bool IsViewActive
-    {
-        get => _isViewActive;
-        set
-        {
-            if (SetProperty(ref _isViewActive, value) && value && _isRefreshPending && !_isDisposed)
-            {
-                _isRefreshPending = false;
-                RefreshFromLedger();
-            }
-        }
-    }
 
     public ObservableCollection<ChangeGroupViewModel> Groups { get; } = [];
 
@@ -811,6 +796,12 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
     }
 
     public bool HasAnyChanges
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public bool HasRevertibleChanges
     {
         get;
         private set => SetProperty(ref field, value);
@@ -990,7 +981,7 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
 
     public void RefreshFromLedger()
     {
-        if (_isDisposed)
+        if (IsDisposed)
         {
             return;
         }
@@ -998,7 +989,8 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
         var allEntries = _session.ChangeLedger.Entries;
         TotalCount = allEntries.Count;
         HasAnyChanges = allEntries.Count > 0;
-        PendingCount = allEntries.Count(static e => e.IsPending);
+        HasRevertibleChanges = allEntries.Any(static e => e.CanRevert);
+        PendingCount = allEntries.Count(static e => e.IsPending && e.IsTargetAlive);
         DoneCount = allEntries.Count(static e => e.IsApplied);
         HasUnloadedEntries = allEntries.Any(static e => !e.IsTargetAlive);
 
@@ -1024,17 +1016,19 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
         RaiseCommandStates();
     }
 
-    public void Dispose()
+    protected override void OnActivated(CompositeDisposable activeDisposables)
     {
-        if (_isDisposed)
+        if (_isRefreshPending)
         {
-            return;
+            _isRefreshPending = false;
+            RefreshFromLedger();
         }
+    }
 
-        _isDisposed = true;
+    protected override void OnDisposing()
+    {
         _feedbackTimer.Stop();
         _feedbackTimer.Tick -= OnFeedbackTimerTick;
-        _subscriptions.Dispose();
     }
 
     private List<ChangeGroupViewModel> BuildGroups(
@@ -1258,7 +1252,6 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
             }
         }
 
-        _focusedItem = null;
         FocusedItem = restored ?? firstWithLocalSource ?? firstItem;
     }
 
@@ -1548,12 +1541,12 @@ internal sealed class ChangesViewModel : ObservableObject, IDisposable
 
     private void HandleLedgerEntriesChanged()
     {
-        if (_isDisposed)
+        if (IsDisposed)
         {
             return;
         }
 
-        if (!_isViewActive)
+        if (!IsViewActive)
         {
             _isRefreshPending = true;
             return;
