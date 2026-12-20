@@ -146,6 +146,8 @@ All defaults can be customized via `DevToolsOptions.HotKeys` (`HotKeyConfigurati
 
 This project builds on the legacy of the **Avalonia UI** team and its contributors. We are deeply grateful for their years of effort creating and maintaining the original `Avalonia.Diagnostics`.
 
+UI icons are adapted from [Tabler Icons](https://tabler.io/icons) (MIT License).
+
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](LICENSE). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for third-party attributions.

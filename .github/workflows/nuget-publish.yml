@@ -2,55 +2,125 @@ name: Publish NuGet Package
 
 on:
   release:
-    types: [published]
+    types:
+      - published
 
 jobs:
   build-and-publish:
     runs-on: windows-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      CONFIGURATION: Release
+      OUTPUT_DIR: ${{ github.workspace }}/out
+      PROJECT: src/OpenDevTools.Avalonia.csproj
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.release.tag_name }}
           fetch-depth: 0
-          submodules: true
-          lfs: true
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
+
+      - name: Prepare release metadata
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $version = $env:RELEASE_TAG -replace '^v', ''
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            throw "Release tag is required."
+          }
+
+          $numericVersion = ($version -split '[-+]')[0]
+          $versionParts = @($numericVersion -split '\.')
+          if ($versionParts.Count -lt 3 -or $versionParts.Count -gt 4 -or ($versionParts | Where-Object { $_ -notmatch '^\d+$' })) {
+            throw "Release tag '$($env:RELEASE_TAG)' must resolve to a numeric version such as v1.2.3."
+          }
+
+          while ($versionParts.Count -lt 4) {
+            $versionParts += '0'
+          }
+
+          $assemblyVersion = $versionParts -join '.'
+          "PACKAGE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "ASSEMBLY_VERSION=$assemblyVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Restore dependencies
+        shell: pwsh
         run: |
-          dotnet restore src/OpenDevTools.Avalonia.csproj
+          dotnet restore $env:PROJECT
 
       - name: Build
+        shell: pwsh
         run: |
-          dotnet build src/OpenDevTools.Avalonia.csproj --configuration Release --no-restore
+          $versionProperties = @(
+            "-p:Version=$env:PACKAGE_VERSION"
+            "-p:PackageVersion=$env:PACKAGE_VERSION"
+            "-p:AssemblyVersion=$env:ASSEMBLY_VERSION"
+            "-p:FileVersion=$env:ASSEMBLY_VERSION"
+            "-p:InformationalVersion=$env:PACKAGE_VERSION"
+            "-p:IncludeSourceRevisionInInformationalVersion=false"
+          )
+
+          dotnet build $env:PROJECT --configuration $env:CONFIGURATION --no-restore @versionProperties
 
       - name: Pack
-        env:
-          RELEASE_BODY: ${{ github.event.release.body }}
+        shell: pwsh
         run: |
           $year = (Get-Date).Year
-          $version = "${{ github.event.release.tag_name }}" -replace '^v',''
-          $copyright = "Copyright (c) AvaloniaUI OÜ. Migration by Sylinko"
-          
-          $notes = $null -ne $env:RELEASE_BODY ? ($env:RELEASE_BODY -replace '`r`n', '%0A' -replace '`n', '%0A' -replace '`r', '%0A' -replace '"', '\"') : "Release $version"
-          
-          dotnet pack src/OpenDevTools.Avalonia.csproj --configuration Release --no-build -p:PackageVersion=$version -p:Copyright="$copyright" -p:PackageReleaseNotes="$notes" -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg -o ${{ github.workspace }}/out
+          if ($year -eq 2026) {
+            $copyright = "Copyright (c) 2026 Sylinko"
+          } else {
+            $copyright = "Copyright (c) 2026-$year Sylinko"
+          }
 
-      - name: Upload NuGet packages to Release
-        uses: softprops/action-gh-release@v3
+          $versionProperties = @(
+            "-p:Version=$env:PACKAGE_VERSION"
+            "-p:PackageVersion=$env:PACKAGE_VERSION"
+            "-p:AssemblyVersion=$env:ASSEMBLY_VERSION"
+            "-p:FileVersion=$env:ASSEMBLY_VERSION"
+            "-p:InformationalVersion=$env:PACKAGE_VERSION"
+            "-p:IncludeSourceRevisionInInformationalVersion=false"
+          )
+
+          $release = (Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw -Encoding utf8 | ConvertFrom-Json).release
+          $releaseNotes = $release.body
+          if ([string]::IsNullOrWhiteSpace($releaseNotes) -or $releaseNotes.Length -gt 35000) {
+            $releaseNotes = $release.html_url
+          }
+
+          # The outer pack build reads this MSBuild property from the environment.
+          # Preserve literal percent escapes (such as %20) and item expressions (such as @(Item)).
+          $env:PackageReleaseNotes = $releaseNotes.Replace('%', '%25').Replace('@', '%40')
+
+          $packProperties = $versionProperties + @(
+            "-p:Copyright=$copyright"
+            "-p:IncludeSymbols=true"
+            "-p:SymbolPackageFormat=snupkg"
+          )
+
+          dotnet pack $env:PROJECT --configuration $env:CONFIGURATION --no-build @packProperties -o $env:OUTPUT_DIR
+
+      - name: NuGet login (OIDC → temp API key)
+        uses: NuGet/login@v1
+        id: login
         with:
-          files: ${{ github.workspace }}/out/*.*nupkg
+          user: ${{ secrets.NUGET_USER }}
 
       - name: Publish to NuGet
+        shell: pwsh
         run: |
-          $packages = Get-ChildItem -Path "${{ github.workspace }}/out" -Filter "*.*nupkg"
-          if ($null -eq $packages) { throw 'No nupkg files found!' }
+          $packages = @(Get-ChildItem -Path $env:OUTPUT_DIR -Filter "*.*nupkg")
+          if ($packages.Count -eq 0) { throw 'No nupkg files found!' }
           foreach ($pkg in $packages) {
-            dotnet nuget push $pkg.FullName --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+            dotnet nuget push $pkg.FullName --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
           }
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
