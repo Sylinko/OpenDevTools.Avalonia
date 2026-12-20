@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace ClassicDiagnostics.Avalonia.Common;
+namespace OpenDevTools.Avalonia.Common;
 
 internal sealed class RelayCommand(Action execute, Func<bool>? canExecute = null) : ICommand
 {

@@ -1,11 +1,16 @@
 <div align="center">
 
-<h1>ClassicDiagnostics.Avalonia</h1>
+<img src="https://raw.githubusercontent.com/Sylinko/OpenDevTools.Avalonia/main/img/icon-large.png" alt="OpenDevTools.Avalonia Logo" width="128" height="128" />
 
-**Bringing the classic F12 DevTools back to Avalonia 12+**
+<h1>OpenDevTools.Avalonia</h1>
+
+**Modern, open-source local F12 DevTools for Avalonia 12+**
 
 <p align="center">
-  <a href="https://www.nuget.org/packages/ClassicDiagnostics.Avalonia"><img src="https://img.shields.io/nuget/v/ClassicDiagnostics.Avalonia.svg?style=flat-square" alt="NuGet"></a>
+  <a href="https://www.nuget.org/packages/OpenDevTools.Avalonia"><img src="https://img.shields.io/nuget/v/OpenDevTools.Avalonia.svg?style=flat-square" alt="NuGet"></a>
+  <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-8.0%20%7C%2010.0%20%7C%2011.0-512BD4.svg?style=flat-square" alt=".NET 8, .NET 10, and .NET 11"></a>
+  <a href="https://avaloniaui.net/"><img src="https://img.shields.io/badge/Avalonia-12-blue.svg?style=flat-square" alt="Avalonia 12"></a>
+  <a href="https://github.com/Sylinko/OpenDevTools.Avalonia/issues"><img src="https://img.shields.io/github/issues/Sylinko/OpenDevTools.Avalonia.svg?style=flat-square" alt="GitHub issues"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License"></a>
 </p>
 
@@ -15,60 +20,65 @@
 
 ## 👋 Introduction
 
-With the release of Avalonia 12, the beloved open-source F12 DevTools ([Avalonia.Diagnostics](https://github.com/AvaloniaUI/Avalonia.Diagnostics)) has been retired and replaced by the highly advanced, commercial [Avalonia Accelerate](https://avaloniaui.net/Accelerate) suite. 
+With the release of Avalonia 12, the open-source F12 DevTools ([Avalonia.Diagnostics](https://github.com/AvaloniaUI/Avalonia.Diagnostics)) was retired in favor of the commercial [Avalonia Accelerate](https://avaloniaui.net/Accelerate) suite.
 
-While the new Accelerate tools are incredibly powerful and represent the future of Avalonia development, we recognize that some developers and small projects still rely on the classic, lightweight, and offline DevTools for basic UI profiling. `ClassicDiagnostics.Avalonia` is a community-maintained migration of the Avalonia 11 `Avalonia.Diagnostics` codebase, adapted to run seamlessly on Avalonia 12. 
+While Accelerate represents the official flagship tooling, many developers and open-source projects benefit from fast, lightweight, offline local DevTools. **`OpenDevTools.Avalonia`** began as a community port of Avalonia 11's `Avalonia.Diagnostics` and has since been rebuilt from the ground up into a modern, zero-external-UI-dependency local DevTools for **Avalonia 12+**.
 
-Our goal is to provide a smooth transition for developers upgrading to Avalonia 12, while exploring the addition of small, practical utilities in the future.
+## ⭐ Features
 
-## 🤝 Community & Commitments
+- **Hybrid, Visual & Logical Trees**: Inspect element hierarchies seamlessly across three tree modes with fast search and live selection sync
+- **Interactive Element Picker & Box Model**: Hold `Ctrl+Shift` to pick elements directly in the host window (scroll wheel cycles overlapping layers), complete with a live Box Model adorner
+- **Dual-Mode Property Explorer**: Switch between **Miller Columns** and **Drill-In** views with sticky group headers, persisted resizable columns, and ReadOnly / CLR / Modified / search filters
+- **Rich Inline & Flyout Property Editors**: Purpose-built editors for colors, brushes & gradients, easing curves, box shadows, thicknesses, system font families, and live cursor previews
+- **Live Change Ledger & Source Navigation**: Track runtime edits with XAML and Portable PDB C# source mapping, one-click Go-to-Source (auto-detected IDE, custom command, or URL schema), and neutral AI Markdown / XAML export
+- **Always-On Event Flight Recorder**: Capture routed events (`Smart` / `All` / `Off`) with host-only self-isolation, coalesced peak/span timing, a 6-lane interactive zoomable timeline, route waterfall, and a 4-tier `[DebuggerDisplay]` payload formatter
+- **Popup Freeze & Controllable Animation Clock**: Freeze host popups and slow down, pause, or single-step (`16.7 ms`) animations from `0.1x` to `5x` without affecting DevTools responsiveness
+- **Themes, Density & Persistent Profiles**: Light/Dark themes, `Compact` / `Comfortable` / `Large` density tiers, alternating rows, and optional profile-scoped JSON settings persistence
 
-As an open-source project building upon the incredible legacy of the Avalonia team, we want to be fully transparent about our scope and intentions. We maintain a humble stance and respect the official ecosystem:
+## ❤️ Sponsor
 
-1. **Support Avalonia Accelerate**: We highly respect the core Avalonia team and their business model. If you or your company have the capacity, **we strongly encourage you to subscribe to Avalonia Accelerate**. It offers a far superior, modern developer experience and directly funds the framework we all love.
-2. **Accelerate Banner intact**: The banner promoting Avalonia Accelerate within the classic DevTools will **not** be removed. We believe it is fair and necessary to help promote the official tool.
-3. **No Remote Dev Protocols**: We will not develop, maintain, or reverse-engineer remote development protocols or features. Our focus is strictly bounded to the local, classic F12 DevTools experience.
+This project is fully open-source and free. Your support will improve this project a lot. I sincerely thank all my sponsors!
+
+<a href="https://afdian.com/a/DearVa"><img width="200" src="https://pic1.afdiancdn.com/static/img/welcome/button-sponsorme.png" alt="爱发电"></a>
+<a href="https://github.com/sponsors/Sylinko"><img width="180" src="https://github.com/Sylinko/.github/blob/main/images/github-sponsor.svg" alt="Sponsor on GitHub"></a>
+
+## ✈️ Roadmap
+
+- [x] Hybrid, Visual, and Logical element trees
+- [x] Interactive element picker and Box Model adorner
+- [x] Property explorer (Miller Columns & Drill-In) with search, filters, and sticky group headers
+- [x] Rich inline & flyout property editors (Color, Brush, Easing, BoxShadows, Thickness, FontFamily, Cursor)
+- [x] Styles, classes, pseudo-classes, and Value Frames inspector
+- [x] Live Change Ledger with XAML/PDB source mapping, Go-to-Source, and AI Markdown / XAML export
+- [x] Always-on Event Flight Recorder with 6-lane interactive timeline and route waterfall
+- [x] Popup freeze and isolated controllable animation clock
+- [x] Light/Dark themes, density tiers, alternating rows, and persistent settings profiles
+- [ ] Trace / log console
+- [ ] Performance profiler and frame graph
+- [ ] 3D View
+- [ ] Search history and autocomplete
+- [ ] MCP server / AI agent integration
 
 ## 🚀 Getting Started
 
 ### 1. Install the NuGet package
 
-You can install the latest version using the .NET CLI:
+Install the package via the .NET CLI:
 
 ```bash
-dotnet add package ClassicDiagnostics.Avalonia
+dotnet add package OpenDevTools.Avalonia
 ```
 
 or use the NuGet Package Manager in your IDE.
 
-### 2. Attach the DevTools
+### 2. Attach OpenDevTools
 
-To use `ClassicDiagnostics.Avalonia`, simply ensure you have the correct namespace and call the attach method in your window initialization:
-
-```csharp
-using Avalonia.Controls;
-using ClassicDiagnostics.Avalonia; // Note the namespace change!
-
-public partial class MainWindow : Window
-{
-    public MainWindow()
-    {
-        InitializeComponent();
-
-#if DEBUG
-        // Attach the classic DevTools
-        this.AttachDevTools();
-#endif
-    }
-}
-```
-
-You can also attach the tools at the application level after Avalonia has finished initializing:
+Call `this.AttachDevTools()` on your `Application` inside `OnFrameworkInitializationCompleted()`:
 
 ```csharp
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using ClassicDiagnostics.Avalonia;
+using OpenDevTools.Avalonia;
 
 public partial class App : Application
 {
@@ -88,23 +98,54 @@ public partial class App : Application
 }
 ```
 
-## Current Scope
+### 3. Configure options
 
-`ClassicDiagnostics.Avalonia` is focused on local, classic F12 diagnostics for Avalonia 12+ applications. The current preview keeps the familiar logical tree, visual tree, events, property details, overlays, hotkeys, and screenshot workflow from the original DevTools lineage.
+Pass a `DevToolsOptions` instance to customize startup behavior, settings isolation, source navigation, and the event recorder:
 
-The project is intentionally lightweight: it does not add a remote debugging service, does not replace Avalonia Accelerate, and does not try to become a full external diagnostics platform.
+```csharp
+using Avalonia.Input;
+using Avalonia.Styling;
+using OpenDevTools.Avalonia;
 
-## Known Limitations
+#if DEBUG
+this.AttachDevTools(new DevToolsOptions
+{
+    Gesture = new KeyGesture(Key.F12),
+    ThemeVariant = ThemeVariant.Dark,
+    SettingsProfile = "MyApp",
+    OpenSourceHandler = (filePath, line, column) =>
+    {
+        // Return true if your host handled opening the file.
+        return false;
+    },
+    EventRecorder = new EventRecorderOptions
+    {
+        InitialMode = EventRecorderMode.Smart,
+        MaxEventCount = 10_000,
+        MaxMemoryMegabytes = 16,
+    },
+});
+#endif
+```
 
-- Application-level attach currently targets classic desktop lifetimes. Broader lifetime support is planned, but not promised in the current preview.
-- Work toward an application root and a single global DevTools window is in progress; some paths still follow the legacy per-TopLevel behavior.
-- The property editor is still being refactored and does not yet cover every useful Avalonia shape, such as style classes, flags enums, and collection item editing.
-- Trace viewing and diagnostic clock controls are planned features, not current stable capabilities.
+### 4. Keyboard shortcuts
+
+All defaults can be customized via `DevToolsOptions.HotKeys` (`HotKeyConfiguration`):
+
+| Action | Default Shortcut |
+| --- | --- |
+| Open / Activate DevTools | `F12` |
+| Inspect Control Under Pointer | `Ctrl+Shift` |
+| Toggle Popup Freeze | `Ctrl+Alt+F` |
+| Toggle Animation Clock Freeze | `Ctrl+Alt+Space` |
+| Freeze Value Frames | `Alt+S` |
+| Resume Value Frames | `Alt+D` |
+| Screenshot Selected Control | `F8` |
 
 ## ❤️ Acknowledgements
 
-This project is entirely made possible by the rich legacy of the **Avalonia UI** team and its contributors. We are deeply grateful for their years of effort in maintaining the original `Avalonia.Diagnostics`. 
+This project builds on the legacy of the **Avalonia UI** team and its contributors. We are deeply grateful for their years of effort creating and maintaining the original `Avalonia.Diagnostics`.
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE), continuing the open-source spirit of the original codebase.
+This project is licensed under the [MIT License](LICENSE).

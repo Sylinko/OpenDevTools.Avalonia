@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Text;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Services.Changes;
+namespace OpenDevTools.Avalonia.Services.Changes;
 
 internal sealed record ChangeConflictGroup(
     SourceLocation SourceLocation,

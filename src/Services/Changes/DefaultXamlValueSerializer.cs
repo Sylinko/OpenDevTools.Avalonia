@@ -5,7 +5,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
 
-namespace ClassicDiagnostics.Avalonia.Services.Changes;
+namespace OpenDevTools.Avalonia.Services.Changes;
 
 internal sealed class DefaultXamlValueSerializer : IXamlValueSerializer
 {

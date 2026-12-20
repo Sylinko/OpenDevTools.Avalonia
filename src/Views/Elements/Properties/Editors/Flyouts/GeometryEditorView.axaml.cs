@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;
 
 internal partial class GeometryEditorView : DevUserControl<GeometryEditorViewModel>
 {

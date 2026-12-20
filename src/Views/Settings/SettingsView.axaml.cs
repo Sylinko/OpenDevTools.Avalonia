@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Views.Settings;
+namespace OpenDevTools.Avalonia.Views.Settings;
 
 internal partial class SettingsView : DevUserControl<SettingsViewModel>
 {

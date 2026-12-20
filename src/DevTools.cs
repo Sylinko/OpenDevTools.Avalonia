@@ -1,10 +1,10 @@
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Services;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Services;
 
-namespace ClassicDiagnostics.Avalonia;
+namespace OpenDevTools.Avalonia;
 
 /// <summary>
-/// Provides entry points for attaching ClassicDiagnostics DevTools to an Avalonia application.
+/// Provides entry points for attaching OpenDevTools to an Avalonia application.
 /// </summary>
 public static class DevTools
 {

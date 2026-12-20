@@ -1,6 +1,6 @@
 <ResourceDictionary
   xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls" x:ClassModifier="internal">
+  xmlns:controls="using:OpenDevTools.Avalonia.Controls" x:ClassModifier="internal">
 
   <SolidColorBrush
     x:Key="ThicknessHighlightBorderBrush" Color="#5BA4FC"/>

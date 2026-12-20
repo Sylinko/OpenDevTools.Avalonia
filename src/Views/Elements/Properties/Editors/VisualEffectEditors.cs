@@ -1,9 +1,9 @@
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 internal sealed class BoxShadowsEditorProvider : IPropertyEditorProvider
 {

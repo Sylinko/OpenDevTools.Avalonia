@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Interactivity;
 
-namespace ClassicDiagnostics.Avalonia.Services.Events;
+namespace OpenDevTools.Avalonia.Services.Events;
 
 internal readonly struct EventRouteHop(
     TrackedElementRef target,

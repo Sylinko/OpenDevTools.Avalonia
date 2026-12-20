@@ -1,8 +1,8 @@
 using System.Globalization;
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Services.Events;
+using OpenDevTools.Avalonia.Services.Events;
 
-namespace ClassicDiagnostics.Avalonia.Controls.Timeline;
+namespace OpenDevTools.Avalonia.Controls.Timeline;
 
 /// <summary>
 /// Lightweight DrawingContext-rendered multi-lane timeline strip supporting range brushing,

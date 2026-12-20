@@ -1,6 +1,6 @@
 using Avalonia.Markup.Xaml.Diagnostics;
 
-namespace ClassicDiagnostics.Avalonia.Services.SourceMapping;
+namespace OpenDevTools.Avalonia.Services.SourceMapping;
 
 internal sealed class XamlSourceInfoLocator : ISourceLocator
 {

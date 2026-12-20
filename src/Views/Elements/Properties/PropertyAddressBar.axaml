@@ -1,7 +1,7 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertyAddressBar" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties" x:DataType="props:PropertiesExplorerViewModel">
+  x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.PropertyAddressBar" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:props="using:OpenDevTools.Avalonia.Inspection.Properties" x:DataType="props:PropertiesExplorerViewModel">
 
   <StackPanel Spacing="0">
     <controls:AdaptiveBar

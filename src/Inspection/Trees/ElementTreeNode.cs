@@ -5,12 +5,12 @@ using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Internals;
-using ClassicDiagnostics.Avalonia.Services;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Trees;
+namespace OpenDevTools.Avalonia.Inspection.Trees;
 
 internal sealed class ElementTreeNode : ObservableObject, IDisposable
 {

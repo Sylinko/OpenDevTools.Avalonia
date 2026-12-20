@@ -1,6 +1,6 @@
 using Avalonia.Media.Imaging;
 
-namespace ClassicDiagnostics.Avalonia.Screenshots;
+namespace OpenDevTools.Avalonia.Screenshots;
 
 /// <summary>
 /// Base class for screenshot handlers that render a control to a PNG stream.

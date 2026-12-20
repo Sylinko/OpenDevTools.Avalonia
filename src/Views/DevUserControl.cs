@@ -1,7 +1,7 @@
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Common;
+using OpenDevTools.Avalonia.Common;
 
-namespace ClassicDiagnostics.Avalonia.Views;
+namespace OpenDevTools.Avalonia.Views;
 
 /// <summary>
 /// Base class for DevTools views that need lifecycle-safe subscriptions to a strongly typed ViewModel.

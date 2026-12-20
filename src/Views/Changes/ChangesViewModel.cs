@@ -4,12 +4,12 @@ using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Threading;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Services;
-using ClassicDiagnostics.Avalonia.Services.Changes;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.Changes;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Views.Changes;
+namespace OpenDevTools.Avalonia.Views.Changes;
 
 internal enum ChangesGroupMode
 {

@@ -1,0 +1,22 @@
+using Avalonia;
+using Avalonia.Headless;
+using Avalonia.Themes.Simple;
+
+namespace OpenDevTools.Avalonia.Tests;
+
+public static class AvaloniaHeadlessTestApp
+{
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        return AppBuilder.Configure<Application>()
+            .AfterSetup(builder =>
+            {
+                builder.Instance?.Styles.Add(new SimpleTheme());
+            })
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions
+            {
+                UseHeadlessDrawing = false,
+            });
+    }
+}

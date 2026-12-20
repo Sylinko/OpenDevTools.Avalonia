@@ -1,6 +1,6 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Controls.DevColorPicker" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  x:Class="OpenDevTools.Avalonia.Controls.DevColorPicker" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
   Width="256" x:DataType="controls:DevColorPickerViewModel">
   <StackPanel Spacing="8">
     <!--  2D HSV Saturation / Value Canvas  -->

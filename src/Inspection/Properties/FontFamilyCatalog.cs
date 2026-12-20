@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using Avalonia.Media;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 /// <summary>
 /// Provides a lazy, process-lifetime snapshot of system font families with on-demand

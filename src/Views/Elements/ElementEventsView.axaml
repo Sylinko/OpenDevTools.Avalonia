@@ -1,8 +1,8 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.ElementEventsView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:events="using:ClassicDiagnostics.Avalonia.Views.Events"
-  xmlns:eventsSvc="using:ClassicDiagnostics.Avalonia.Services.Events" x:DataType="elements:ElementEventsViewModel">
+  x:Class="OpenDevTools.Avalonia.Views.Elements.ElementEventsView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements" xmlns:events="using:OpenDevTools.Avalonia.Views.Events"
+  xmlns:eventsSvc="using:OpenDevTools.Avalonia.Services.Events" x:DataType="elements:ElementEventsViewModel">
 
   <Grid RowDefinitions="Auto,*,Auto,230">
     <!--  Compact Scope + Filter Bar  -->

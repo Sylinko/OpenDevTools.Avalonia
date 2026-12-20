@@ -4,11 +4,11 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 internal sealed class NumericPropertyEditorProvider : IPropertyEditorProvider
 {

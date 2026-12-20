@@ -1,9 +1,9 @@
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Views;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Views;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 internal partial class DevColorPicker : DevUserControl<DevColorPickerViewModel>
 {

@@ -2,9 +2,9 @@ using System.Globalization;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Controls;
+using OpenDevTools.Avalonia.Controls;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 internal static class SpecializedEditorHelpers
 {

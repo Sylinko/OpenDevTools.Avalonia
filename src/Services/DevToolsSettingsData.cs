@@ -1,8 +1,8 @@
 using System.Text.Json.Serialization;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Inspection.Trees;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Trees;
 
-namespace ClassicDiagnostics.Avalonia.Services;
+namespace OpenDevTools.Avalonia.Services;
 
 internal sealed class DevToolsSettingsData
 {

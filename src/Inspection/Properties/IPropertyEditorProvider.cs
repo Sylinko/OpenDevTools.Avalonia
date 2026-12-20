@@ -1,6 +1,6 @@
-using ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 internal sealed record PropertyEditorContext(
     PropertyEntry Entry,

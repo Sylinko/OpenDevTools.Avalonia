@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia;
+namespace OpenDevTools.Avalonia;
 
 /// <summary>
 /// Controls how DevTools records routed events across the application.

@@ -1,6 +1,6 @@
 using System.Collections.Specialized;
 
-namespace ClassicDiagnostics.Avalonia.Common;
+namespace OpenDevTools.Avalonia.Common;
 
 internal sealed class CompositeDisposable : IDisposable
 {

@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Text;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Services.Events;
+namespace OpenDevTools.Avalonia.Services.Events;
 
 internal sealed class TrackedElementRef
 {

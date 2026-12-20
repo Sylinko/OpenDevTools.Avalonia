@@ -1,8 +1,8 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.ElementsView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:properties="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties"
-  xmlns:trees="using:ClassicDiagnostics.Avalonia.Inspection.Trees" x:DataType="elements:ElementsViewModel">
+  x:Class="OpenDevTools.Avalonia.Views.Elements.ElementsView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements" xmlns:properties="using:OpenDevTools.Avalonia.Views.Elements.Properties"
+  xmlns:trees="using:OpenDevTools.Avalonia.Inspection.Trees" x:DataType="elements:ElementsViewModel">
 
   <Grid ColumnDefinitions="*,Auto,*">
     <!--  Left Pane: Live Tree + Search + Bottom Breadcrumbs  -->

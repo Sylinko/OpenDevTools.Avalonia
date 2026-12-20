@@ -2,10 +2,10 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Diagnostics;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Internals;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Internals;
 
-namespace ClassicDiagnostics.Avalonia.Services;
+namespace OpenDevTools.Avalonia.Services;
 
 internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
 {

@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
-using ClassicDiagnostics.Avalonia.Common;
+using OpenDevTools.Avalonia.Common;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 internal enum PropertiesExplorerMode
 {

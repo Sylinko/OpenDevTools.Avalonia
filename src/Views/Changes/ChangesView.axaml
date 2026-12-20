@@ -1,7 +1,7 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Changes.ChangesView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:changes="using:ClassicDiagnostics.Avalonia.Views.Changes"
-  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls" xmlns:sm="using:ClassicDiagnostics.Avalonia.Services.SourceMapping"
+  x:Class="OpenDevTools.Avalonia.Views.Changes.ChangesView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:changes="using:OpenDevTools.Avalonia.Views.Changes"
+  xmlns:controls="using:OpenDevTools.Avalonia.Controls" xmlns:sm="using:OpenDevTools.Avalonia.Services.SourceMapping"
   x:DataType="changes:ChangesViewModel">
 
   <Panel>

@@ -1,6 +1,6 @@
-using ClassicDiagnostics.Avalonia.Controls;
+using OpenDevTools.Avalonia.Controls;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;
 
 internal partial class TransformEditorView : DevUserControl<TransformEditorViewModel>
 {

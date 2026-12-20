@@ -4,7 +4,7 @@ using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 
-namespace ClassicDiagnostics.Avalonia.Services.SourceMapping;
+namespace OpenDevTools.Avalonia.Services.SourceMapping;
 
 /// <summary>
 /// Resolves source locations for user-defined C# types by inspecting Portable PDB sequence points
@@ -95,8 +95,8 @@ internal sealed class PdbTypeSourceLocator : ISourceLocator
             return true;
         }
 
-        // Allow ClassicDiagnostics.Avalonia.Tests (and any host app/library) to resolve C# types cleanly.
-        if (string.Equals(name, "ClassicDiagnostics.Avalonia.Tests", StringComparison.Ordinal))
+        // Allow OpenDevTools.Avalonia.Tests (and any host app/library) to resolve C# types cleanly.
+        if (string.Equals(name, "OpenDevTools.Avalonia.Tests", StringComparison.Ordinal))
         {
             return false;
         }

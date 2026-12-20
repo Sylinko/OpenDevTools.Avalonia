@@ -1,10 +1,10 @@
 using System.Collections.Specialized;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties;
 
 internal partial class PropertiesView : DevUserControl<PropertiesExplorerViewModel>
 {

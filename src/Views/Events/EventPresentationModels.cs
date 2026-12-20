@@ -4,13 +4,13 @@ using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Controls.Timeline;
-using ClassicDiagnostics.Avalonia.Services.Events;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Controls.Timeline;
+using OpenDevTools.Avalonia.Services.Events;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Views.Events;
+namespace OpenDevTools.Avalonia.Views.Events;
 
 internal static class EventCategoryPalette
 {

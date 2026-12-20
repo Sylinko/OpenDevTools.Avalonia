@@ -2,12 +2,12 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Inspection.Trees;
-using ClassicDiagnostics.Avalonia.Views.Events;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Trees;
+using OpenDevTools.Avalonia.Views.Events;
 
-namespace ClassicDiagnostics.Avalonia.Services;
+namespace OpenDevTools.Avalonia.Services;
 
 internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 {
@@ -16,7 +16,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     public const int MinEventRecorderMaxMemoryMegabytes = 0;
     public const int MaxEventRecorderMaxMemoryMegabytes = 512;
 
-    private const string DefaultFolderName = "ClassicDiagnostics.Avalonia";
+    private const string DefaultFolderName = "OpenDevTools.Avalonia";
     private const string GlobalSettingsFileName = "settings.json";
     private const int MaxSanitizedProfileLength = 40;
     private static readonly TimeSpan SaveDebounceDelay = TimeSpan.FromMilliseconds(300);
@@ -748,7 +748,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     private void SetStorageWarning(string message)
     {
         StorageWarning = message;
-        Trace.TraceWarning($"[ClassicDiagnostics.Avalonia] {message}");
+        Trace.TraceWarning($"[OpenDevTools.Avalonia] {message}");
     }
 
     private static DevToolsThemePreference ResolveThemePreference(ThemeVariant? variant)

@@ -1,7 +1,7 @@
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Inspection.Styles;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Inspection.Styles;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements;
+namespace OpenDevTools.Avalonia.Views.Elements;
 
 internal partial class StylesView : DevUserControl<ElementStylesViewModel>
 {

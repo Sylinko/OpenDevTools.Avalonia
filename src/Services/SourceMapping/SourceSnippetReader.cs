@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace ClassicDiagnostics.Avalonia.Services.SourceMapping;
+namespace OpenDevTools.Avalonia.Services.SourceMapping;
 
 internal sealed record SourceSnippetLine(int LineNumber, string Text, bool IsTargetLine);
 

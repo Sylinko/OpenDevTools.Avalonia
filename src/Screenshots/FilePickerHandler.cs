@@ -1,8 +1,8 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
-using ClassicDiagnostics.Avalonia.Internals;
+using OpenDevTools.Avalonia.Internals;
 
-namespace ClassicDiagnostics.Avalonia.Screenshots;
+namespace OpenDevTools.Avalonia.Screenshots;
 
 /// <summary>
 /// Prompts the user with a file save dialog to store a control screenshot as PNG.

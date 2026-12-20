@@ -1,6 +1,6 @@
 using Avalonia.Controls.Metadata;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 /// <summary>
 /// Container-driven responsive toolbar border that toggles the <c>:compact</c> pseudo-class

@@ -1,7 +1,7 @@
 using System.Windows.Input;
 using Avalonia.Layout;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 internal interface IOverflowTabItem : INotifyPropertyChanged
 {

@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia;
+namespace OpenDevTools.Avalonia;
 
 /// <summary>
 /// Specifies the top-level diagnostic views available in DevTools.

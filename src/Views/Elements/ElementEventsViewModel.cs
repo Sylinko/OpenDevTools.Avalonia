@@ -3,13 +3,13 @@ using System.Globalization;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Services;
-using ClassicDiagnostics.Avalonia.Services.Events;
-using ClassicDiagnostics.Avalonia.Views.Events;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.Events;
+using OpenDevTools.Avalonia.Views.Events;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements;
+namespace OpenDevTools.Avalonia.Views.Elements;
 
 internal sealed record ElementEventsFilterState(
     EventTargetScope Scope,

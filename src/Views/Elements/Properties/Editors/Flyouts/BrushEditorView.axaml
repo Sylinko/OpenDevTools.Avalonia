@@ -1,7 +1,7 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts.BrushEditorView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:flyouts="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="284"
+  x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts.BrushEditorView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="284"
   x:DataType="flyouts:BrushEditorViewModel">
   <StackPanel Spacing="8">
     <!--  Mode Switcher (Equal Width, No Empty Right Gap)  -->

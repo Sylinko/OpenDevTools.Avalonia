@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 internal sealed class DevIcon : Control
 {

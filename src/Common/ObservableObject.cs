@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace ClassicDiagnostics.Avalonia.Common;
+namespace OpenDevTools.Avalonia.Common;
 
 internal abstract class ObservableObject : INotifyPropertyChanged
 {

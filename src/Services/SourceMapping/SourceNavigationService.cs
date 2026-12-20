@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace ClassicDiagnostics.Avalonia.Services.SourceMapping;
+namespace OpenDevTools.Avalonia.Services.SourceMapping;
 
 internal sealed class SourceNavigationService : ISourceNavigationService
 {

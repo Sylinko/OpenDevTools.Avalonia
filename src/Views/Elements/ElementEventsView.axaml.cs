@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Views.Elements;
+namespace OpenDevTools.Avalonia.Views.Elements;
 
 internal partial class ElementEventsView : UserControl
 {

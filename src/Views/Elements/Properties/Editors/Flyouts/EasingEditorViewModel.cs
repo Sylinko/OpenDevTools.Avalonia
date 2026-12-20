@@ -1,9 +1,9 @@
 using System.Globalization;
 using Avalonia.Animation.Easings;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;
 
 internal sealed record EasingPresetOption(string Label, Func<IEasing?> Factory, bool IsCustom = false);
 

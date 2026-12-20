@@ -3,10 +3,10 @@ using System.Globalization;
 using System.Reflection;
 using System.Windows.Input;
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 internal sealed class PropertyEntry : ObservableObject
 {

@@ -2,7 +2,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 
-namespace ClassicDiagnostics.Avalonia.Services.Events;
+namespace OpenDevTools.Avalonia.Services.Events;
 
 internal enum EventCategory
 {

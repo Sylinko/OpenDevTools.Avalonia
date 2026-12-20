@@ -2,7 +2,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 /// <summary>
 /// Attached helpers for tooltips:

@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 internal class FilterTextBox : TextBox
 {

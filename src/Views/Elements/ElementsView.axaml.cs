@@ -1,9 +1,9 @@
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Trees;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Trees;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements;
+namespace OpenDevTools.Avalonia.Views.Elements;
 
 internal partial class ElementsView : DevUserControl<ElementsViewModel>
 {

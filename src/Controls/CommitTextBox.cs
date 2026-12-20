@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 internal sealed class CommitTextBox : TextBox
 {

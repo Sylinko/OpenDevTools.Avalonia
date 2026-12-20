@@ -1,10 +1,10 @@
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Internals;
-using ClassicDiagnostics.Avalonia.Services;
-using ClassicDiagnostics.Avalonia.Views.Elements;
-using ClassicDiagnostics.Avalonia.Views.Elements.Properties;
+using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Views.Elements;
+using OpenDevTools.Avalonia.Views.Elements.Properties;
 
-namespace ClassicDiagnostics.Avalonia.Views;
+namespace OpenDevTools.Avalonia.Views;
 
 internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 {

@@ -1,3 +1,3 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("ClassicDiagnostics.Avalonia.Tests")]
+[assembly: InternalsVisibleTo("OpenDevTools.Avalonia.Tests")]

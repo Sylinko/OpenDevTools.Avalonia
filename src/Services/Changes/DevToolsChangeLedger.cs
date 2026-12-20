@@ -1,8 +1,8 @@
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Services.Changes;
+namespace OpenDevTools.Avalonia.Services.Changes;
 
 internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutationRecorder
 {

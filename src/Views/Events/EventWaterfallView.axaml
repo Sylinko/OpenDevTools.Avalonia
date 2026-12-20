@@ -1,7 +1,7 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Events.EventWaterfallView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:events="using:ClassicDiagnostics.Avalonia.Views.Events" x:DataType="events:EventWaterfallViewModel">
+  x:Class="OpenDevTools.Avalonia.Views.Events.EventWaterfallView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:events="using:OpenDevTools.Avalonia.Views.Events" x:DataType="events:EventWaterfallViewModel">
 
   <UserControl.Styles>
     <Style Selector="Button.dev-element-link">

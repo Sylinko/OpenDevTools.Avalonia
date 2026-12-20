@@ -1,15 +1,15 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Inspection.Styles;
-using ClassicDiagnostics.Avalonia.Inspection.Trees;
-using ClassicDiagnostics.Avalonia.Services;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Styles;
+using OpenDevTools.Avalonia.Inspection.Trees;
+using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements;
+namespace OpenDevTools.Avalonia.Views.Elements;
 
 internal enum ElementsDetailsTab
 {

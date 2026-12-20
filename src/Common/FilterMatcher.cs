@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace ClassicDiagnostics.Avalonia.Common;
+namespace OpenDevTools.Avalonia.Common;
 
 internal sealed record FilterMatcherState(
     string FilterText,

@@ -2,13 +2,13 @@ using System.Globalization;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Rendering;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Inspection.Trees;
-using ClassicDiagnostics.Avalonia.Services;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Trees;
+using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Views.Settings;
+namespace OpenDevTools.Avalonia.Views.Settings;
 
 internal sealed class SettingsViewModel : ObservableObject, IDisposable
 {

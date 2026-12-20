@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Common;
+namespace OpenDevTools.Avalonia.Common;
 
 internal sealed class ActionDisposable(Action onDispose) : IDisposable
 {

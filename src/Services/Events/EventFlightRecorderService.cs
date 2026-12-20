@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using Avalonia.Interactivity;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Internals;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Internals;
 
-namespace ClassicDiagnostics.Avalonia.Services.Events;
+namespace OpenDevTools.Avalonia.Services.Events;
 
 internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 {

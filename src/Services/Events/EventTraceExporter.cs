@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text;
 using Avalonia.Interactivity;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Services.Events;
+namespace OpenDevTools.Avalonia.Services.Events;
 
 internal static class EventTraceExporter
 {
@@ -15,7 +15,7 @@ internal static class EventTraceExporter
         var builder = new StringBuilder();
         builder.AppendLine("# Avalonia Routed Event Trace");
         builder.AppendLine();
-        builder.AppendLine("Recorded by ClassicDiagnostics.Avalonia during runtime inspection.");
+        builder.AppendLine("Recorded by OpenDevTools.Avalonia during runtime inspection.");
         if (!string.IsNullOrWhiteSpace(scopeDescription))
         {
             builder.Append("Scope: ");
@@ -97,7 +97,7 @@ internal static class EventTraceExporter
         var builder = new StringBuilder();
         builder.AppendLine("# Avalonia Routed Event Trace");
         builder.AppendLine();
-        builder.AppendLine("Recorded by ClassicDiagnostics.Avalonia during runtime inspection.");
+        builder.AppendLine("Recorded by OpenDevTools.Avalonia during runtime inspection.");
         builder.AppendLine();
         builder.Append("- Event: `");
         builder.Append(entry.RoutedEvent.OwnerType.Name);

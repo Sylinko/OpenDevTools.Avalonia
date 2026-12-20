@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Internals;
+namespace OpenDevTools.Avalonia.Internals;
 
 /// <summary>
 /// Marker interface implemented by DevTools top-level windows so host inspection and freeze services

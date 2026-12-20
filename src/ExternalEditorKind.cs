@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia;
+namespace OpenDevTools.Avalonia;
 
 /// <summary>
 /// Identifies the external editor used by DevTools when navigating to a source file location.

@@ -1,6 +1,6 @@
 <Styles
   xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls" x:ClassModifier="internal"
+  xmlns:controls="using:OpenDevTools.Avalonia.Controls" x:ClassModifier="internal"
   x:DataType="controls:FilterTextBox">
 
   <Style Selector="TextBox.filter-text-box">

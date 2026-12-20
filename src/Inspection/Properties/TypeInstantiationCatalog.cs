@@ -4,7 +4,7 @@ using System.Reflection;
 using Avalonia.Animation.Easings;
 using Avalonia.Media;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 internal sealed record InstantiableTypeOption(Type Type, string DisplayName, Func<object?> Factory);
 

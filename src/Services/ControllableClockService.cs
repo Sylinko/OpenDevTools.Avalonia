@@ -1,8 +1,8 @@
 using Avalonia.Animation;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Internals;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Internals;
 
-namespace ClassicDiagnostics.Avalonia.Services;
+namespace OpenDevTools.Avalonia.Services;
 
 internal sealed class ControllableClockService : ObservableObject, IGlobalClock, IDisposable
 {

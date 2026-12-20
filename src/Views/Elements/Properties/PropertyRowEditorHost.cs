@@ -1,7 +1,7 @@
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties;
 
 internal sealed class PropertyRowEditorHost : Decorator
 {

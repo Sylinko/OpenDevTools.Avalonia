@@ -3,9 +3,9 @@ using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Common;
+using OpenDevTools.Avalonia.Common;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Styles;
+namespace OpenDevTools.Avalonia.Inspection.Styles;
 
 internal sealed class StyleClassEntry(string name, Action<string> removeAction)
 {

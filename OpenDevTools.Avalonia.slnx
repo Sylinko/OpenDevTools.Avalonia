@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Solution Files/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="LICENSE" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="src/OpenDevTools.Avalonia.csproj" />
+  <Project Path="tests/OpenDevTools.Avalonia.Tests/OpenDevTools.Avalonia.Tests.csproj" />
+</Solution>

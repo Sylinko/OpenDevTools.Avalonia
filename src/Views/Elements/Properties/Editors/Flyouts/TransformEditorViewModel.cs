@@ -2,10 +2,10 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;
 
 internal enum TransformEditorMode
 {

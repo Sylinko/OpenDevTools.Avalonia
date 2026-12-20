@@ -1,10 +1,10 @@
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 internal sealed class PolymorphicTypeSwitcherEditorProvider : IPropertyEditorProvider
 {

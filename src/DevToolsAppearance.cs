@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia;
+namespace OpenDevTools.Avalonia;
 
 /// <summary>
 /// Specifies the layout density used across DevTools views.

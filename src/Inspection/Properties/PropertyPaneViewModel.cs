@@ -5,10 +5,10 @@ using System.Reflection;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 internal enum PropertyPaneKind
 {

@@ -1,6 +1,6 @@
 using Avalonia.Media;
 
-namespace ClassicDiagnostics.Avalonia.Controls.Timeline;
+namespace OpenDevTools.Avalonia.Controls.Timeline;
 
 internal readonly record struct TimelineRange(long StartTicks, long EndTicks)
 {

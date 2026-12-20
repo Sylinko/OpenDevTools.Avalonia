@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia;
+namespace OpenDevTools.Avalonia;
 
 /// <summary>
 /// Defines a handler for capturing a screenshot of an inspected control.

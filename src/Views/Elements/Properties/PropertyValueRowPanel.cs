@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties;
 
 /// <summary>
 /// Arranges a property row's value editor (capped at <see cref="MaxValueWidth"/>) immediately

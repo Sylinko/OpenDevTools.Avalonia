@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Inspection.Trees;
+namespace OpenDevTools.Avalonia.Inspection.Trees;
 
 internal enum ElementsTreeMode
 {

@@ -1,12 +1,12 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Internals;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Services;
+namespace OpenDevTools.Avalonia.Services;
 
 internal sealed class ElementPickerService : ObservableObject, IDisposable
 {

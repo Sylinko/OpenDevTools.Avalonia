@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 internal interface IPropertyMutationRecorder
 {

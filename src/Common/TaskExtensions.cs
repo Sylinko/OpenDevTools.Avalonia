@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace ClassicDiagnostics.Avalonia.Common;
+namespace OpenDevTools.Avalonia.Common;
 
 internal static class TaskExtensions
 {
@@ -17,7 +17,7 @@ internal static class TaskExtensions
                 if (completedTask.Exception is { } exception)
                 {
                     var prefix = state as string ?? "Detached task failed";
-                    Trace.WriteLine($"[ClassicDiagnostics] {prefix}: {exception.Flatten()}");
+                    Trace.WriteLine($"[OpenDevTools] {prefix}: {exception.Flatten()}");
                 }
             },
             context,

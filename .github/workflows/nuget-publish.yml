@@ -22,11 +22,11 @@ jobs:
 
       - name: Restore dependencies
         run: |
-          dotnet restore src/ClassicDiagnostics.Avalonia.csproj
+          dotnet restore src/OpenDevTools.Avalonia.csproj
 
       - name: Build
         run: |
-          dotnet build src/ClassicDiagnostics.Avalonia.csproj --configuration Release --no-restore
+          dotnet build src/OpenDevTools.Avalonia.csproj --configuration Release --no-restore
 
       - name: Pack
         env:
@@ -38,7 +38,7 @@ jobs:
           
           $notes = $null -ne $env:RELEASE_BODY ? ($env:RELEASE_BODY -replace '`r`n', '%0A' -replace '`n', '%0A' -replace '`r', '%0A' -replace '"', '\"') : "Release $version"
           
-          dotnet pack src/ClassicDiagnostics.Avalonia.csproj --configuration Release --no-build -p:PackageVersion=$version -p:Copyright="$copyright" -p:PackageReleaseNotes="$notes" -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg -o ${{ github.workspace }}/out
+          dotnet pack src/OpenDevTools.Avalonia.csproj --configuration Release --no-build -p:PackageVersion=$version -p:Copyright="$copyright" -p:PackageReleaseNotes="$notes" -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg -o ${{ github.workspace }}/out
 
       - name: Upload NuGet packages to Release
         uses: softprops/action-gh-release@v3

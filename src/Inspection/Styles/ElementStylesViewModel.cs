@@ -4,12 +4,12 @@ using System.Windows.Input;
 using Avalonia.Controls.Metadata;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Internals;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Styles;
+namespace OpenDevTools.Avalonia.Inspection.Styles;
 
 internal sealed record StylesFilterState(
     FilterMatcherState Filter,

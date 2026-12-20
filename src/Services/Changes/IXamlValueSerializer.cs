@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Services.Changes;
+namespace OpenDevTools.Avalonia.Services.Changes;
 
 internal enum XamlSerializedKind
 {

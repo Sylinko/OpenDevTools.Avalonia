@@ -1,7 +1,7 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts.EasingEditorView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:editors="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors" xmlns:flyouts="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties.Editors.Flyouts"
+  x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts.EasingEditorView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:editors="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors" xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts"
   Width="268" x:DataType="flyouts:EasingEditorViewModel">
   <StackPanel Spacing="8">
     <Border

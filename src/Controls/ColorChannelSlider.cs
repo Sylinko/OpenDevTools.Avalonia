@@ -1,6 +1,6 @@
 using Avalonia.Media;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 internal enum ColorChannelSliderKind
 {

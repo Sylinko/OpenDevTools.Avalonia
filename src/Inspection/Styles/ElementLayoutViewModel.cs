@@ -1,9 +1,9 @@
 using System.Windows.Input;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
-using ClassicDiagnostics.Avalonia.Common;
+using OpenDevTools.Avalonia.Common;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Styles;
+namespace OpenDevTools.Avalonia.Inspection.Styles;
 
 internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
 {

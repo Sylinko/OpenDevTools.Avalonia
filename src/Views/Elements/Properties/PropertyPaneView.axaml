@@ -1,7 +1,7 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.Properties.PropertyPaneView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:props="using:ClassicDiagnostics.Avalonia.Inspection.Properties" xmlns:views="using:ClassicDiagnostics.Avalonia.Views.Elements.Properties"
+  x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.PropertyPaneView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:props="using:OpenDevTools.Avalonia.Inspection.Properties" xmlns:views="using:OpenDevTools.Avalonia.Views.Elements.Properties"
   x:DataType="props:PropertyPaneViewModel">
 
   <DockPanel>

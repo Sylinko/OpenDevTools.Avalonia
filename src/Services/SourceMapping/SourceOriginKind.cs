@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Services.SourceMapping;
+namespace OpenDevTools.Avalonia.Services.SourceMapping;
 
 internal enum SourceOriginKind
 {

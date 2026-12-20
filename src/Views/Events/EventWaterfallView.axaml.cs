@@ -1,4 +1,4 @@
-namespace ClassicDiagnostics.Avalonia.Views.Events;
+namespace OpenDevTools.Avalonia.Views.Events;
 
 internal partial class EventWaterfallView : UserControl
 {

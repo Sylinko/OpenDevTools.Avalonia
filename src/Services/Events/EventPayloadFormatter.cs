@@ -7,7 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 
-namespace ClassicDiagnostics.Avalonia.Services.Events;
+namespace OpenDevTools.Avalonia.Services.Events;
 
 internal readonly record struct EventPayloadSnapshot(string? Summary, Point? Position, Vector? WheelDelta);
 

@@ -3,13 +3,13 @@ using System.Globalization;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Controls.Timeline;
-using ClassicDiagnostics.Avalonia.Services;
-using ClassicDiagnostics.Avalonia.Services.Events;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Controls.Timeline;
+using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.Events;
 
-namespace ClassicDiagnostics.Avalonia.Views.Events;
+namespace OpenDevTools.Avalonia.Views.Events;
 
 internal enum EventsSortColumn
 {

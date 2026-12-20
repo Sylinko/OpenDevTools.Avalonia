@@ -1,8 +1,8 @@
 <UserControl
-  x:Class="ClassicDiagnostics.Avalonia.Views.Events.EventsView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
-  xmlns:events="using:ClassicDiagnostics.Avalonia.Views.Events" xmlns:root="using:ClassicDiagnostics.Avalonia"
-  xmlns:timeline="using:ClassicDiagnostics.Avalonia.Controls.Timeline" x:DataType="events:EventsViewModel">
+  x:Class="OpenDevTools.Avalonia.Views.Events.EventsView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:root="using:OpenDevTools.Avalonia"
+  xmlns:timeline="using:OpenDevTools.Avalonia.Controls.Timeline" x:DataType="events:EventsViewModel">
 
   <Grid RowDefinitions="Auto,Auto,*">
     <!--  Row 0: 32px Toolbar  -->

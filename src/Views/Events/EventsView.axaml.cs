@@ -1,9 +1,9 @@
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Controls.Timeline;
-using ClassicDiagnostics.Avalonia.Services.Events;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Controls.Timeline;
+using OpenDevTools.Avalonia.Services.Events;
 
-namespace ClassicDiagnostics.Avalonia.Views.Events;
+namespace OpenDevTools.Avalonia.Views.Events;
 
 internal partial class EventsView : DevUserControl<EventsViewModel>
 {

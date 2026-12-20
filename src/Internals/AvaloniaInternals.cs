@@ -8,9 +8,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Common;
+using OpenDevTools.Avalonia.Common;
 
-namespace ClassicDiagnostics.Avalonia.Internals;
+namespace OpenDevTools.Avalonia.Internals;
 
 /// <summary>
 /// Single isolation boundary for all Avalonia internal APIs and 12.x compatibility helpers.

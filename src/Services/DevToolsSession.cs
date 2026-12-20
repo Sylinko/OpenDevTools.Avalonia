@@ -1,14 +1,14 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Raw;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Internals;
-using ClassicDiagnostics.Avalonia.Services.Changes;
-using ClassicDiagnostics.Avalonia.Services.Events;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
-using ClassicDiagnostics.Avalonia.Views;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services.Changes;
+using OpenDevTools.Avalonia.Services.Events;
+using OpenDevTools.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Views;
 
-namespace ClassicDiagnostics.Avalonia.Services;
+namespace OpenDevTools.Avalonia.Services;
 
 internal sealed class DevToolsSession : IDisposable
 {

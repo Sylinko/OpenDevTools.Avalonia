@@ -1,6 +1,6 @@
 using Avalonia.Media;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 /// <summary>
 /// GPU vector 2D HSV saturation-value spectrum canvas with crisp dual-ring draggable thumb.

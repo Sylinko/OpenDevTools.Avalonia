@@ -1,6 +1,6 @@
-using ClassicDiagnostics.Avalonia.Common;
+using OpenDevTools.Avalonia.Common;
 
-namespace ClassicDiagnostics.Avalonia.Inspection.Properties;
+namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 /// <summary>
 /// Tracks an interactive edit session for a single property inside a flyout or inline editor,

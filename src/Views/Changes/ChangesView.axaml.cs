@@ -2,7 +2,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 
-namespace ClassicDiagnostics.Avalonia.Views.Changes;
+namespace OpenDevTools.Avalonia.Views.Changes;
 
 internal partial class ChangesView : UserControl
 {

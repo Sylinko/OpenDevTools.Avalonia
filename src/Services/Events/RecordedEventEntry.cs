@@ -1,6 +1,6 @@
 using Avalonia.Interactivity;
 
-namespace ClassicDiagnostics.Avalonia.Services.Events;
+namespace OpenDevTools.Avalonia.Services.Events;
 
 internal sealed class RecordedEventEntry
 {

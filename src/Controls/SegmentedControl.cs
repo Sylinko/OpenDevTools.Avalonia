@@ -1,7 +1,7 @@
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 /// <summary>
 /// Lightweight single-selection segmented switcher without ScrollViewer or virtualization overhead.

@@ -1,10 +1,10 @@
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.VisualTree;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
-using ClassicDiagnostics.Avalonia.Internals;
-using ClassicDiagnostics.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
-namespace ClassicDiagnostics.Avalonia.Services.Changes;
+namespace OpenDevTools.Avalonia.Services.Changes;
 
 internal sealed record StyleProvenanceInfo(
     string SelectorDescription,

@@ -1,9 +1,9 @@
 using System.Globalization;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Common;
+using OpenDevTools.Avalonia.Common;
 
-namespace ClassicDiagnostics.Avalonia.Controls;
+namespace OpenDevTools.Avalonia.Controls;
 
 internal class ThicknessEditor : ContentControl
 {

@@ -1,13 +1,13 @@
 using System.Windows.Input;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Controls;
-using ClassicDiagnostics.Avalonia.Services;
-using ClassicDiagnostics.Avalonia.Views.Changes;
-using ClassicDiagnostics.Avalonia.Views.Elements;
-using ClassicDiagnostics.Avalonia.Views.Events;
-using ClassicDiagnostics.Avalonia.Views.Settings;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Views.Changes;
+using OpenDevTools.Avalonia.Views.Elements;
+using OpenDevTools.Avalonia.Views.Events;
+using OpenDevTools.Avalonia.Views.Settings;
 
-namespace ClassicDiagnostics.Avalonia.Views;
+namespace OpenDevTools.Avalonia.Views;
 
 internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 {

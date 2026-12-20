@@ -1,9 +1,9 @@
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using ClassicDiagnostics.Avalonia.Common;
-using ClassicDiagnostics.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
-namespace ClassicDiagnostics.Avalonia.Views.Elements.Properties;
+namespace OpenDevTools.Avalonia.Views.Elements.Properties;
 
 internal partial class PropertyAddressBar : DevUserControl<PropertiesExplorerViewModel>
 {

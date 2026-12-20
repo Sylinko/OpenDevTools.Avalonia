@@ -1,7 +1,7 @@
 using Avalonia.Media;
-using ClassicDiagnostics.Avalonia.Screenshots;
+using OpenDevTools.Avalonia.Screenshots;
 
-namespace ClassicDiagnostics.Avalonia;
+namespace OpenDevTools.Avalonia;
 
 /// <summary>
 /// Describes options used to customize DevTools behavior and appearance.
@@ -30,7 +30,7 @@ public class DevToolsOptions
 
     /// <summary>
     /// Gets or sets the directory used to persist DevTools settings.
-    /// When <c>null</c> or whitespace, defaults to <c>%LocalAppData%/ClassicDiagnostics.Avalonia</c>
+    /// When <c>null</c> or whitespace, defaults to <c>%LocalAppData%/OpenDevTools.Avalonia</c>
     /// (falling back to the system temporary directory if unavailable).
     /// </summary>
     public string? SettingsDirectory { get; set; }
