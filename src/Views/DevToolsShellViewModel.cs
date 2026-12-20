@@ -4,6 +4,7 @@ using ClassicDiagnostics.Avalonia.Controls;
 using ClassicDiagnostics.Avalonia.Services;
 using ClassicDiagnostics.Avalonia.Views.Changes;
 using ClassicDiagnostics.Avalonia.Views.Elements;
+using ClassicDiagnostics.Avalonia.Views.Events;
 using ClassicDiagnostics.Avalonia.Views.Settings;
 
 namespace ClassicDiagnostics.Avalonia.Views;
@@ -23,8 +24,9 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
         _selectedViewKind = session.Options.LaunchView;
 
-        Elements = new ElementsViewModel(session);
+        Elements = new ElementsViewModel(session, OpenTargetInGlobalEvents);
         Changes = new ChangesViewModel(session, () => window.Clipboard, NavigateToElement);
+        Events = new EventsViewModel(session, () => window.Clipboard, NavigateToElement);
         Settings = new SettingsViewModel(session, () => window.Clipboard);
 
         var changesTab = new NavTabItem(DevToolsViewKind.Changes, "Changes", DevIconKind.Changes, SelectView)
@@ -104,6 +106,8 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public ElementsViewModel Elements { get; }
 
     public ChangesViewModel Changes { get; }
+
+    public EventsViewModel Events { get; }
 
     public SettingsViewModel Settings { get; }
 
@@ -205,6 +209,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         _isDisposed = true;
         Elements.Dispose();
         Changes.Dispose();
+        Events.Dispose();
         Settings.Dispose();
         _subscriptions.Dispose();
     }
@@ -215,9 +220,16 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         Elements.SelectTarget(target);
     }
 
+    private void OpenTargetInGlobalEvents(object target)
+    {
+        SelectView(DevToolsViewKind.Events);
+        Events.FilterByTarget(target);
+    }
+
     private void SelectView(DevToolsViewKind kind)
     {
         SelectedViewKind = kind;
+        Events.IsViewActive = kind == DevToolsViewKind.Events;
         foreach (var tab in Tabs)
         {
             tab.IsSelected = tab.Kind == kind;

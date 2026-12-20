@@ -249,6 +249,12 @@
             Command="{Binding SelectDetailsTabCommand}"
             CommandParameter="{x:Static elements:ElementsDetailsTab.Layout}"
             Content="Layout"/>
+          <Button
+            Classes="dev-subtab"
+            Classes.active="{Binding IsEventsTab}"
+            Command="{Binding SelectDetailsTabCommand}"
+            CommandParameter="{x:Static elements:ElementsDetailsTab.Events}"
+            Content="Events"/>
         </StackPanel>
       </Border>
 
@@ -270,6 +276,10 @@
 
           <Panel IsVisible="{Binding IsLayoutTab}">
             <elements:LayoutView DataContext="{Binding CurrentLayout}"/>
+          </Panel>
+
+          <Panel IsVisible="{Binding IsEventsTab}">
+            <elements:ElementEventsView DataContext="{Binding CurrentEvents}"/>
           </Panel>
         </Panel>
       </Panel>

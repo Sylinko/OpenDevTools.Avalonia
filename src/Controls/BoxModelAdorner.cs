@@ -228,7 +228,7 @@ internal sealed class BoxModelAdorner : Control
 
         var actualBounds = target.Bounds;
         var sizeText = $"{actualBounds.Width:0.#}×{actualBounds.Height:0.#}";
-        var parts = new List<string> { $"{label} · {sizeText}" };
+        var parts = new List<string> { $"{label}  {sizeText}" };
 
         if (_sourceLocation is not null)
         {

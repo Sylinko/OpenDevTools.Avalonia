@@ -326,6 +326,6 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
             parts.Add($"Max {max:0.##}");
         }
 
-        return parts.Count > 0 ? string.Join(" · ", parts) : null;
+        return parts.Count > 0 ? string.Join(", ", parts) : null;
     }
 }

@@ -1,0 +1,464 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Events.EventWaterfallView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:events="using:ClassicDiagnostics.Avalonia.Views.Events" x:DataType="events:EventWaterfallViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="Button.dev-element-link">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="4,1"/>
+      <Setter Property="Margin" Value="-4,0,0,0"/>
+      <Setter Property="MinHeight" Value="20"/>
+      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    </Style>
+    <Style Selector="Button.dev-element-link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    </Style>
+    <Style Selector="Button.dev-element-link:disabled">
+      <Setter Property="Opacity" Value="0.85"/>
+      <Setter Property="Cursor" Value="Arrow"/>
+    </Style>
+
+    <Style Selector="Border.dev-hop-row">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="Margin" Value="6,0"/>
+    </Style>
+    <Style Selector="Border.dev-hop-row:pointerover">
+      <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    </Style>
+    <Style Selector="Border.dev-hop-row Border.hop-actions">
+      <Setter Property="Opacity" Value="0"/>
+      <Setter Property="IsHitTestVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.dev-hop-row:pointerover Border.hop-actions">
+      <Setter Property="Opacity" Value="1"/>
+      <Setter Property="IsHitTestVisible" Value="True"/>
+    </Style>
+
+    <Style Selector="Border.slow-bar">
+      <Setter Property="Background" Value="{DynamicResource DevWarnBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.slow">
+      <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="TextBlock.handled-text">
+      <Setter Property="FontWeight" Value="Medium"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <!--  Empty State  -->
+    <StackPanel
+      MaxWidth="260" HorizontalAlignment="Center"
+      VerticalAlignment="Center"
+      IsVisible="{Binding !HasEntry}"
+      Spacing="4">
+      <controls:DevIcon
+        HorizontalAlignment="Center"
+        Foreground="{DynamicResource DevMutedTextBrush}"
+        Kind="Events" Opacity="0.55"
+        Size="22"/>
+      <TextBlock
+        HorizontalAlignment="Center" FontSize="12"
+        FontWeight="SemiBold" Text="Select an event"/>
+      <TextBlock
+        Classes="muted" HorizontalAlignment="Center"
+        FontSize="11" Text="Click any row or timeline marker to inspect its route waterfall, handler attribution, and timing."
+        TextAlignment="Center" TextWrapping="Wrap"/>
+    </StackPanel>
+
+    <!--  Populated Waterfall Inspector  -->
+    <Grid IsVisible="{Binding HasEntry}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition
+          Height="128" MinHeight="26"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition
+          Height="*" MinHeight="64"/>
+      </Grid.RowDefinitions>
+
+      <!--  Header Bar: Category Dot + EventTitle + Copy for AI  -->
+      <Border
+        Classes="dev-pane-header" Grid.Row="0"
+        Height="32" Padding="10,0">
+        <DockPanel LastChildFill="True">
+          <Button
+            Classes="dev-small-btn" DockPanel.Dock="Right"
+            Margin="8,0,0,0"
+            Command="{Binding CopyForAiCommand}"
+            ToolTip.Tip="Copy neutral Markdown trace and route waterfall">
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                Kind="{Binding CopyButtonIconKind}"
+                Size="12"/>
+              <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding CopyButtonLabel}"/>
+            </StackPanel>
+          </Button>
+
+          <DockPanel
+            ClipToBounds="True" LastChildFill="True">
+            <Ellipse
+              DockPanel.Dock="Left" Width="8"
+              Height="8" Margin="0,0,7,0"
+              VerticalAlignment="Center"
+              Fill="{Binding CategoryBrush}"/>
+            <TextBlock
+              VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+              FontSize="12.5" FontWeight="SemiBold"
+              Text="{Binding EventTitle}"
+              TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+        </DockPanel>
+      </Border>
+
+      <!--  Drawer-Like Scrollable Overview (Metrics / Source / Handled / Natural-Height Payload)  -->
+      <Border
+        Grid.Row="1"
+        Background="{DynamicResource DevHeaderBrush}"
+        BorderThickness="0">
+        <ScrollViewer
+          Classes="dev-compact-scroll" HorizontalScrollBarVisibility="Disabled"
+          VerticalScrollBarVisibility="Auto">
+          <StackPanel
+            Margin="10,6,10,8" Spacing="6">
+            <!--  Metrics Strip (+ optional coalesced breakdown)  -->
+            <StackPanel Spacing="2">
+              <DockPanel LastChildFill="True">
+                <TextBlock
+                  Classes="muted" DockPanel.Dock="Right"
+                  VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                  FontSize="10.5"
+                  Text="{Binding TimestampText}"/>
+                <StackPanel
+                  Orientation="Horizontal" Spacing="6">
+                  <TextBlock
+                    VerticalAlignment="Center"
+                    Classes.slow="{Binding IsSlow}"
+                    FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                    FontWeight="SemiBold"
+                    Text="{Binding DurationText}"/>
+                  <Border
+                    Classes="dev-badge"
+                    ToolTip.Tip="{Binding RoutesToolTip}">
+                    <TextBlock Text="{Binding RoutesText}"/>
+                  </Border>
+                  <TextBlock
+                    Classes="muted" VerticalAlignment="Center"
+                    FontSize="11"
+                    Text="{Binding CategoryLabel}"/>
+                  <Border
+                    Classes="dev-badge accent"
+                    IsVisible="{Binding HasRepeat}">
+                    <TextBlock Text="{Binding RepeatText}"/>
+                  </Border>
+                </StackPanel>
+              </DockPanel>
+
+              <TextBlock
+                Classes="muted" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                FontSize="10"
+                IsVisible="{Binding HasRepeat}"
+                Text="{Binding CoalescedSummaryText}"
+                TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+
+            <!--  Fixed 2-Row Metadata Grid (Source / Handled aligned with Payload label)  -->
+            <Grid
+              ColumnDefinitions="56,*" ColumnSpacing="8"
+              RowDefinitions="Auto,Auto" RowSpacing="2">
+              <TextBlock
+                Classes="dev-label" Grid.Row="0"
+                Grid.Column="0" VerticalAlignment="Center"
+                Text="Source"/>
+              <DockPanel
+                Grid.Row="0" Grid.Column="1"
+                LastChildFill="True">
+                <Panel
+                  DockPanel.Dock="Left" Width="12"
+                  Height="16" Margin="0,0,5,0"
+                  VerticalAlignment="Center">
+                  <controls:DevIcon
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevAccentBrush}"
+                    Kind="Origin" Size="10"/>
+                </Panel>
+                <Button
+                  Classes="dev-icon-btn" DockPanel.Dock="Right"
+                  Width="18" Height="18"
+                  Margin="4,0,0,0"
+                  Command="{Binding GoToSourceCommand}"
+                  IsVisible="{Binding CanGoToSource}"
+                  ToolTip.Tip="Open source file in editor">
+                  <controls:DevIcon
+                    Kind="ExternalLink" Size="11"/>
+                </Button>
+                <Button
+                  Classes="dev-element-link" HorizontalAlignment="Left"
+                  Command="{Binding LocateSourceCommand}"
+                  IsEnabled="{Binding CanLocateSource}"
+                  ToolTip.Tip="{Binding SourceToolTip}">
+                  <TextBlock
+                    controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="11"
+                    Text="{Binding SourceDescription}"
+                    TextTrimming="CharacterEllipsis"/>
+                </Button>
+              </DockPanel>
+
+              <TextBlock
+                Classes="dev-label" Grid.Row="1"
+                Grid.Column="0" VerticalAlignment="Center"
+                Text="Handled"/>
+              <DockPanel
+                Grid.Row="1" Grid.Column="1"
+                MinHeight="20" LastChildFill="True">
+                <Panel
+                  DockPanel.Dock="Left" Width="12"
+                  Height="16" Margin="0,0,5,0"
+                  VerticalAlignment="Center">
+                  <controls:DevIcon
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevWarnBrush}"
+                    IsVisible="{Binding HasHandledBy}"
+                    Kind="Check" Size="10.5"/>
+                </Panel>
+                <Panel>
+                  <DockPanel
+                    IsVisible="{Binding HasHandledBy}"
+                    LastChildFill="True">
+                    <Button
+                      Classes="dev-icon-btn" DockPanel.Dock="Right"
+                      Width="18" Height="18"
+                      Margin="4,0,0,0"
+                      Command="{Binding GoToHandledBySourceCommand}"
+                      IsVisible="{Binding CanGoToHandledBySource}"
+                      ToolTip.Tip="Open handler source file in editor">
+                      <controls:DevIcon
+                        Kind="ExternalLink" Size="11"/>
+                    </Button>
+                    <Button
+                      Classes="dev-element-link" HorizontalAlignment="Left"
+                      Command="{Binding LocateHandledByCommand}"
+                      IsEnabled="{Binding CanLocateHandledBy}"
+                      ToolTip.Tip="{Binding HandledByToolTip}">
+                      <TextBlock
+                        controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="11"
+                        FontWeight="Medium"
+                        Text="{Binding HandledByDescription}"
+                        TextTrimming="CharacterEllipsis"/>
+                    </Button>
+                  </DockPanel>
+                  <TextBlock
+                    Classes="muted" VerticalAlignment="Center"
+                    FontSize="11"
+                    IsVisible="{Binding IsUnhandled}"
+                    Text="(none)"/>
+                </Panel>
+              </DockPanel>
+            </Grid>
+
+            <!--  Payload Label + Natural-Height Wrapped Box  -->
+            <StackPanel Spacing="3">
+              <TextBlock
+                Classes="dev-label" Text="Payload"/>
+              <Border
+                Padding="7,4"
+                Background="{DynamicResource DevInputBgBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1" CornerRadius="4">
+                <Panel>
+                  <SelectableTextBlock
+                    FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                    IsVisible="{Binding HasPayload}"
+                    Text="{Binding PayloadSummary}"
+                    TextWrapping="Wrap"/>
+                  <TextBlock
+                    Classes="muted" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                    FontSize="11"
+                    IsVisible="{Binding !HasPayload}"
+                    Text="(none)"/>
+                </Panel>
+              </Border>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!--  Resizable Splitter Keeping Route Header Stationary  -->
+      <GridSplitter
+        Classes="dev-splitter" Grid.Row="2"
+        ResizeDirection="Rows"/>
+
+      <!--  Streamlined Route Waterfall (Color-Only Semantics + Educational ToolTips)  -->
+      <ScrollViewer
+        Classes="dev-compact-scroll" Grid.Row="3"
+        HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel
+          Margin="0,0,0,8" Spacing="1">
+          <DockPanel
+            Margin="10,7,10,2" LastChildFill="True">
+            <TextBlock
+              Classes="muted" DockPanel.Dock="Right"
+              VerticalAlignment="Center" FontSize="10"
+              Text="{Binding HopCountText}"/>
+            <TextBlock
+              Classes="dev-label" VerticalAlignment="Center"
+              Text="{Binding WaterfallHeaderText}"/>
+          </DockPanel>
+
+          <ItemsControl ItemsSource="{Binding Hops}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="events:EventHopViewModel">
+                <StackPanel Spacing="0">
+                  <!--  Phase Divider Header (Tunnel / Bubble)  -->
+                  <Grid
+                    Margin="10,5,10,2" ColumnDefinitions="12,Auto,*"
+                    ColumnSpacing="4"
+                    IsVisible="{Binding ShowPhaseHeader}">
+                    <controls:DevIcon
+                      Grid.Column="0" HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Foreground="{DynamicResource DevMutedTextBrush}"
+                      Kind="{Binding PhaseIconKind}"
+                      Size="10"/>
+                    <TextBlock
+                      Classes="muted" Grid.Column="1"
+                      VerticalAlignment="Center" FontSize="10"
+                      FontWeight="SemiBold"
+                      Text="{Binding PhaseHeaderText}"/>
+                    <Border
+                      Grid.Column="2" Height="1"
+                      Margin="4,0,0,0" VerticalAlignment="Center"
+                      Background="{DynamicResource DevBorderBrush}"
+                      Opacity="0.55"/>
+                  </Grid>
+
+                  <!--  Hop Row (Fixed Leading Icon Gutter for Source/Handled; neutral background preserves zebra stripes)  -->
+                  <Border
+                    Classes="dev-hop-row"
+                    Classes.alt-row="{Binding IsAlternateRow}"
+                    ToolTip.HorizontalOffset="-6" ToolTip.Placement="Left"
+                    ToolTip.Tip="{Binding RowToolTip}">
+                    <Grid
+                      ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <DockPanel
+                        Grid.Column="0" VerticalAlignment="Center"
+                        ClipToBounds="True" LastChildFill="True">
+                        <Panel
+                          DockPanel.Dock="Left" Width="12"
+                          Height="16" Margin="0,0,4,0"
+                          VerticalAlignment="Center">
+                          <controls:DevIcon
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Foreground="{DynamicResource DevAccentBrush}"
+                            IsVisible="{Binding IsSourceOnly}"
+                            Kind="Origin" Size="10"/>
+                          <controls:DevIcon
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Foreground="{DynamicResource DevWarnBrush}"
+                            IsVisible="{Binding IsHandledOnly}"
+                            Kind="Check" Size="10.5"/>
+                          <StackPanel
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            IsVisible="{Binding IsSourceAndHandled}"
+                            Orientation="Horizontal" Spacing="0.5">
+                            <Ellipse
+                              Width="4" Height="4"
+                              VerticalAlignment="Center"
+                              Fill="{DynamicResource DevAccentBrush}"/>
+                            <controls:DevIcon
+                              VerticalAlignment="Center"
+                              Foreground="{DynamicResource DevWarnBrush}"
+                              Kind="Check" Size="8.5"/>
+                          </StackPanel>
+                        </Panel>
+                        <TextBlock
+                          Classes="dev-hop-name" VerticalAlignment="Center"
+                          Classes.handled-text="{Binding DidHandle}"
+                          Text="{Binding TargetDescription}"
+                          TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
+
+                      <Panel
+                        Grid.Column="1" HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                        <StackPanel
+                          VerticalAlignment="Center" Orientation="Horizontal"
+                          Spacing="6">
+                          <Border
+                            Width="44" Height="4"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource SyntaxBadgeBgBrush}"
+                            CornerRadius="2">
+                            <Border
+                              Width="{Binding DurationBarWidth}"
+                              HorizontalAlignment="Left"
+                              Background="{DynamicResource DevAccentBrush}"
+                              Classes.slow-bar="{Binding IsSlowHop}"
+                              CornerRadius="2" Opacity="0.85"/>
+                          </Border>
+                          <TextBlock
+                            Classes="dev-hop-dur" VerticalAlignment="Center"
+                            Classes.slow="{Binding IsSlowHop}"
+                            FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                            Foreground="{DynamicResource DevMutedTextBrush}"
+                            Text="{Binding DurationText}"
+                            TextAlignment="Right"/>
+                        </StackPanel>
+
+                        <Border
+                          Classes="hop-actions" Padding="4,0,0,0"
+                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                          Background="{DynamicResource DevHoverBrush}"
+                          CornerRadius="3">
+                          <StackPanel
+                            Orientation="Horizontal" Spacing="0">
+                            <Button
+                              Classes="dev-icon-btn" Width="18"
+                              Height="18"
+                              Command="{Binding $parent[events:EventWaterfallView].ViewModel?.GoToHopSourceCommand}"
+                              CommandParameter="{Binding}"
+                              IsVisible="{Binding CanGoToSource}"
+                              ToolTip.Tip="Go to source">
+                              <controls:DevIcon
+                                Kind="ExternalLink" Size="11"/>
+                            </Button>
+                            <Panel
+                              Width="18" Height="18">
+                              <Button
+                                Classes="dev-icon-btn" Width="18"
+                                Height="18"
+                                Command="{Binding $parent[events:EventWaterfallView].ViewModel?.LocateHopCommand}"
+                                CommandParameter="{Binding}"
+                                IsVisible="{Binding IsTargetAlive}"
+                                ToolTip.Tip="Locate element">
+                                <controls:DevIcon
+                                  Kind="Target" Size="11"/>
+                              </Button>
+                            </Panel>
+                          </StackPanel>
+                        </Border>
+                      </Panel>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Panel>
+</UserControl>

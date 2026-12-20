@@ -55,4 +55,7 @@ internal enum DevIconKind
     Checks,
     FileCode,
     Brush,
+    ArrowDown,
+    Target,
+    Origin,
 }

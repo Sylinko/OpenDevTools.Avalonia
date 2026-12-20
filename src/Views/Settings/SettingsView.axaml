@@ -56,7 +56,7 @@
           <Border
             Classes="dev-section-header" Background="Transparent">
             <TextBlock
-              Classes="dev-label" Text="APPEARANCE &amp; LAYOUT"/>
+              Classes="dev-label" Text="Appearance &amp; Layout"/>
           </Border>
 
           <Border Classes="dev-section">
@@ -97,7 +97,7 @@
                   FontWeight="SemiBold" Text="Density"/>
                 <TextBlock
                   Classes="muted" FontSize="11"
-                  Text="Row height and control spacing"/>
+                  Text="Row height, text size, and control spacing"/>
               </StackPanel>
               <controls:SegmentedControl
                 Grid.Column="1" VerticalAlignment="Center"
@@ -125,11 +125,10 @@
                   FontWeight="SemiBold" Text="Alternating rows"/>
                 <TextBlock
                   Classes="muted" FontSize="11"
-                  Text="Subtle zebra tint per property group"/>
+                  Text="Subtle zebra tint across lists and tables"/>
               </StackPanel>
               <CheckBox
                 Grid.Column="1" VerticalAlignment="Center"
-                Content="Enable alternating row colors in Properties"
                 IsChecked="{Binding AlternatingPropertyRows, Mode=TwoWay}"/>
             </Grid>
           </Border>
@@ -199,7 +198,7 @@
           <Border
             Classes="dev-section-header" Background="Transparent">
             <TextBlock
-              Classes="dev-label" Text="INSPECTOR &amp; RENDERER OVERLAYS"/>
+              Classes="dev-label" Text="Inspector &amp; Renderer Overlays"/>
           </Border>
 
           <Border
@@ -234,7 +233,7 @@
           <Border
             Classes="dev-section-header" Background="Transparent">
             <TextBlock
-              Classes="dev-label" Text="EXTERNAL EDITOR"/>
+              Classes="dev-label" Text="External Editor"/>
           </Border>
 
           <Border
@@ -354,6 +353,146 @@
         </StackPanel>
       </Border>
 
+      <!--  Event Recorder  -->
+      <Border
+        Background="{DynamicResource DevHeaderBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" CornerRadius="6">
+        <StackPanel Spacing="0">
+          <Border
+            Classes="dev-section-header" Background="Transparent">
+            <TextBlock
+              Classes="dev-label" Text="Event Recorder"/>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Recording mode"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Smart coalesces noisy pointer events"/>
+              </StackPanel>
+              <controls:SegmentedControl
+                Grid.Column="1" VerticalAlignment="Center"
+                SelectedOption="{Binding EventRecorderMode, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  Content="Smart"
+                  Value="{x:Static root:EventRecorderMode.Smart}"/>
+                <controls:SegmentedControlItem
+                  Content="All"
+                  Value="{x:Static root:EventRecorderMode.All}"/>
+                <controls:SegmentedControlItem
+                  Content="Off"
+                  Value="{x:Static root:EventRecorderMode.Off}"/>
+              </controls:SegmentedControl>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Buffer capacity"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Maximum retained routed events"/>
+              </StackPanel>
+              <ComboBox
+                Classes="dev-inline-combo" Grid.Column="1"
+                MinWidth="160" HorizontalAlignment="Left"
+                ItemsSource="{Binding EventRecorderMaxCountOptions}"
+                SelectedItem="{Binding SelectedEventRecorderMaxCount, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="settings:SettingsViewModel+IntSettingOption">
+                    <TextBlock Text="{Binding DisplayName}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Memory budget"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Soft cap for estimated ring memory"/>
+              </StackPanel>
+              <ComboBox
+                Classes="dev-inline-combo" Grid.Column="1"
+                MinWidth="160" HorizontalAlignment="Left"
+                ItemsSource="{Binding EventRecorderMaxMemoryOptions}"
+                SelectedItem="{Binding SelectedEventRecorderMaxMemory, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="settings:SettingsViewModel+IntSettingOption">
+                    <TextBlock Text="{Binding DisplayName}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="High-frequency events"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Pointer move, enter, exit, and wheel"/>
+              </StackPanel>
+              <CheckBox
+                Grid.Column="1" VerticalAlignment="Center"
+                Content="Coalesce pointer move/hover/wheel in Smart mode"
+                IsChecked="{Binding EventRecorderCaptureHighFrequency, Mode=TwoWay}"/>
+            </Grid>
+          </Border>
+
+          <Border
+            Classes="dev-section" BorderThickness="0">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Timeline wheel"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Wheel zooms (Shift pans) or pans (Ctrl zooms)"
+                  TextWrapping="Wrap"/>
+              </StackPanel>
+              <controls:SegmentedControl
+                Grid.Column="1" VerticalAlignment="Center"
+                SelectedOption="{Binding TimelineWheelMode, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  Content="Zoom"
+                  Value="{x:Static root:TimelineWheelMode.Zoom}"/>
+                <controls:SegmentedControlItem
+                  Content="Pan"
+                  Value="{x:Static root:TimelineWheelMode.Pan}"/>
+              </controls:SegmentedControl>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
       <!--  Storage  -->
       <Border
         Background="{DynamicResource DevHeaderBrush}"
@@ -363,7 +502,7 @@
           <Border
             Classes="dev-section-header" Background="Transparent">
             <TextBlock
-              Classes="dev-label" Text="STORAGE"/>
+              Classes="dev-label" Text="Storage"/>
           </Border>
 
           <Border Classes="dev-section">

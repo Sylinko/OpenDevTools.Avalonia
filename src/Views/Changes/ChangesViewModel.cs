@@ -326,7 +326,7 @@ internal sealed class ChangeItemViewModel : ObservableObject
                 ? item.Context.DataContextTypeName
                 : item.RootElementDescription;
             var marker = item.Id == self.Id ? " (this)" : string.Empty;
-            sb.Append($"• Instance {i + 1} ({label}){marker}: {item.OldValueSummary} → {item.NewValueSummary}");
+            sb.Append($"- Instance {i + 1} ({label}){marker}: {item.OldValueSummary} → {item.NewValueSummary}");
         }
 
         return sb.ToString();

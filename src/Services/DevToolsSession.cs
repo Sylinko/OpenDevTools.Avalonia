@@ -4,6 +4,7 @@ using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Internals;
 using ClassicDiagnostics.Avalonia.Services.Changes;
+using ClassicDiagnostics.Avalonia.Services.Events;
 using ClassicDiagnostics.Avalonia.Services.SourceMapping;
 using ClassicDiagnostics.Avalonia.Views;
 
@@ -26,6 +27,7 @@ internal sealed class DevToolsSession : IDisposable
         ClockService = new ControllableClockService(realGlobalClock, registerAsGlobal: true);
         Settings = new DevToolsSettingsService(Options);
         RootRegistry = new DevToolsRootRegistry(Application);
+        EventRecorder = new EventFlightRecorderService(Settings, Options.EventRecorder, RootRegistry);
         PopupFreezeService = new PopupFreezeService(RootRegistry);
         SourceLocator = new CompositeSourceLocator([new XamlSourceInfoLocator(), new PdbTypeSourceLocator()]);
         ChangeLedger = new DevToolsChangeLedger(SourceLocator);
@@ -37,6 +39,7 @@ internal sealed class DevToolsSession : IDisposable
 
         _disposables.Add(PickerService);
         _disposables.Add(PopupFreezeService);
+        _disposables.Add(EventRecorder);
         _disposables.Add(RootRegistry);
         _disposables.Add(Settings);
         _disposables.Add(ClockService);
@@ -65,6 +68,8 @@ internal sealed class DevToolsSession : IDisposable
     public DevToolsSettingsService Settings { get; }
 
     public DevToolsRootRegistry RootRegistry { get; }
+
+    public EventFlightRecorderService EventRecorder { get; }
 
     public PopupFreezeService PopupFreezeService { get; }
 
@@ -97,6 +102,7 @@ internal sealed class DevToolsSession : IDisposable
 
         if (_window is { } existingWindow)
         {
+            EventRecorder.SetDevToolsWindowOpen(true);
             PickerService.IsHotKeysActive = true;
             existingWindow.Activate();
             PickerService.SelectInitialFocusIfEmpty();
@@ -112,6 +118,7 @@ internal sealed class DevToolsSession : IDisposable
         window.Closed += OnWindowClosed;
         _window = window;
 
+        EventRecorder.SetDevToolsWindowOpen(true);
         PickerService.IsHotKeysActive = true;
         PickerService.SelectInitialFocusIfEmpty();
         window.Show();
@@ -125,6 +132,7 @@ internal sealed class DevToolsSession : IDisposable
         }
 
         _isDisposed = true;
+        EventRecorder.SetDevToolsWindowOpen(false);
         PickerService.IsHotKeysActive = false;
         PickerService.IsPicking = false;
 
@@ -160,6 +168,7 @@ internal sealed class DevToolsSession : IDisposable
             if (ReferenceEquals(_window, window))
             {
                 _window = null;
+                EventRecorder.SetDevToolsWindowOpen(false);
                 PickerService.IsHotKeysActive = false;
                 PickerService.IsPicking = false;
             }

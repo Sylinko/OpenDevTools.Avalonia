@@ -1,0 +1,696 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Events.EventsView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:events="using:ClassicDiagnostics.Avalonia.Views.Events" xmlns:root="using:ClassicDiagnostics.Avalonia"
+  xmlns:timeline="using:ClassicDiagnostics.Avalonia.Controls.Timeline" x:DataType="events:EventsViewModel">
+
+  <Grid RowDefinitions="Auto,Auto,*">
+    <!--  Row 0: 32px Toolbar  -->
+    <Border
+      Classes="dev-pane-header" Grid.Row="0"
+      Height="32" Padding="4,0,8,0">
+      <DockPanel LastChildFill="True">
+        <StackPanel
+          DockPanel.Dock="Right" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="6">
+          <TextBlock
+            Classes="muted" VerticalAlignment="Center"
+            controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="11"
+            Text="{Binding TelemetrySummaryText}"
+            TextTrimming="CharacterEllipsis"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding CopyFilteredForAiCommand}"
+            ToolTip.Tip="Copy filtered events as neutral Markdown for AI or notes">
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                Kind="{Binding CopyButtonIconKind}"
+                Size="12"/>
+              <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding CopyButtonLabel}"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel
+          DockPanel.Dock="Left" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="5">
+          <StackPanel
+            Orientation="Horizontal" Spacing="2">
+            <Button
+              Classes="dev-icon-btn dev-record-btn" Width="24"
+              Height="24"
+              Classes.recording="{Binding IsActivelyRecording}"
+              Command="{Binding TogglePauseCommand}"
+              ToolTip.Tip="{Binding PauseToolTip}">
+              <Panel
+                Width="14" Height="14">
+                <Ellipse
+                  Classes="record-ring" Width="14"
+                  Height="14" StrokeThickness="1.6"/>
+                <Border
+                  Classes="record-stop" Width="5.5"
+                  Height="5.5" HorizontalAlignment="Center"
+                  VerticalAlignment="Center" CornerRadius="1.5"
+                  IsVisible="{Binding IsActivelyRecording}"/>
+                <Ellipse
+                  Classes="record-dot" Width="6"
+                  Height="6" HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  IsVisible="{Binding !IsActivelyRecording}"/>
+              </Panel>
+            </Button>
+
+            <Button
+              Classes="dev-icon-btn" Width="24"
+              Height="24"
+              Command="{Binding ClearCommand}"
+              ToolTip.Tip="Clear recorded events">
+              <controls:DevIcon
+                Kind="Trash" Size="13"/>
+            </Button>
+          </StackPanel>
+
+          <controls:SegmentedControl SelectedOption="{Binding RecorderMode, Mode=TwoWay}">
+            <controls:SegmentedControlItem
+              ToolTip.Tip="Always-on recording with high-frequency coalescing"
+              Value="{x:Static root:EventRecorderMode.Smart}">
+              <TextBlock Text="Smart"/>
+            </controls:SegmentedControlItem>
+            <controls:SegmentedControlItem
+              ToolTip.Tip="Record every routed event without coalescing"
+              Value="{x:Static root:EventRecorderMode.All}">
+              <TextBlock Text="All"/>
+            </controls:SegmentedControlItem>
+            <controls:SegmentedControlItem
+              ToolTip.Tip="Disable recording and unsubscribe from all events"
+              Value="{x:Static root:EventRecorderMode.Off}">
+              <TextBlock Text="Off"/>
+            </controls:SegmentedControlItem>
+          </controls:SegmentedControl>
+
+          <controls:FilterTextBox
+            Width="245" PlaceholderText="Filter events, source, payload..."
+            Text="{Binding Filter.FilterText, Mode=TwoWay}"
+            UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
+            UseRegexFilter="{Binding Filter.UseRegex}"
+            UseWholeWordFilter="{Binding Filter.UseWholeWord}"/>
+
+          <Button
+            Classes="dev-icon-btn" Width="24"
+            Height="24"
+            Classes.active="{Binding HasActiveFilterOptions}"
+            ToolTip.Tip="Category and condition filters">
+            <controls:DevIcon
+              Kind="Sliders" Size="14"/>
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                <MenuItem
+                  Header="Input"
+                  IsChecked="{Binding ShowInput, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Focus"
+                  IsChecked="{Binding ShowFocus, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Control"
+                  IsChecked="{Binding ShowControl, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Layout"
+                  IsChecked="{Binding ShowLayout, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Lifecycle"
+                  IsChecked="{Binding ShowLifecycle, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Other"
+                  IsChecked="{Binding ShowOther, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <Separator/>
+                <MenuItem
+                  Header="Handled only"
+                  IsChecked="{Binding HandledOnly, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Unhandled only"
+                  IsChecked="{Binding UnhandledOnly, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Slow only (≥ 2 ms)"
+                  IsChecked="{Binding SlowOnly, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Hide coalesced high-frequency"
+                  IsChecked="{Binding HideCoalescedHighFrequency, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <Separator/>
+                <MenuItem
+                  Command="{Binding ResetFiltersCommand}"
+                  Header="Reset filters">
+                  <MenuItem.Icon>
+                    <controls:DevIcon
+                      Kind="Reset" Size="12"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
+
+          <!--  Dismissible Pinned Target Chip  -->
+          <Border
+            Padding="5,1,2,1" VerticalAlignment="Center"
+            Background="{DynamicResource DevAccentTintBrush}"
+            BorderBrush="{DynamicResource DevSelectionBorderBrush}"
+            BorderThickness="1" CornerRadius="4"
+            IsVisible="{Binding HasPinnedTarget}">
+            <StackPanel
+              Orientation="Horizontal" Spacing="3">
+              <controls:DevIcon
+                Foreground="{DynamicResource DevAccentBrush}"
+                Kind="Target" Size="11"/>
+              <TextBlock
+                MaxWidth="150" VerticalAlignment="Center"
+                FontSize="10.5"
+                Foreground="{DynamicResource DevAccentBrush}"
+                Text="{Binding PinnedTargetLabel}"
+                TextTrimming="CharacterEllipsis"/>
+              <Button
+                Classes="dev-icon-btn" Width="16"
+                Height="16"
+                Command="{Binding ClearPinnedTargetCommand}"
+                ToolTip.Tip="Clear target filter">
+                <controls:DevIcon
+                  Kind="Close" Size="10"/>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <!--  Dismissible Timeline Brush Range Chip  -->
+          <Border
+            Padding="5,1,2,1" VerticalAlignment="Center"
+            Background="{DynamicResource DevAccentTintBrush}"
+            BorderBrush="{DynamicResource DevSelectionBorderBrush}"
+            BorderThickness="1" CornerRadius="4"
+            IsVisible="{Binding HasTimeRange}">
+            <StackPanel
+              Orientation="Horizontal" Spacing="2">
+              <controls:DevIcon
+                Foreground="{DynamicResource DevAccentBrush}"
+                Kind="Clock" Size="11"/>
+              <TextBlock
+                Margin="1,0,2,0" VerticalAlignment="Center"
+                FontSize="10.5"
+                Foreground="{DynamicResource DevAccentBrush}"
+                Text="{Binding TimeRangeLabel}"/>
+              <Button
+                Classes="dev-icon-btn" Width="16"
+                Height="16"
+                Command="{Binding ZoomToSelectionCommand}"
+                ToolTip.Tip="Zoom timeline to selected range">
+                <controls:DevIcon
+                  Kind="Search" Size="10"/>
+              </Button>
+              <Button
+                Classes="dev-icon-btn" Width="16"
+                Height="16"
+                Command="{Binding ClearTimeRangeCommand}"
+                ToolTip.Tip="Clear timeline range selection">
+                <controls:DevIcon
+                  Kind="Close" Size="10"/>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <!--  Dismissible Timeline Zoom Chip  -->
+          <Border
+            Padding="5,1,2,1" VerticalAlignment="Center"
+            Background="{DynamicResource DevWarnTintBrush}"
+            BorderBrush="{DynamicResource DevWarnBorderBrush}"
+            BorderThickness="1" CornerRadius="4"
+            IsVisible="{Binding IsZoomed}">
+            <StackPanel
+              Orientation="Horizontal" Spacing="3">
+              <controls:DevIcon
+                Foreground="{DynamicResource DevWarnBrush}"
+                Kind="Search" Size="11"/>
+              <TextBlock
+                VerticalAlignment="Center" FontSize="10.5"
+                Foreground="{DynamicResource DevWarnBrush}"
+                Text="{Binding ZoomWindowLabel}"/>
+              <Button
+                Classes="dev-icon-btn" Width="16"
+                Height="16"
+                Command="{Binding ResetZoomCommand}"
+                ToolTip.Tip="Reset timeline zoom (Esc or double-click ruler)">
+                <controls:DevIcon
+                  Kind="Close" Size="10"/>
+              </Button>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <Panel/>
+      </DockPanel>
+    </Border>
+
+    <!--  Row 1: Reusable Multi-Lane Interactive Timeline Strip  -->
+    <Border
+      Grid.Row="1"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="0,0,0,1">
+      <timeline:TimelineStripControl
+        x:Name="Timeline" Height="98"
+        DomainEndTicks="{Binding TimelineDomainEndTicks}"
+        DomainStartTicks="{Binding TimelineDomainStartTicks}"
+        Lanes="{Binding TimelineLanes}"
+        Markers="{Binding TimelineMarkers}"
+        SelectedMarkerTag="{Binding SelectedTimelineMarkerTag, Mode=TwoWay}"
+        SelectedRange="{Binding SelectedTimeRange, Mode=TwoWay}"
+        ViewportRange="{Binding ViewportRange, Mode=TwoWay}"
+        WheelMode="{Binding TimelineWheelMode}"/>
+    </Border>
+
+    <!--  Row 2: Virtualized Event List + Route Waterfall Inspector  -->
+    <Grid
+      Grid.Row="2" ColumnDefinitions="*,Auto,380">
+      <Grid
+        Grid.Column="0" RowDefinitions="Auto,*">
+        <!--  Column Header  -->
+        <Border
+          Classes="dev-event-header" Grid.Row="0"
+          Padding="6,0"
+          Background="{DynamicResource DevHeaderBrush}"
+          BorderBrush="{DynamicResource DevBorderBrush}"
+          BorderThickness="0,0,0,1">
+          <Border.ContextFlyout>
+            <MenuFlyout>
+              <MenuItem
+                Header="Show Source"
+                IsChecked="{Binding ShowSourceColumn, Mode=TwoWay}"
+                StaysOpenOnClick="True" ToggleType="CheckBox"/>
+              <MenuItem
+                Header="Show Handled By"
+                IsChecked="{Binding ShowHandledByColumn, Mode=TwoWay}"
+                StaysOpenOnClick="True" ToggleType="CheckBox"/>
+              <MenuItem
+                Header="Show Payload"
+                IsChecked="{Binding ShowPayloadColumn, Mode=TwoWay}"
+                StaysOpenOnClick="True" ToggleType="CheckBox"/>
+              <Separator/>
+              <MenuItem
+                Command="{Binding ResetSortCommand}"
+                Header="Reset Sort">
+                <MenuItem.Icon>
+                  <controls:DevIcon
+                    Kind="Reset" Size="12"/>
+                </MenuItem.Icon>
+              </MenuItem>
+              <MenuItem
+                Command="{Binding ResetColumnWidthsCommand}"
+                Header="Reset Column Widths">
+                <MenuItem.Icon>
+                  <controls:DevIcon
+                    Kind="Reset" Size="12"/>
+                </MenuItem.Icon>
+              </MenuItem>
+            </MenuFlyout>
+          </Border.ContextFlyout>
+          <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+            <!--  TIME  -->
+            <Grid
+              Grid.Column="0"
+              Width="{Binding TimeColumnWidth}">
+              <Button
+                Classes="dev-col-header"
+                Classes.sorted="{Binding IsTimeSorted}"
+                Command="{Binding ToggleSortCommand}"
+                CommandParameter="{x:Static events:EventsSortColumn.Time}"
+                ToolTip.Tip="Sort by start time">
+                <Grid
+                  ColumnDefinitions="*,Auto" ColumnSpacing="3">
+                  <TextBlock
+                    Classes="dev-label" Grid.Column="0"
+                    VerticalAlignment="Center" Text="Time"
+                    TextTrimming="CharacterEllipsis"/>
+                  <controls:DevIcon
+                    Grid.Column="1" VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevAccentBrush}"
+                    IsVisible="{Binding IsTimeSorted}"
+                    Kind="{Binding SortIconKind}"
+                    Size="10"/>
+                </Grid>
+              </Button>
+              <Border
+                Classes="dev-header-resizer" HorizontalAlignment="Right"
+                PointerCaptureLost="OnColumnResizerPointerCaptureLost" PointerMoved="OnColumnResizerPointerMoved"
+                PointerPressed="OnColumnResizerPointerPressed" PointerReleased="OnColumnResizerPointerReleased"
+                Tag="Time" ToolTip.Tip="Drag to resize (double-click to reset)">
+                <Border Classes="dev-header-resizer-line"/>
+              </Border>
+            </Grid>
+
+            <!--  EVENT  -->
+            <Grid
+              Grid.Column="1"
+              Width="{Binding EventColumnWidth}">
+              <Button
+                Classes="dev-col-header"
+                Classes.sorted="{Binding IsEventSorted}"
+                Command="{Binding ToggleSortCommand}"
+                CommandParameter="{x:Static events:EventsSortColumn.Event}"
+                ToolTip.Tip="Sort by event name">
+                <Grid
+                  ColumnDefinitions="*,Auto" ColumnSpacing="3">
+                  <TextBlock
+                    Classes="dev-label" Grid.Column="0"
+                    VerticalAlignment="Center" Text="Event"
+                    TextTrimming="CharacterEllipsis"/>
+                  <controls:DevIcon
+                    Grid.Column="1" VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevAccentBrush}"
+                    IsVisible="{Binding IsEventSorted}"
+                    Kind="{Binding SortIconKind}"
+                    Size="10"/>
+                </Grid>
+              </Button>
+              <Border
+                Classes="dev-header-resizer" HorizontalAlignment="Right"
+                PointerCaptureLost="OnColumnResizerPointerCaptureLost" PointerMoved="OnColumnResizerPointerMoved"
+                PointerPressed="OnColumnResizerPointerPressed" PointerReleased="OnColumnResizerPointerReleased"
+                Tag="Event" ToolTip.Tip="Drag to resize (double-click to reset)">
+                <Border Classes="dev-header-resizer-line"/>
+              </Border>
+            </Grid>
+
+            <!--  SOURCE  -->
+            <Grid
+              Grid.Column="2"
+              Width="{Binding SourceColumnWidth}"
+              IsVisible="{Binding ShowSourceColumn}">
+              <Button
+                Classes="dev-col-header"
+                Classes.sorted="{Binding IsSourceSorted}"
+                Command="{Binding ToggleSortCommand}"
+                CommandParameter="{x:Static events:EventsSortColumn.Source}"
+                ToolTip.Tip="Sort by source element">
+                <Grid
+                  ColumnDefinitions="*,Auto" ColumnSpacing="3">
+                  <TextBlock
+                    Classes="dev-label" Grid.Column="0"
+                    VerticalAlignment="Center" Text="Source"
+                    TextTrimming="CharacterEllipsis"/>
+                  <controls:DevIcon
+                    Grid.Column="1" VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevAccentBrush}"
+                    IsVisible="{Binding IsSourceSorted}"
+                    Kind="{Binding SortIconKind}"
+                    Size="10"/>
+                </Grid>
+              </Button>
+              <Border
+                Classes="dev-header-resizer" HorizontalAlignment="Right"
+                PointerCaptureLost="OnColumnResizerPointerCaptureLost" PointerMoved="OnColumnResizerPointerMoved"
+                PointerPressed="OnColumnResizerPointerPressed" PointerReleased="OnColumnResizerPointerReleased"
+                Tag="Source" ToolTip.Tip="Drag to resize (double-click to reset)">
+                <Border Classes="dev-header-resizer-line"/>
+              </Border>
+            </Grid>
+
+            <!--  HANDLED BY  -->
+            <Grid
+              Grid.Column="3"
+              Width="{Binding HandledByColumnWidth}"
+              IsVisible="{Binding ShowHandledByColumn}">
+              <Button
+                Classes="dev-col-header"
+                Classes.sorted="{Binding IsHandledBySorted}"
+                Command="{Binding ToggleSortCommand}"
+                CommandParameter="{x:Static events:EventsSortColumn.HandledBy}"
+                ToolTip.Tip="Sort by handler">
+                <Grid
+                  ColumnDefinitions="*,Auto" ColumnSpacing="3">
+                  <TextBlock
+                    Classes="dev-label" Grid.Column="0"
+                    VerticalAlignment="Center" Text="Handled By"
+                    TextTrimming="CharacterEllipsis"/>
+                  <controls:DevIcon
+                    Grid.Column="1" VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevAccentBrush}"
+                    IsVisible="{Binding IsHandledBySorted}"
+                    Kind="{Binding SortIconKind}"
+                    Size="10"/>
+                </Grid>
+              </Button>
+              <Border
+                Classes="dev-header-resizer" HorizontalAlignment="Right"
+                PointerCaptureLost="OnColumnResizerPointerCaptureLost" PointerMoved="OnColumnResizerPointerMoved"
+                PointerPressed="OnColumnResizerPointerPressed" PointerReleased="OnColumnResizerPointerReleased"
+                Tag="HandledBy" ToolTip.Tip="Drag to resize (double-click to reset)">
+                <Border Classes="dev-header-resizer-line"/>
+              </Border>
+            </Grid>
+
+            <!--  PAYLOAD  -->
+            <Border
+              Grid.Column="4" Padding="0,0,6,0"
+              IsVisible="{Binding ShowPayloadColumn}">
+              <TextBlock
+                Classes="dev-label" VerticalAlignment="Center"
+                Text="Payload" TextTrimming="CharacterEllipsis"/>
+            </Border>
+
+            <!--  DUR  -->
+            <Grid
+              Grid.Column="5"
+              Width="{Binding DurationColumnWidth}">
+              <Button
+                Classes="dev-col-header" Padding="6,0,0,0"
+                HorizontalContentAlignment="Left"
+                Classes.sorted="{Binding IsDurationSorted}"
+                Command="{Binding ToggleSortCommand}"
+                CommandParameter="{x:Static events:EventsSortColumn.Duration}"
+                ToolTip.Tip="Sort by duration">
+                <Grid
+                  ColumnDefinitions="*,Auto" ColumnSpacing="3">
+                  <TextBlock
+                    Classes="dev-label" Grid.Column="0"
+                    VerticalAlignment="Center" Text="Dur"
+                    TextTrimming="CharacterEllipsis"/>
+                  <controls:DevIcon
+                    Grid.Column="1" VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevAccentBrush}"
+                    IsVisible="{Binding IsDurationSorted}"
+                    Kind="{Binding SortIconKind}"
+                    Size="10"/>
+                </Grid>
+              </Button>
+              <Border
+                Classes="dev-header-resizer" HorizontalAlignment="Left"
+                PointerCaptureLost="OnColumnResizerPointerCaptureLost" PointerMoved="OnColumnResizerPointerMoved"
+                PointerPressed="OnColumnResizerPointerPressed" PointerReleased="OnColumnResizerPointerReleased"
+                Tag="Duration" ToolTip.Tip="Drag to resize (double-click to reset)">
+                <Border Classes="dev-header-resizer-line"/>
+              </Border>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <!--  Virtualized Event List  -->
+        <Panel Grid.Row="1">
+          <ListBox
+            x:Name="EventsList" Classes="dev-event-list"
+            ItemsSource="{Binding FilteredEvents}"
+            SelectedItem="{Binding SelectedEvent, Mode=TwoWay}">
+            <ListBox.ContextFlyout>
+              <MenuFlyout>
+                <MenuItem
+                  Command="{Binding LocateRowSourceCommand}"
+                  Header="Locate Source">
+                  <MenuItem.Icon>
+                    <controls:DevIcon
+                      Kind="Target" Size="12"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem
+                  Command="{Binding LocateRowHandlerCommand}"
+                  Header="Locate Handler">
+                  <MenuItem.Icon>
+                    <controls:DevIcon
+                      Kind="Target" Size="12"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem
+                  Command="{Binding FilterByRowEventCommand}"
+                  Header="Filter by Event"/>
+                <MenuItem
+                  Command="{Binding FilterByRowSourceCommand}"
+                  Header="Filter by Source"/>
+                <Separator/>
+                <MenuItem
+                  Command="{Binding CopyRowForAiCommand}"
+                  Header="Copy Event for AI">
+                  <MenuItem.Icon>
+                    <controls:DevIcon
+                      Kind="Copy" Size="12"/>
+                  </MenuItem.Icon>
+                </MenuItem>
+              </MenuFlyout>
+            </ListBox.ContextFlyout>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="events:RecordedEventRowViewModel">
+                <Border
+                  Classes="dev-event-row"
+                  Classes.alt-row="{Binding IsAlternateRow}">
+                  <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
+                    <Border
+                      Grid.Column="0"
+                      Width="{Binding $parent[events:EventsView].ViewModel?.TimeColumnWidth, FallbackValue=64}"
+                      Padding="0,0,6,0">
+                      <TextBlock
+                        Classes="muted dev-event-mono" VerticalAlignment="Center"
+                        FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                        Text="{Binding RelativeTimeText}"/>
+                    </Border>
+
+                    <Border
+                      Grid.Column="1"
+                      Width="{Binding $parent[events:EventsView].ViewModel?.EventColumnWidth, FallbackValue=160}"
+                      Padding="0,0,6,0">
+                      <DockPanel
+                        VerticalAlignment="Center" ClipToBounds="True"
+                        LastChildFill="True">
+                        <Ellipse
+                          DockPanel.Dock="Left" Width="6"
+                          Height="6" Margin="0,0,5,0"
+                          VerticalAlignment="Center"
+                          Fill="{Binding CategoryBrush}"/>
+                        <Border
+                          Classes="dev-badge accent" DockPanel.Dock="Right"
+                          Margin="4,0,0,0"
+                          IsVisible="{Binding IsCoalesced}">
+                          <TextBlock Text="{Binding RepeatBadgeText}"/>
+                        </Border>
+                        <TextBlock
+                          Classes="dev-event-name" VerticalAlignment="Center"
+                          controls:ToolTipAssist.ShowWhenTrimmed="True" FontWeight="Medium"
+                          Text="{Binding EventName}"
+                          TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
+                    </Border>
+
+                    <Border
+                      Grid.Column="2"
+                      Width="{Binding $parent[events:EventsView].ViewModel?.SourceColumnWidth, FallbackValue=138}"
+                      Padding="0,0,6,0"
+                      IsVisible="{Binding $parent[events:EventsView].ViewModel?.ShowSourceColumn, FallbackValue=True}">
+                      <TextBlock
+                        Classes="dev-event-cell" VerticalAlignment="Center"
+                        controls:ToolTipAssist.ShowWhenTrimmed="True"
+                        Foreground="{DynamicResource SyntaxTypeBrush}"
+                        Text="{Binding SourceText}"
+                        TextTrimming="CharacterEllipsis"/>
+                    </Border>
+
+                    <Border
+                      Grid.Column="3"
+                      Width="{Binding $parent[events:EventsView].ViewModel?.HandledByColumnWidth, FallbackValue=124}"
+                      Padding="0,0,6,0"
+                      IsVisible="{Binding $parent[events:EventsView].ViewModel?.ShowHandledByColumn, FallbackValue=True}">
+                      <DockPanel
+                        VerticalAlignment="Center" ClipToBounds="True"
+                        LastChildFill="True">
+                        <TextBlock
+                          Classes="dev-event-cell" VerticalAlignment="Center"
+                          controls:ToolTipAssist.ShowWhenTrimmed="True" FontWeight="SemiBold"
+                          Foreground="{DynamicResource DevWarnBrush}"
+                          IsVisible="{Binding HasHandledBy}"
+                          Text="{Binding HandledByText}"
+                          TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
+                    </Border>
+
+                    <Border
+                      Grid.Column="4" Padding="0,0,6,0"
+                      IsVisible="{Binding $parent[events:EventsView].ViewModel?.ShowPayloadColumn, FallbackValue=True}">
+                      <DockPanel
+                        VerticalAlignment="Center" ClipToBounds="True"
+                        LastChildFill="True">
+                        <Border
+                          Classes="dev-badge" DockPanel.Dock="Right"
+                          Margin="4,0,0,0"
+                          ToolTip.Tip="{Binding RoutesToolTip}">
+                          <TextBlock Text="{Binding RoutesBadgeText}"/>
+                        </Border>
+                        <TextBlock
+                          Classes="muted dev-event-mono" VerticalAlignment="Center"
+                          controls:ToolTipAssist.ShowWhenTrimmed="True" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                          Text="{Binding PayloadSummary}"
+                          TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
+                    </Border>
+
+                    <Border
+                      Grid.Column="5"
+                      Width="{Binding $parent[events:EventsView].ViewModel?.DurationColumnWidth, FallbackValue=64}"
+                      Padding="6,0,0,0">
+                      <TextBlock
+                        Classes="dev-event-mono" VerticalAlignment="Center"
+                        Classes.slow="{Binding IsSlow}"
+                        FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                        Foreground="{DynamicResource DevMutedTextBrush}"
+                        Text="{Binding DurationText}"
+                        TextAlignment="Right"
+                        ToolTip.Tip="{Binding DurationToolTip}"/>
+                    </Border>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+            <ListBox.Styles>
+              <Style Selector="TextBlock.slow">
+                <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Style>
+            </ListBox.Styles>
+          </ListBox>
+
+          <!--  Empty State Overlay  -->
+          <StackPanel
+            MaxWidth="340" HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            IsVisible="{Binding !HasAnyEvents}"
+            Spacing="5">
+            <controls:DevIcon
+              HorizontalAlignment="Center"
+              Foreground="{DynamicResource DevMutedTextBrush}"
+              Kind="Events" Opacity="0.6"
+              Size="26"/>
+            <TextBlock
+              HorizontalAlignment="Center" FontSize="12.5"
+              FontWeight="SemiBold"
+              Text="{Binding EmptyStateTitle}"/>
+            <TextBlock
+              Classes="muted" HorizontalAlignment="Center"
+              FontSize="11"
+              Text="{Binding EmptyStateDescription}"
+              TextAlignment="Center" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Panel>
+      </Grid>
+
+      <GridSplitter
+        Classes="dev-splitter" Grid.Column="1"
+        ResizeDirection="Columns"/>
+
+      <events:EventWaterfallView
+        Grid.Column="2"
+        DataContext="{Binding Waterfall}"/>
+    </Grid>
+  </Grid>
+</UserControl>

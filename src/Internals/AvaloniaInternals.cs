@@ -1,8 +1,12 @@
+using System.Collections;
 using System.Collections.Specialized;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Avalonia.Animation;
 using Avalonia.Collections;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using ClassicDiagnostics.Avalonia.Common;
 
@@ -14,6 +18,14 @@ namespace ClassicDiagnostics.Avalonia.Internals;
 /// </summary>
 internal static class AvaloniaInternals
 {
+    private const int DevToolsWalkFastPathLimit = 16;
+
+    private static readonly ConditionalWeakTable<object, object> KnownHostObjects = new();
+    private static readonly object HostMarker = new();
+
+    private static readonly FieldInfo? InteractiveEventHandlersField =
+        typeof(Interactive).GetField("_eventHandlers", BindingFlags.Instance | BindingFlags.NonPublic);
+
     public static IInputManager? GetInputManager()
     {
         return AvaloniaLocator.Current.GetService<IInputManager>();
@@ -138,16 +150,110 @@ internal static class AvaloniaInternals
         return new ActionDisposable(() => source.CollectionChanged -= handler);
     }
 
+    public static bool? HasInstanceEventHandler(Interactive target, RoutedEvent routedEvent)
+    {
+        if (InteractiveEventHandlersField is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return InteractiveEventHandlersField.GetValue(target) switch
+            {
+                null => false,
+                IDictionary dict => dict.Contains(routedEvent),
+                _ => null,
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Returns <c>true</c> if <paramref name="obj"/> currently belongs to a host (non-DevTools) top-level,
+    /// or previously did before detaching (e.g. during <c>Control.Unloaded</c> or post-detach events).
+    /// DevTools controls and never-attached objects always return <c>false</c>.
+    /// </summary>
+    public static bool IsHostEventTarget(object? obj)
+    {
+        if (obj is null || obj is IDevToolsRoot)
+        {
+            return false;
+        }
+
+        if (TryResolveLiveRootTopLevel(obj, out var rootTopLevel))
+        {
+            if (rootTopLevel is IDevToolsRoot)
+            {
+                return false;
+            }
+
+            if (rootTopLevel is not null)
+            {
+                if (!KnownHostObjects.TryGetValue(obj, out _))
+                {
+                    KnownHostObjects.AddOrUpdate(obj, HostMarker);
+                }
+
+                return true;
+            }
+        }
+
+        // Detached fallback: only elements previously observed under a host TopLevel are accepted.
+        return KnownHostObjects.TryGetValue(obj, out _);
+    }
+
     public static bool DoesBelongToDevTools(object? obj)
     {
-        var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        var current = obj;
-
-        while (current is not null && visited.Add(current))
+        if (obj is null)
         {
+            return false;
+        }
+
+        if (obj is IDevToolsRoot)
+        {
+            return true;
+        }
+
+        return TryResolveLiveRootTopLevel(obj, out var rootTopLevel) && rootTopLevel is IDevToolsRoot;
+    }
+
+    private static bool TryResolveLiveRootTopLevel(object obj, out TopLevel? rootTopLevel)
+    {
+        rootTopLevel = null;
+        if (obj is Visual initialVisual && TopLevel.GetTopLevel(initialVisual) is { } initialTopLevel)
+        {
+            if (initialTopLevel is not PopupRoot)
+            {
+                rootTopLevel = initialTopLevel;
+                return true;
+            }
+        }
+
+        HashSet<object>? visited = null;
+        var current = obj;
+        var steps = 0;
+
+        while (current is not null)
+        {
+            if (steps >= DevToolsWalkFastPathLimit)
+            {
+                visited ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
+                if (!visited.Add(current))
+                {
+                    return false;
+                }
+            }
+
+            steps++;
+
             switch (current)
             {
-                case IDevToolsRoot:
+                case IDevToolsRoot devToolsRoot:
+                    rootTopLevel = devToolsRoot as TopLevel;
                     return true;
                 case PopupRoot popupRoot:
                     current = popupRoot.Parent ?? GetPopupParentTopLevel(popupRoot);
@@ -155,8 +261,9 @@ internal static class AvaloniaInternals
                 case Visual visual:
                     if (TopLevel.GetTopLevel(visual) is { } topLevel && !ReferenceEquals(topLevel, visual))
                     {
-                        if (topLevel is IDevToolsRoot)
+                        if (topLevel is not PopupRoot)
                         {
+                            rootTopLevel = topLevel;
                             return true;
                         }
 

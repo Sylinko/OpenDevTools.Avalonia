@@ -31,6 +31,26 @@ internal sealed class DevToolsSettingsData
     public string? CustomEditorArguments { get; set; }
 
     public string? CustomEditorUrlTemplate { get; set; }
+
+    public EventRecorderMode? EventRecorderMode { get; set; }
+
+    public int? EventRecorderMaxCount { get; set; }
+
+    public int? EventRecorderMaxMemoryMegabytes { get; set; }
+
+    public bool? EventRecorderCaptureHighFrequency { get; set; }
+
+    public TimelineWheelMode? TimelineWheelMode { get; set; }
+
+    public double? EventTimeColumnWidth { get; set; }
+
+    public double? EventNameColumnWidth { get; set; }
+
+    public double? EventSourceColumnWidth { get; set; }
+
+    public double? EventHandledByColumnWidth { get; set; }
+
+    public double? EventDurationColumnWidth { get; set; }
 }
 
 [JsonSourceGenerationOptions(

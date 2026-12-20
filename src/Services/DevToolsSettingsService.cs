@@ -5,11 +5,17 @@ using System.Text.Json;
 using ClassicDiagnostics.Avalonia.Common;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Inspection.Trees;
+using ClassicDiagnostics.Avalonia.Views.Events;
 
 namespace ClassicDiagnostics.Avalonia.Services;
 
 internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 {
+    public const int MinEventRecorderMaxCount = 100;
+    public const int MaxEventRecorderMaxCount = 200_000;
+    public const int MinEventRecorderMaxMemoryMegabytes = 0;
+    public const int MaxEventRecorderMaxMemoryMegabytes = 512;
+
     private const string DefaultFolderName = "ClassicDiagnostics.Avalonia";
     private const string GlobalSettingsFileName = "settings.json";
     private const int MaxSanitizedProfileLength = 40;
@@ -150,6 +156,113 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         get;
         set => SetSetting(ref field, value);
     } = "vscode://file/{file}:{line}:{column}";
+
+    public EventRecorderMode EventRecorderMode
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = EventRecorderMode.Smart;
+
+    public int EventRecorderMaxCount
+    {
+        get;
+        set
+        {
+            var clamped = Math.Clamp(value, MinEventRecorderMaxCount, MaxEventRecorderMaxCount);
+            if (field == clamped)
+            {
+                return;
+            }
+
+            field = clamped;
+            RaisePropertyChanged();
+            MarkSettingChanged();
+        }
+    } = 10_000;
+
+    public int EventRecorderMaxMemoryMegabytes
+    {
+        get;
+        set
+        {
+            var clamped = Math.Clamp(value, MinEventRecorderMaxMemoryMegabytes, MaxEventRecorderMaxMemoryMegabytes);
+            if (field == clamped)
+            {
+                return;
+            }
+
+            field = clamped;
+            RaisePropertyChanged();
+            MarkSettingChanged();
+        }
+    } = 16;
+
+    public bool EventRecorderCaptureHighFrequency
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = true;
+
+    public TimelineWheelMode TimelineWheelMode
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = TimelineWheelMode.Zoom;
+
+    public double EventTimeColumnWidth
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            EventsViewModel.DefaultTimeColumnWidth,
+            EventsViewModel.MinTimeColumnWidth,
+            EventsViewModel.MaxTimeColumnWidth);
+    } = EventsViewModel.DefaultTimeColumnWidth;
+
+    public double EventNameColumnWidth
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            EventsViewModel.DefaultEventColumnWidth,
+            EventsViewModel.MinEventColumnWidth,
+            EventsViewModel.MaxEventColumnWidth);
+    } = EventsViewModel.DefaultEventColumnWidth;
+
+    public double EventSourceColumnWidth
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            EventsViewModel.DefaultSourceColumnWidth,
+            EventsViewModel.MinSourceColumnWidth,
+            EventsViewModel.MaxSourceColumnWidth);
+    } = EventsViewModel.DefaultSourceColumnWidth;
+
+    public double EventHandledByColumnWidth
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            EventsViewModel.DefaultHandledByColumnWidth,
+            EventsViewModel.MinHandledByColumnWidth,
+            EventsViewModel.MaxHandledByColumnWidth);
+    } = EventsViewModel.DefaultHandledByColumnWidth;
+
+    public double EventDurationColumnWidth
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            EventsViewModel.DefaultDurationColumnWidth,
+            EventsViewModel.MinDurationColumnWidth,
+            EventsViewModel.MaxDurationColumnWidth);
+    } = EventsViewModel.DefaultDurationColumnWidth;
 
     public string? StorageWarning
     {
@@ -347,6 +460,21 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         CustomEditorCommand = string.Empty;
         CustomEditorArguments = "{file}:{line}:{column}";
         CustomEditorUrlTemplate = "vscode://file/{file}:{line}:{column}";
+        EventRecorderMode = Enum.IsDefined(_options.EventRecorder.InitialMode)
+            ? _options.EventRecorder.InitialMode
+            : EventRecorderMode.Smart;
+        EventRecorderMaxCount = Math.Clamp(_options.EventRecorder.MaxEventCount, MinEventRecorderMaxCount, MaxEventRecorderMaxCount);
+        EventRecorderMaxMemoryMegabytes = Math.Clamp(
+            _options.EventRecorder.MaxMemoryMegabytes,
+            MinEventRecorderMaxMemoryMegabytes,
+            MaxEventRecorderMaxMemoryMegabytes);
+        EventRecorderCaptureHighFrequency = _options.EventRecorder.CaptureHighFrequencyInSmartMode;
+        TimelineWheelMode = TimelineWheelMode.Zoom;
+        EventTimeColumnWidth = EventsViewModel.DefaultTimeColumnWidth;
+        EventNameColumnWidth = EventsViewModel.DefaultEventColumnWidth;
+        EventSourceColumnWidth = EventsViewModel.DefaultSourceColumnWidth;
+        EventHandledByColumnWidth = EventsViewModel.DefaultHandledByColumnWidth;
+        EventDurationColumnWidth = EventsViewModel.DefaultDurationColumnWidth;
     }
 
     private void ApplyPersistedData(DevToolsSettingsData data)
@@ -410,6 +538,75 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         {
             CustomEditorUrlTemplate = customUrlTemplate;
         }
+
+        if (data.EventRecorderMode is { } recorderMode && Enum.IsDefined(recorderMode))
+        {
+            EventRecorderMode = recorderMode;
+        }
+
+        if (data.EventRecorderMaxCount is { } recorderMaxCount)
+        {
+            EventRecorderMaxCount = recorderMaxCount;
+        }
+
+        if (data.EventRecorderMaxMemoryMegabytes is { } recorderMaxMemory)
+        {
+            EventRecorderMaxMemoryMegabytes = recorderMaxMemory;
+        }
+
+        if (data.EventRecorderCaptureHighFrequency is { } captureHighFrequency)
+        {
+            EventRecorderCaptureHighFrequency = captureHighFrequency;
+        }
+
+        if (data.TimelineWheelMode is { } timelineWheelMode && Enum.IsDefined(timelineWheelMode))
+        {
+            TimelineWheelMode = timelineWheelMode;
+        }
+
+        if (data.EventTimeColumnWidth is { } eventTimeWidth)
+        {
+            EventTimeColumnWidth = eventTimeWidth;
+        }
+
+        if (data.EventNameColumnWidth is { } eventNameWidth)
+        {
+            EventNameColumnWidth = eventNameWidth;
+        }
+
+        if (data.EventSourceColumnWidth is { } eventSourceWidth)
+        {
+            EventSourceColumnWidth = eventSourceWidth;
+        }
+
+        if (data.EventHandledByColumnWidth is { } eventHandledByWidth)
+        {
+            EventHandledByColumnWidth = eventHandledByWidth;
+        }
+
+        if (data.EventDurationColumnWidth is { } eventDurationWidth)
+        {
+            EventDurationColumnWidth = eventDurationWidth;
+        }
+    }
+
+    private void SetClampedDouble(
+        ref double backingField,
+        double value,
+        double defaultValue,
+        double min,
+        double max,
+        [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+    {
+        var clamped = Math.Clamp(double.IsFinite(value) ? value : defaultValue, min, max);
+        if (Math.Abs(backingField - clamped) < 0.01)
+        {
+            return;
+        }
+
+        backingField = clamped;
+        RaisePropertyChanged(propertyName);
+        MarkSettingChanged();
     }
 
     private void SetSetting<T>(ref T backingField, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
@@ -496,6 +693,16 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                 CustomEditorCommand = CustomEditorCommand,
                 CustomEditorArguments = CustomEditorArguments,
                 CustomEditorUrlTemplate = CustomEditorUrlTemplate,
+                EventRecorderMode = EventRecorderMode,
+                EventRecorderMaxCount = EventRecorderMaxCount,
+                EventRecorderMaxMemoryMegabytes = EventRecorderMaxMemoryMegabytes,
+                EventRecorderCaptureHighFrequency = EventRecorderCaptureHighFrequency,
+                TimelineWheelMode = TimelineWheelMode,
+                EventTimeColumnWidth = EventTimeColumnWidth,
+                EventNameColumnWidth = EventNameColumnWidth,
+                EventSourceColumnWidth = EventSourceColumnWidth,
+                EventHandledByColumnWidth = EventHandledByColumnWidth,
+                EventDurationColumnWidth = EventDurationColumnWidth,
             };
 
             var json = JsonSerializer.Serialize(data, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);

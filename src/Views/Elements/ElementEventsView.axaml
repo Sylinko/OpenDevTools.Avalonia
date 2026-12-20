@@ -1,0 +1,173 @@
+<UserControl
+  x:Class="ClassicDiagnostics.Avalonia.Views.Elements.ElementEventsView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:ClassicDiagnostics.Avalonia.Controls"
+  xmlns:elements="using:ClassicDiagnostics.Avalonia.Views.Elements" xmlns:events="using:ClassicDiagnostics.Avalonia.Views.Events"
+  xmlns:eventsSvc="using:ClassicDiagnostics.Avalonia.Services.Events" x:DataType="elements:ElementEventsViewModel">
+
+  <Grid RowDefinitions="Auto,*,Auto,230">
+    <!--  Compact Scope + Filter Bar  -->
+    <Border
+      Grid.Row="0" Padding="6,4"
+      Background="{DynamicResource DevHeaderBrush}"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="0,0,0,1">
+      <StackPanel Spacing="4">
+        <DockPanel LastChildFill="True">
+          <StackPanel
+            DockPanel.Dock="Right" VerticalAlignment="Center"
+            Orientation="Horizontal" Spacing="2">
+            <Button
+              Classes="dev-chip"
+              Command="{Binding OpenInGlobalEventsCommand}"
+              ToolTip.Tip="Open Global Events filtered to this element">
+              <StackPanel
+                Orientation="Horizontal" Spacing="3">
+                <controls:DevIcon
+                  Kind="ExternalLink" Size="11"/>
+                <TextBlock
+                  VerticalAlignment="Center" Text="Global"/>
+              </StackPanel>
+            </Button>
+            <Button
+              Classes="dev-small-btn"
+              Command="{Binding CopyFilteredForAiCommand}"
+              ToolTip.Tip="Copy element event trace as Markdown">
+              <StackPanel
+                Orientation="Horizontal" Spacing="3">
+                <controls:DevIcon
+                  Kind="{Binding CopyButtonIconKind}"
+                  Size="11"/>
+                <TextBlock
+                  VerticalAlignment="Center"
+                  Text="{Binding CopyButtonLabel}"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+
+          <controls:SegmentedControl
+            DockPanel.Dock="Left"
+            SelectedOption="{Binding Scope, Mode=TwoWay}">
+            <controls:SegmentedControlItem
+              ToolTip.Tip="All events that routed through this element"
+              Value="{x:Static eventsSvc:EventTargetScope.AllOnRoute}">
+              <TextBlock Text="All on route"/>
+            </controls:SegmentedControlItem>
+            <controls:SegmentedControlItem
+              ToolTip.Tip="Events originating directly at this element"
+              Value="{x:Static eventsSvc:EventTargetScope.SourceOnly}">
+              <TextBlock Text="Source"/>
+            </controls:SegmentedControlItem>
+            <controls:SegmentedControlItem
+              ToolTip.Tip="Events marked handled by this element"
+              Value="{x:Static eventsSvc:EventTargetScope.HandledHere}">
+              <TextBlock Text="Handled"/>
+            </controls:SegmentedControlItem>
+          </controls:SegmentedControl>
+
+          <Panel/>
+        </DockPanel>
+
+        <Grid
+          ColumnDefinitions="*,Auto" ColumnSpacing="4">
+          <controls:FilterTextBox
+            Grid.Column="0" PlaceholderText="Filter element events..."
+            Text="{Binding Filter.FilterText, Mode=TwoWay}"
+            UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
+            UseRegexFilter="{Binding Filter.UseRegex}"
+            UseWholeWordFilter="{Binding Filter.UseWholeWord}"/>
+          <TextBlock
+            Classes="muted" Grid.Column="1"
+            Margin="2,0,0,0" VerticalAlignment="Center"
+            FontSize="10.5"
+            Text="{Binding SummaryText}"/>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!--  Virtualized Per-Element Event List  -->
+    <Panel Grid.Row="1">
+      <ListBox
+        Classes="dev-event-list"
+        ItemsSource="{Binding Events}"
+        SelectedItem="{Binding SelectedEvent, Mode=TwoWay}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="events:RecordedEventRowViewModel">
+            <Border
+              Classes="dev-event-row"
+              Classes.alt-row="{Binding IsAlternateRow}">
+              <Grid
+                ColumnDefinitions="56,*,Auto,54" ColumnSpacing="6">
+                <TextBlock
+                  Classes="muted dev-event-mono" Grid.Column="0"
+                  VerticalAlignment="Center"
+                  FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                  Text="{Binding RelativeTimeText}"/>
+
+                <DockPanel
+                  Grid.Column="1" VerticalAlignment="Center"
+                  ClipToBounds="True" LastChildFill="True">
+                  <Ellipse
+                    DockPanel.Dock="Left" Width="6"
+                    Height="6" Margin="0,0,5,0"
+                    VerticalAlignment="Center"
+                    Fill="{Binding CategoryBrush}"/>
+                  <Border
+                    Classes="dev-badge accent" DockPanel.Dock="Right"
+                    Margin="4,0,0,0"
+                    IsVisible="{Binding IsCoalesced}">
+                    <TextBlock Text="{Binding RepeatBadgeText}"/>
+                  </Border>
+                  <TextBlock
+                    Classes="dev-event-name" VerticalAlignment="Center"
+                    controls:ToolTipAssist.ShowWhenTrimmed="True"
+                    FontWeight="Medium"
+                    Text="{Binding EventName}"
+                    TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+
+                <Border
+                  Classes="dev-badge" Grid.Column="2"
+                  Classes.warn="{Binding IsHandledRole}"
+                  IsVisible="{Binding HasRoleBadge}">
+                  <TextBlock Text="{Binding RoleBadgeText}"/>
+                </Border>
+
+                <TextBlock
+                  Classes="dev-event-mono" Grid.Column="3"
+                  VerticalAlignment="Center"
+                  Classes.slow="{Binding IsSlow}"
+                  FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                  Foreground="{DynamicResource DevMutedTextBrush}"
+                  Text="{Binding DurationText}"
+                  TextAlignment="Right"
+                  ToolTip.Tip="{Binding DurationToolTip}"/>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+        <ListBox.Styles>
+          <Style Selector="TextBlock.slow">
+            <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+          </Style>
+        </ListBox.Styles>
+      </ListBox>
+
+      <TextBlock
+        Classes="muted" MaxWidth="260"
+        HorizontalAlignment="Center" VerticalAlignment="Center"
+        FontSize="11"
+        IsVisible="{Binding !HasEvents}"
+        Text="{Binding EmptyHintText}"
+        TextAlignment="Center" TextWrapping="Wrap"/>
+    </Panel>
+
+    <GridSplitter
+      Classes="dev-splitter" Grid.Row="2"
+      ResizeDirection="Rows"/>
+
+    <events:EventWaterfallView
+      Grid.Row="3"
+      DataContext="{Binding Waterfall}"/>
+  </Grid>
+</UserControl>

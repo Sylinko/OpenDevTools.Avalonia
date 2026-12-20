@@ -252,7 +252,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
             var isMultiline = raw is not null && (raw.Contains('\r') || raw.Contains('\n'));
             var isLongOrMultiline = raw is not null && (raw.Length > 60 || isMultiline);
             box.IsReadOnly = entry.IsReadOnly || isMultiline;
-            ToolTip.SetTip(box, isMultiline ? "Multi-line text — click '···' to edit" : null);
+            ToolTip.SetTip(box, isMultiline ? new DevToolTipContent("Multi-line text", "Click the edit button to inspect in full") : null);
             expandBtn.IsVisible = !entry.IsReadOnly || isLongOrMultiline;
             box.CommittedText = raw?.Replace("\r\n", " ↵ ", StringComparison.Ordinal).Replace("\n", " ↵ ", StringComparison.Ordinal);
         }
@@ -284,7 +284,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                 Classes = { "muted" },
                 FontSize = 10.5,
                 VerticalAlignment = VerticalAlignment.Center,
-                Text = $"{raw.Length} chars · {lineCount} line{(lineCount == 1 ? string.Empty : "s")}",
+                Text = $"{raw.Length} chars, {lineCount} line{(lineCount == 1 ? string.Empty : "s")}",
             };
 
             var copyBtn = new Button

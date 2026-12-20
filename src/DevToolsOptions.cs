@@ -77,4 +77,9 @@ public class DevToolsOptions
     /// Gets or initializes the <see cref="HotKeyConfiguration"/> used by DevTools shortcuts.
     /// </summary>
     public HotKeyConfiguration HotKeys { get; init; } = new();
+
+    /// <summary>
+    /// Gets or initializes the <see cref="EventRecorderOptions"/> used to configure the routed event flight recorder.
+    /// </summary>
+    public EventRecorderOptions EventRecorder { get; init; } = new();
 }

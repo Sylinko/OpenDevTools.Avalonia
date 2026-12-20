@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Rendering;
@@ -52,6 +53,9 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
                 CustomEditorUrlTemplate = template;
             }
         });
+
+        EventRecorderMaxCountOptions = BuildMaxCountOptions(Settings.EventRecorderMaxCount);
+        EventRecorderMaxMemoryOptions = BuildMaxMemoryOptions(Settings.EventRecorderMaxMemoryMegabytes);
 
         _subscriptions.SubscribePropertyChanged(Settings, OnSettingsPropertyChanged);
     }
@@ -162,6 +166,52 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
 
     public bool HasCustomUrlWarning => IsCustomUrlSelected && !SourceNavigationService.IsValidUrlTemplate(CustomEditorUrlTemplate);
 
+    public EventRecorderMode EventRecorderMode
+    {
+        get => Settings.EventRecorderMode;
+        set => Settings.EventRecorderMode = value;
+    }
+
+    public bool EventRecorderCaptureHighFrequency
+    {
+        get => Settings.EventRecorderCaptureHighFrequency;
+        set => Settings.EventRecorderCaptureHighFrequency = value;
+    }
+
+    public TimelineWheelMode TimelineWheelMode
+    {
+        get => Settings.TimelineWheelMode;
+        set => Settings.TimelineWheelMode = value;
+    }
+
+    public IReadOnlyList<IntSettingOption> EventRecorderMaxCountOptions { get; private set; }
+
+    public IntSettingOption? SelectedEventRecorderMaxCount
+    {
+        get => EventRecorderMaxCountOptions.FirstOrDefault(option => option.Value == Settings.EventRecorderMaxCount);
+        set
+        {
+            if (value is not null && Settings.EventRecorderMaxCount != value.Value)
+            {
+                Settings.EventRecorderMaxCount = value.Value;
+            }
+        }
+    }
+
+    public IReadOnlyList<IntSettingOption> EventRecorderMaxMemoryOptions { get; private set; }
+
+    public IntSettingOption? SelectedEventRecorderMaxMemory
+    {
+        get => EventRecorderMaxMemoryOptions.FirstOrDefault(option => option.Value == Settings.EventRecorderMaxMemoryMegabytes);
+        set
+        {
+            if (value is not null && Settings.EventRecorderMaxMemoryMegabytes != value.Value)
+            {
+                Settings.EventRecorderMaxMemoryMegabytes = value.Value;
+            }
+        }
+    }
+
     public string DetectedEditorHint => $"Detected: {_session.SourceNavigationService.DetectedEditorDisplayName}";
 
     public string ProfileDisplayName => Settings.ProfileDisplayName;
@@ -242,9 +292,82 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         {
             RaisePropertyChanged(nameof(HasCustomUrlWarning));
         }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderMaxCount))
+        {
+            if (EventRecorderMaxCountOptions.All(option => option.Value != Settings.EventRecorderMaxCount))
+            {
+                EventRecorderMaxCountOptions = BuildMaxCountOptions(Settings.EventRecorderMaxCount);
+                RaisePropertyChanged(nameof(EventRecorderMaxCountOptions));
+            }
+
+            RaisePropertyChanged(nameof(SelectedEventRecorderMaxCount));
+        }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderMaxMemoryMegabytes))
+        {
+            if (EventRecorderMaxMemoryOptions.All(option => option.Value != Settings.EventRecorderMaxMemoryMegabytes))
+            {
+                EventRecorderMaxMemoryOptions = BuildMaxMemoryOptions(Settings.EventRecorderMaxMemoryMegabytes);
+                RaisePropertyChanged(nameof(EventRecorderMaxMemoryOptions));
+            }
+
+            RaisePropertyChanged(nameof(SelectedEventRecorderMaxMemory));
+        }
+    }
+
+    private static IReadOnlyList<IntSettingOption> BuildMaxCountOptions(int currentValue)
+    {
+        int[] presets = [2_000, 10_000, 25_000, 50_000];
+        var options = new List<IntSettingOption>(presets.Length + 1);
+        foreach (var preset in presets)
+        {
+            options.Add(new IntSettingOption(preset, FormatEventCount(preset)));
+        }
+
+        if (!presets.Contains(currentValue))
+        {
+            options.Add(new IntSettingOption(currentValue, FormatEventCount(currentValue)));
+            options.Sort(static (left, right) => left.Value.CompareTo(right.Value));
+        }
+
+        return options;
+    }
+
+    private static IReadOnlyList<IntSettingOption> BuildMaxMemoryOptions(int currentValue)
+    {
+        int[] presets = [8, 16, 32, 64, 0];
+        var options = new List<IntSettingOption>(presets.Length + 1);
+        var hasCurrent = false;
+
+        foreach (var preset in presets)
+        {
+            options.Add(new IntSettingOption(preset, FormatMemoryBudget(preset)));
+            if (preset == currentValue)
+            {
+                hasCurrent = true;
+            }
+        }
+
+        if (!hasCurrent)
+        {
+            options.Insert(Math.Max(0, options.Count - 1), new IntSettingOption(currentValue, FormatMemoryBudget(currentValue)));
+        }
+
+        return options;
+    }
+
+    private static string FormatEventCount(int value)
+    {
+        return $"{value.ToString("N0", CultureInfo.InvariantCulture)} events";
+    }
+
+    private static string FormatMemoryBudget(int megabytes)
+    {
+        return megabytes == 0 ? "Unlimited" : $"{megabytes.ToString(CultureInfo.InvariantCulture)} MB";
     }
 
     internal sealed record ExternalEditorOption(ExternalEditorKind Kind, string DisplayName);
 
     internal sealed record UrlTemplatePreset(string Label, string Template);
+
+    internal sealed record IntSettingOption(int Value, string DisplayName);
 }

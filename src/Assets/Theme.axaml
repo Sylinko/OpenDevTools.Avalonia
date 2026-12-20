@@ -50,6 +50,8 @@
           <SolidColorBrush
             x:Key="DevDangerTintBrush" Color="#1ACF222E"/>
           <SolidColorBrush
+            x:Key="DevRecordBrush" Color="#FFD94B43"/>
+          <SolidColorBrush
             x:Key="SyntaxTypeBrush" Color="#FF0A4DA2"/>
           <SolidColorBrush
             x:Key="DevLinkBrush" Color="#FF0969DA"/>
@@ -116,6 +118,8 @@
             x:Key="DevDangerBrush" Color="#FFF87171"/>
           <SolidColorBrush
             x:Key="DevDangerTintBrush" Color="#24F87171"/>
+          <SolidColorBrush
+            x:Key="DevRecordBrush" Color="#FFE46962"/>
           <SolidColorBrush
             x:Key="SyntaxTypeBrush" Color="#FFDCEBFB"/>
           <SolidColorBrush
@@ -905,6 +909,26 @@
     </Setter>
   </Style>
 
+  <!--  Crisp 1px Horizontal Splitter  -->
+  <Style Selector="GridSplitter.dev-splitter[ResizeDirection=Rows]">
+    <Setter Property="Width" Value="NaN"/>
+    <Setter Property="Height" Value="5"/>
+    <Setter Property="Margin" Value="0,-2"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <Border
+            Height="1"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Center"
+            Background="{DynamicResource DevBorderBrush}"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
   <!--  Changes View Styles  -->
   <Style Selector="Button.dev-primary-btn">
     <Setter Property="Height" Value="24"/>
@@ -1006,6 +1030,32 @@
     <Setter Property="Foreground" Value="{DynamicResource DevSuccessBrush}"/>
   </Style>
 
+  <Style Selector="ToggleButton.dev-small-btn">
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="Padding" Value="7,0"/>
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="ToggleButton.dev-small-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+  </Style>
+  <Style Selector="ToggleButton.dev-small-btn:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevSelectionBorderBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="ToggleButton.dev-small-btn:checked">
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+
   <Style Selector="TextBox.dev-code-preview">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace"/>
     <Setter Property="FontSize" Value="11.5"/>
@@ -1030,5 +1080,261 @@
   </Style>
   <Style Selector="Border.dev-source-line.target">
     <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+  </Style>
+
+  <Style Selector="Border.dev-badge">
+    <Setter Property="Padding" Value="4,0.5"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.dev-badge TextBlock">
+    <Setter Property="FontSize" Value="9.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-badge.accent">
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-badge.accent TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-badge.warn">
+    <Setter Property="Background" Value="{DynamicResource DevWarnTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-badge.warn TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-badge.success">
+    <Setter Property="Background" Value="{DynamicResource DevSuccessTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-badge.success TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevSuccessBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-badge.danger">
+    <Setter Property="Background" Value="{DynamicResource DevDangerTintBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-badge.danger TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
+
+  <Style Selector="ListBox.dev-event-list">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+  </Style>
+  <Style Selector="ListBox.dev-event-list > ListBoxItem">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="ListBox.dev-event-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+
+  <Style Selector="Border.dev-event-header">
+    <Setter Property="Height" Value="22"/>
+  </Style>
+  <Style Selector="Border.dev-event-row">
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="Padding" Value="6,2"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,0.5"/>
+  </Style>
+  <Style Selector="Window.zebra-rows Border.dev-event-row">
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Window.zebra-rows Border.dev-event-row.alt-row">
+    <Setter Property="Background" Value="{DynamicResource DevRowAltBrush}"/>
+  </Style>
+  <Style Selector="Window.zebra-rows ListBoxItem:pointerover Border.dev-event-row.alt-row, Window.zebra-rows ListBoxItem:selected Border.dev-event-row.alt-row">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+
+  <Style Selector="TextBlock.dev-event-name">
+    <Setter Property="FontSize" Value="11.5"/>
+  </Style>
+  <Style Selector="TextBlock.dev-event-cell">
+    <Setter Property="FontSize" Value="11"/>
+  </Style>
+  <Style Selector="TextBlock.dev-event-mono">
+    <Setter Property="FontSize" Value="10.5"/>
+  </Style>
+  <Style Selector="Border.dev-hop-row">
+    <Setter Property="MinHeight" Value="20"/>
+    <Setter Property="Padding" Value="4,2.5,6,2.5"/>
+  </Style>
+  <Style Selector="Window.zebra-rows Border.dev-hop-row.alt-row:not(:pointerover)">
+    <Setter Property="Background" Value="{DynamicResource DevRowAltBrush}"/>
+  </Style>
+  <Style Selector="TextBlock.dev-hop-name">
+    <Setter Property="FontSize" Value="11"/>
+  </Style>
+  <Style Selector="TextBlock.dev-hop-dur">
+    <Setter Property="FontSize" Value="10"/>
+    <Setter Property="Width" Value="54"/>
+  </Style>
+
+  <Style Selector="Window.comfortable Border.dev-event-header">
+    <Setter Property="Height" Value="25"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-col-header">
+    <Setter Property="Height" Value="25"/>
+    <Setter Property="MinHeight" Value="25"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-event-row">
+    <Setter Property="MinHeight" Value="27"/>
+    <Setter Property="Padding" Value="6,4"/>
+  </Style>
+  <Style Selector="Window.comfortable TextBlock.dev-event-name">
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable TextBlock.dev-event-cell">
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="Window.comfortable TextBlock.dev-event-mono">
+    <Setter Property="FontSize" Value="11.5"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-hop-row">
+    <Setter Property="MinHeight" Value="24"/>
+    <Setter Property="Padding" Value="4,4,6,4"/>
+  </Style>
+  <Style Selector="Window.comfortable TextBlock.dev-hop-name">
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="Window.comfortable TextBlock.dev-hop-dur">
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="Width" Value="60"/>
+  </Style>
+
+  <Style Selector="Window.large Border.dev-event-header">
+    <Setter Property="Height" Value="28"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-col-header">
+    <Setter Property="Height" Value="28"/>
+    <Setter Property="MinHeight" Value="28"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-event-row">
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Padding" Value="6,6"/>
+  </Style>
+  <Style Selector="Window.large TextBlock.dev-event-name">
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large TextBlock.dev-event-cell">
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style Selector="Window.large TextBlock.dev-event-mono">
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-hop-row">
+    <Setter Property="MinHeight" Value="28"/>
+    <Setter Property="Padding" Value="4,5.5,6,5.5"/>
+  </Style>
+  <Style Selector="Window.large TextBlock.dev-hop-name">
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style Selector="Window.large TextBlock.dev-hop-dur">
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="Width" Value="64"/>
+  </Style>
+
+  <Style Selector="ToolTip TextBlock.accent">
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="ToolTip TextBlock.warn">
+    <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+  <Style Selector="ToolTip TextBlock.mono">
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace"/>
+  </Style>
+
+  <Style Selector="Button.dev-col-header">
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="Padding" Value="0,0,6,0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-col-header /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <Style Selector="Button.dev-col-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-col-header.sorted TextBlock.dev-label">
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+
+  <Style Selector="Border.dev-header-resizer">
+    <Setter Property="Width" Value="5"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Cursor" Value="SizeWestEast"/>
+  </Style>
+  <Style Selector="Border.dev-header-resizer > Border.dev-header-resizer-line">
+    <Setter Property="Width" Value="1"/>
+    <Setter Property="Margin" Value="0,3"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="Background" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="Opacity" Value="0.65"/>
+    <Setter Property="IsHitTestVisible" Value="False"/>
+  </Style>
+  <Style Selector="Border.dev-header-resizer:pointerover > Border.dev-header-resizer-line">
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Opacity" Value="1"/>
+  </Style>
+  <Style Selector="Border.dev-header-resizer.dragging > Border.dev-header-resizer-line">
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Opacity" Value="1"/>
+  </Style>
+
+  <Style Selector="Button.dev-record-btn Ellipse.record-ring">
+    <Setter Property="Stroke" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn:pointerover Ellipse.record-ring">
+    <Setter Property="Stroke" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn Ellipse.record-dot">
+    <Setter Property="Fill" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn:pointerover Ellipse.record-dot">
+    <Setter Property="Fill" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn.recording Ellipse.record-ring">
+    <Setter Property="Stroke" Value="{DynamicResource DevRecordBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn.recording Border.record-stop">
+    <Setter Property="Background" Value="{DynamicResource DevRecordBrush}"/>
   </Style>
 </Styles>

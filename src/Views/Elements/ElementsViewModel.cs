@@ -16,11 +16,13 @@ internal enum ElementsDetailsTab
     Styles,
     Properties,
     Layout,
+    Events,
 }
 
 internal sealed class ElementsViewModel : ObservableObject, IDisposable
 {
     private readonly DevToolsSession _session;
+    private readonly Action<object>? _openInGlobalEventsAction;
     private readonly CompositeDisposable _subscriptions = new();
     private readonly BoxModelAdorner _treeHoverAdorner = new();
     private readonly List<ElementTreeNode> _searchMatches = [];
@@ -38,10 +40,12 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     private SourceLocation? _selectedSourceLocation;
     private PropertyPaneFilterState _savedPropertyFilterState = PropertyPaneFilterState.Default;
     private StylesFilterState _savedStylesFilterState = StylesFilterState.Default;
+    private ElementEventsFilterState _savedElementEventsFilterState = ElementEventsFilterState.Default;
 
-    public ElementsViewModel(DevToolsSession session)
+    public ElementsViewModel(DevToolsSession session, Action<object>? openInGlobalEvents = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
+        _openInGlobalEventsAction = openInGlobalEvents;
 
         _treeMode = _session.Settings.PreferredTreeMode;
         _preferredPropertiesMode = _session.Settings.PreferredPropertiesMode;
@@ -117,6 +121,12 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
                 RaisePropertyChanged(nameof(IsStylesTab));
                 RaisePropertyChanged(nameof(IsPropertiesTab));
                 RaisePropertyChanged(nameof(IsLayoutTab));
+                RaisePropertyChanged(nameof(IsEventsTab));
+
+                if (CurrentEvents is { } eventsVm)
+                {
+                    eventsVm.IsTabActive = value == ElementsDetailsTab.Events;
+                }
             }
         }
     }
@@ -126,6 +136,8 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     public bool IsPropertiesTab => _selectedDetailsTab == ElementsDetailsTab.Properties;
 
     public bool IsLayoutTab => _selectedDetailsTab == ElementsDetailsTab.Layout;
+
+    public bool IsEventsTab => _selectedDetailsTab == ElementsDetailsTab.Events;
 
     public bool IsSearchOpen
     {
@@ -190,6 +202,12 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
     public bool HasLayout => _currentLayout is not null;
 
     public PropertiesExplorerViewModel? CurrentProperties
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public ElementEventsViewModel? CurrentEvents
     {
         get;
         private set => SetProperty(ref field, value);
@@ -389,6 +407,18 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
             properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
             properties.ValueColumnWidthChanged += OnPropertiesValueColumnWidthChanged;
             CurrentProperties = properties;
+
+            var elementEvents = new ElementEventsViewModel(
+                target,
+                _session,
+                () => GetClipboard(clipboardTarget),
+                SelectTarget,
+                _openInGlobalEventsAction,
+                _savedElementEventsFilterState)
+            {
+                IsTabActive = _selectedDetailsTab == ElementsDetailsTab.Events,
+            };
+            CurrentEvents = elementEvents;
         }
 
         if (node?.Target is AvaloniaObject avaloniaObject)
@@ -472,6 +502,13 @@ internal sealed class ElementsViewModel : ObservableObject, IDisposable
 
         CurrentLayout?.Dispose();
         CurrentLayout = null;
+
+        if (CurrentEvents is { } eventsVm)
+        {
+            _savedElementEventsFilterState = eventsVm.CaptureFilterState();
+            eventsVm.Dispose();
+            CurrentEvents = null;
+        }
     }
 
     private void OnPropertiesModeChanged(object? sender, PropertiesExplorerMode mode)

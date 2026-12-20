@@ -3,6 +3,7 @@ using Avalonia.Styling;
 using ClassicDiagnostics.Avalonia.Inspection.Properties;
 using ClassicDiagnostics.Avalonia.Inspection.Trees;
 using ClassicDiagnostics.Avalonia.Services;
+using ClassicDiagnostics.Avalonia.Views.Events;
 
 namespace ClassicDiagnostics.Avalonia.Tests.Services;
 
@@ -90,6 +91,11 @@ public class DevToolsSettingsServiceTests
             first.PreferredTreeMode = ElementsTreeMode.Visual;
             first.PreferredPropertiesMode = PropertiesExplorerMode.Columns;
             first.PropertyNameColumnWidth = 220;
+            first.EventTimeColumnWidth = 82;
+            first.EventNameColumnWidth = 204;
+            first.EventSourceColumnWidth = 172;
+            first.EventHandledByColumnWidth = 156;
+            first.EventDurationColumnWidth = 78;
             first.SaveNow();
         }
 
@@ -110,6 +116,19 @@ public class DevToolsSettingsServiceTests
             Assert.That(second.PreferredTreeMode, Is.EqualTo(ElementsTreeMode.Visual));
             Assert.That(second.PreferredPropertiesMode, Is.EqualTo(PropertiesExplorerMode.Columns));
             Assert.That(second.PropertyNameColumnWidth, Is.EqualTo(220).Within(0.01));
+            Assert.That(second.EventTimeColumnWidth, Is.EqualTo(82).Within(0.01));
+            Assert.That(second.EventNameColumnWidth, Is.EqualTo(204).Within(0.01));
+            Assert.That(second.EventSourceColumnWidth, Is.EqualTo(172).Within(0.01));
+            Assert.That(second.EventHandledByColumnWidth, Is.EqualTo(156).Within(0.01));
+            Assert.That(second.EventDurationColumnWidth, Is.EqualTo(78).Within(0.01));
+
+            // Clamping protects persisted values against out-of-range inputs.
+            second.EventTimeColumnWidth = 10;
+            second.EventNameColumnWidth = 999;
+            second.EventSourceColumnWidth = double.NaN;
+            Assert.That(second.EventTimeColumnWidth, Is.EqualTo(EventsViewModel.MinTimeColumnWidth).Within(0.01));
+            Assert.That(second.EventNameColumnWidth, Is.EqualTo(EventsViewModel.MaxEventColumnWidth).Within(0.01));
+            Assert.That(second.EventSourceColumnWidth, Is.EqualTo(EventsViewModel.DefaultSourceColumnWidth).Within(0.01));
 
             second.ResetToDefaults();
             Assert.That(second.Theme, Is.EqualTo(DevToolsThemePreference.Light));
@@ -119,6 +138,11 @@ public class DevToolsSettingsServiceTests
             Assert.That(second.PreferredTreeMode, Is.EqualTo(ElementsTreeMode.Hybrid));
             Assert.That(second.PreferredPropertiesMode, Is.EqualTo(PropertiesExplorerMode.DrillIn));
             Assert.That(second.PropertyNameColumnWidth, Is.EqualTo(PropertiesExplorerViewModel.DefaultNameColumnWidth));
+            Assert.That(second.EventTimeColumnWidth, Is.EqualTo(EventsViewModel.DefaultTimeColumnWidth));
+            Assert.That(second.EventNameColumnWidth, Is.EqualTo(EventsViewModel.DefaultEventColumnWidth));
+            Assert.That(second.EventSourceColumnWidth, Is.EqualTo(EventsViewModel.DefaultSourceColumnWidth));
+            Assert.That(second.EventHandledByColumnWidth, Is.EqualTo(EventsViewModel.DefaultHandledByColumnWidth));
+            Assert.That(second.EventDurationColumnWidth, Is.EqualTo(EventsViewModel.DefaultDurationColumnWidth));
         }
     }
 
@@ -177,5 +201,74 @@ public class DevToolsSettingsServiceTests
                 }
             }
         });
+    }
+
+    [Test]
+    public void EventRecorderSettings_RespectOptionsDefaults_AndPersistAcrossReload()
+    {
+        var initialOptions = new DevToolsOptions
+        {
+            SettingsDirectory = _tempDir,
+            SettingsProfile = "EventRecorderProfile",
+            EventRecorder = new EventRecorderOptions
+            {
+                InitialMode = EventRecorderMode.All,
+                MaxEventCount = 25_000,
+                MaxMemoryMegabytes = 32,
+                CaptureHighFrequencyInSmartMode = false,
+            },
+        };
+
+        using (var first = new DevToolsSettingsService(initialOptions))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.EventRecorderMode, Is.EqualTo(EventRecorderMode.All));
+                Assert.That(first.EventRecorderMaxCount, Is.EqualTo(25_000));
+                Assert.That(first.EventRecorderMaxMemoryMegabytes, Is.EqualTo(32));
+                Assert.That(first.EventRecorderCaptureHighFrequency, Is.False);
+                Assert.That(first.TimelineWheelMode, Is.EqualTo(TimelineWheelMode.Zoom));
+            });
+
+            first.EventRecorderMode = EventRecorderMode.Off;
+            first.EventRecorderMaxCount = 2_000;
+            first.EventRecorderMaxMemoryMegabytes = 0;
+            first.EventRecorderCaptureHighFrequency = true;
+            first.TimelineWheelMode = TimelineWheelMode.Pan;
+            first.SaveNow();
+        }
+
+        using (var second = new DevToolsSettingsService(new DevToolsOptions
+               {
+                   SettingsDirectory = _tempDir,
+                   SettingsProfile = "EventRecorderProfile",
+                   EventRecorder = new EventRecorderOptions
+                   {
+                       InitialMode = EventRecorderMode.Smart,
+                       MaxEventCount = 10_000,
+                       MaxMemoryMegabytes = 16,
+                       CaptureHighFrequencyInSmartMode = false,
+                   },
+               }))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(second.EventRecorderMode, Is.EqualTo(EventRecorderMode.Off));
+                Assert.That(second.EventRecorderMaxCount, Is.EqualTo(2_000));
+                Assert.That(second.EventRecorderMaxMemoryMegabytes, Is.EqualTo(0));
+                Assert.That(second.EventRecorderCaptureHighFrequency, Is.True);
+                Assert.That(second.TimelineWheelMode, Is.EqualTo(TimelineWheelMode.Pan));
+            });
+
+            second.ResetToDefaults();
+            Assert.Multiple(() =>
+            {
+                Assert.That(second.EventRecorderMode, Is.EqualTo(EventRecorderMode.Smart));
+                Assert.That(second.EventRecorderMaxCount, Is.EqualTo(10_000));
+                Assert.That(second.EventRecorderMaxMemoryMegabytes, Is.EqualTo(16));
+                Assert.That(second.EventRecorderCaptureHighFrequency, Is.False);
+                Assert.That(second.TimelineWheelMode, Is.EqualTo(TimelineWheelMode.Zoom));
+            });
+        }
     }
 }

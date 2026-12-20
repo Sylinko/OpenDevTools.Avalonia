@@ -378,6 +378,55 @@
           BoxShadow="{DynamicResource DevPopupShadow}"
           CornerRadius="{TemplateBinding CornerRadius}"
           IsHitTestVisible="False">
+          <Border.DataTemplates>
+            <DataTemplate x:DataType="controls:DevToolTipContent">
+              <StackPanel Spacing="2">
+                <StackPanel
+                  IsVisible="{Binding HasEyebrow}"
+                  Orientation="Horizontal" Spacing="5">
+                  <Border
+                    Classes="dev-badge" Margin="-3,0"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding HasBadge}">
+                    <TextBlock Text="{Binding BadgeText}"/>
+                  </Border>
+                  <TextBlock
+                    VerticalAlignment="Center"
+                    Classes.accent="{Binding IsAccent}"
+                    Classes.warn="{Binding IsWarn}"
+                    FontSize="11" FontWeight="SemiBold"
+                    IsVisible="{Binding HasRole}"
+                    Text="{Binding RoleText}"/>
+                </StackPanel>
+                <StackPanel
+                  Orientation="Horizontal" Spacing="5">
+                  <Ellipse
+                    Width="7" Height="7"
+                    VerticalAlignment="Center"
+                    Fill="{Binding AccentDotBrush}"
+                    IsVisible="{Binding HasAccentDot}"/>
+                  <TextBlock
+                    Classes.accent="{Binding IsTitleAccent}"
+                    Classes.warn="{Binding IsTitleWarn}"
+                    FontSize="11.5" FontWeight="SemiBold"
+                    Text="{Binding Title}"/>
+                </StackPanel>
+                <TextBlock
+                  FontSize="11"
+                  Foreground="{DynamicResource DevTextBrush}"
+                  IsVisible="{Binding HasDescription}"
+                  Text="{Binding Description}"
+                  TextWrapping="Wrap"/>
+                <TextBlock
+                  Classes="muted"
+                  Classes.mono="{Binding IsDetailMonospace}"
+                  FontSize="10.5"
+                  IsVisible="{Binding HasDetail}"
+                  Text="{Binding Detail}"
+                  TextWrapping="Wrap"/>
+              </StackPanel>
+            </DataTemplate>
+          </Border.DataTemplates>
           <ContentPresenter
             Name="PART_ContentPresenter"
             Margin="{TemplateBinding Padding}"

@@ -1,0 +1,1152 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Text;
+using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+
+namespace ClassicDiagnostics.Avalonia.Services.Events;
+
+internal readonly record struct EventPayloadSnapshot(string? Summary, Point? Position, Vector? WheelDelta);
+
+internal static class EventPayloadFormatter
+{
+    private const int MaxTextLength = 40;
+    private const int MaxFallbackLength = 60;
+    private const int MaxScalarProperties = 4;
+
+    private static readonly ConcurrentDictionary<Type, Func<RoutedEventArgs, string?>> FallbackCache = new();
+
+    private static readonly HashSet<Type> SafeScalarTypes =
+    [
+        typeof(bool),
+        typeof(byte),
+        typeof(sbyte),
+        typeof(short),
+        typeof(ushort),
+        typeof(int),
+        typeof(uint),
+        typeof(long),
+        typeof(ulong),
+        typeof(float),
+        typeof(double),
+        typeof(decimal),
+        typeof(char),
+        typeof(string),
+        typeof(Guid),
+        typeof(TimeSpan),
+        typeof(DateTime),
+        typeof(DateTimeOffset),
+        typeof(Point),
+        typeof(Size),
+        typeof(Rect),
+        typeof(Vector),
+        typeof(Thickness),
+        typeof(CornerRadius),
+        typeof(Color),
+    ];
+
+    public static EventPayloadSnapshot Extract(RoutedEventArgs args, object? source)
+    {
+        try
+        {
+            var relativeTo = source as Visual;
+            return args switch
+            {
+                PointerWheelEventArgs wheel => ExtractPointerWheel(wheel, relativeTo),
+                PointerPressedEventArgs pressed => ExtractPointerPressed(pressed, relativeTo),
+                PointerReleasedEventArgs released => ExtractPointerReleased(released, relativeTo),
+                PointerEventArgs pointer => ExtractPointer(pointer, relativeTo),
+                KeyEventArgs key => ExtractKey(key),
+                TextInputEventArgs text => ExtractTextInput(text),
+                FocusChangedEventArgs focus => ExtractFocusChanged(focus),
+                TappedEventArgs tapped => ExtractTapped(tapped, relativeTo),
+                ContextRequestedEventArgs contextRequested => ExtractContextRequested(contextRequested, relativeTo),
+                HoldingRoutedEventArgs holding => ExtractHolding(holding),
+                PinchEventArgs pinch => ExtractPinch(pinch),
+                ScrollGestureEventArgs scroll => new EventPayloadSnapshot(
+                    $"Δ({FormatNumber(scroll.Delta.X)}, {FormatNumber(scroll.Delta.Y)})",
+                    null,
+                    scroll.Delta),
+                DragEventArgs drag => ExtractDrag(drag, relativeTo),
+                VectorEventArgs vector => new EventPayloadSnapshot(
+                    $"({FormatNumber(vector.Vector.X)}, {FormatNumber(vector.Vector.Y)})",
+                    null,
+                    null),
+                SizeChangedEventArgs size => new EventPayloadSnapshot(
+                    $"{FormatSize(size.PreviousSize)} → {FormatSize(size.NewSize)}",
+                    null,
+                    null),
+                ScrollChangedEventArgs scrollChanged => ExtractScrollChanged(scrollChanged),
+                RangeBaseValueChangedEventArgs range => new EventPayloadSnapshot(
+                    $"{FormatNumber(range.OldValue)} → {FormatNumber(range.NewValue)}",
+                    null,
+                    null),
+                RequestBringIntoViewEventArgs bringIntoView => ExtractBringIntoView(bringIntoView),
+                SelectionChangedEventArgs selection => new EventPayloadSnapshot(
+                    $"+{selection.AddedItems.Count} / -{selection.RemovedItems.Count}",
+                    null,
+                    null),
+                _ => ExtractFallback(args),
+            };
+        }
+        catch
+        {
+            return default;
+        }
+    }
+
+    public static string FormatCoalescedSummary(
+        RoutedEvent routedEvent,
+        int repeatCount,
+        Point? firstPos,
+        Point? lastPos,
+        Vector? accumulatedWheelDelta,
+        string? lastSummary)
+    {
+        _ = repeatCount;
+
+        if (ReferenceEquals(routedEvent, InputElement.PointerWheelChangedEvent) && accumulatedWheelDelta is { } wheelDelta)
+        {
+            var text = $"Δ({FormatNumber(wheelDelta.X)}, {FormatNumber(wheelDelta.Y)})";
+            if (lastPos is { } pos)
+            {
+                text += $" @ ({FormatCoord(pos.X)}, {FormatCoord(pos.Y)})";
+            }
+
+            return text;
+        }
+
+        if (ReferenceEquals(routedEvent, InputElement.PointerMovedEvent) && firstPos is { } start && lastPos is { } end)
+        {
+            return $"({FormatCoord(start.X)},{FormatCoord(start.Y)}) → ({FormatCoord(end.X)},{FormatCoord(end.Y)})";
+        }
+
+        return lastSummary ?? string.Empty;
+    }
+
+    private static EventPayloadSnapshot ExtractPointerWheel(PointerWheelEventArgs wheel, Visual? relativeTo)
+    {
+        var pos = TryGetPosition(wheel, relativeTo);
+        var parts = new StringBuilder();
+        parts.Append("Δ(");
+        parts.Append(FormatNumber(wheel.Delta.X));
+        parts.Append(", ");
+        parts.Append(FormatNumber(wheel.Delta.Y));
+        parts.Append(')');
+        AppendPosition(parts, pos);
+        AppendModifiers(parts, wheel.KeyModifiers);
+        return new EventPayloadSnapshot(parts.ToString(), pos, wheel.Delta);
+    }
+
+    private static EventPayloadSnapshot ExtractPointerPressed(PointerPressedEventArgs pressed, Visual? relativeTo)
+    {
+        var pos = TryGetPosition(pressed, relativeTo);
+        var parts = new StringBuilder();
+        var button = TryGetMouseButton(pressed, relativeTo);
+        if (button != MouseButton.None)
+        {
+            parts.Append(button);
+        }
+
+        if (pressed.ClickCount > 1)
+        {
+            if (parts.Length > 0)
+            {
+                parts.Append(' ');
+            }
+
+            parts.Append('×');
+            parts.Append(pressed.ClickCount);
+        }
+
+        AppendPointerTypeIfNonMouse(parts, pressed.Pointer.Type);
+        AppendPosition(parts, pos);
+        AppendModifiers(parts, pressed.KeyModifiers);
+        return new EventPayloadSnapshot(parts.Length > 0 ? parts.ToString() : null, pos, null);
+    }
+
+    private static EventPayloadSnapshot ExtractPointerReleased(PointerReleasedEventArgs released, Visual? relativeTo)
+    {
+        var pos = TryGetPosition(released, relativeTo);
+        var parts = new StringBuilder();
+        if (released.InitialPressMouseButton != MouseButton.None)
+        {
+            parts.Append(released.InitialPressMouseButton);
+        }
+
+        AppendPointerTypeIfNonMouse(parts, released.Pointer.Type);
+        AppendPosition(parts, pos);
+        AppendModifiers(parts, released.KeyModifiers);
+        return new EventPayloadSnapshot(parts.Length > 0 ? parts.ToString() : null, pos, null);
+    }
+
+    private static EventPayloadSnapshot ExtractPointer(PointerEventArgs pointer, Visual? relativeTo)
+    {
+        var pos = TryGetPosition(pointer, relativeTo);
+        var parts = new StringBuilder();
+        AppendPointerTypeIfNonMouse(parts, pointer.Pointer.Type);
+        AppendPosition(parts, pos, prependSeparator: parts.Length > 0);
+        AppendModifiers(parts, pointer.KeyModifiers);
+        return new EventPayloadSnapshot(parts.Length > 0 ? parts.ToString() : null, pos, null);
+    }
+
+    private static EventPayloadSnapshot ExtractKey(KeyEventArgs key)
+    {
+        var parts = new StringBuilder();
+        if (key.KeyModifiers != KeyModifiers.None)
+        {
+            parts.Append(FormatModifiers(key.KeyModifiers));
+            parts.Append('+');
+        }
+
+        if (key.Key != Key.None)
+        {
+            parts.Append(key.Key);
+        }
+        else if (key.PhysicalKey != PhysicalKey.None)
+        {
+            parts.Append(key.PhysicalKey);
+        }
+        else
+        {
+            parts.Append("None");
+        }
+
+        return new EventPayloadSnapshot(parts.ToString(), null, null);
+    }
+
+    private static EventPayloadSnapshot ExtractTextInput(TextInputEventArgs text)
+    {
+        if (string.IsNullOrEmpty(text.Text))
+        {
+            return new EventPayloadSnapshot("\"\"", null, null);
+        }
+
+        var builder = new StringBuilder(Math.Min(text.Text.Length, MaxTextLength) + 4);
+        builder.Append('"');
+        var truncated = false;
+        for (var i = 0; i < text.Text.Length; i++)
+        {
+            if (builder.Length - 1 >= MaxTextLength)
+            {
+                truncated = true;
+                break;
+            }
+
+            var ch = text.Text[i];
+            switch (ch)
+            {
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                default:
+                    if (char.IsControl(ch))
+                    {
+                        builder.Append("\\u");
+                        builder.Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        builder.Append(ch);
+                    }
+
+                    break;
+            }
+        }
+
+        if (truncated)
+        {
+            builder.Append('…');
+        }
+
+        builder.Append('"');
+        return new EventPayloadSnapshot(builder.ToString(), null, null);
+    }
+
+    private static EventPayloadSnapshot ExtractFocusChanged(FocusChangedEventArgs focus)
+    {
+        var parts = new StringBuilder();
+        parts.Append(focus.NavigationMethod);
+        AppendModifiers(parts, focus.KeyModifiers);
+        return new EventPayloadSnapshot(parts.ToString(), null, null);
+    }
+
+    private static EventPayloadSnapshot ExtractHolding(HoldingRoutedEventArgs holding)
+    {
+        var parts = new StringBuilder();
+        parts.Append(holding.HoldingState);
+        AppendPointerTypeIfNonMouse(parts, holding.PointerType);
+        AppendPosition(parts, holding.Position);
+        return new EventPayloadSnapshot(parts.ToString(), holding.Position, null);
+    }
+
+    private static EventPayloadSnapshot ExtractPinch(PinchEventArgs pinch)
+    {
+        var summary = $"scale={FormatNumber(pinch.Scale)} @ ({FormatCoord(pinch.ScaleOrigin.X)}, {FormatCoord(pinch.ScaleOrigin.Y)})";
+        return new EventPayloadSnapshot(summary, pinch.ScaleOrigin, null);
+    }
+
+    private static EventPayloadSnapshot ExtractDrag(DragEventArgs drag, Visual? relativeTo)
+    {
+        var pos = relativeTo is not null ? TryGetDragPosition(drag, relativeTo) : null;
+        var parts = new StringBuilder();
+        parts.Append(drag.DragEffects);
+        AppendPosition(parts, pos);
+        AppendModifiers(parts, drag.KeyModifiers);
+        return new EventPayloadSnapshot(parts.ToString(), pos, null);
+    }
+
+    private static EventPayloadSnapshot ExtractTapped(TappedEventArgs tapped, Visual? relativeTo)
+    {
+        Point? pos = null;
+        try
+        {
+            pos = tapped.GetPosition(relativeTo);
+        }
+        catch
+        {
+            // Position may be unavailable for synthetic events without a visual root.
+        }
+
+        var parts = new StringBuilder();
+        AppendPointerTypeIfNonMouse(parts, tapped.Pointer.Type);
+        AppendPosition(parts, pos, prependSeparator: parts.Length > 0);
+        return new EventPayloadSnapshot(parts.Length > 0 ? parts.ToString() : null, pos, null);
+    }
+
+    private static EventPayloadSnapshot ExtractContextRequested(ContextRequestedEventArgs contextRequested, Visual? relativeTo)
+    {
+        if (relativeTo is InputElement inputElement)
+        {
+            try
+            {
+                if (contextRequested.TryGetPosition(inputElement, out var pos))
+                {
+                    return new EventPayloadSnapshot($"@ ({FormatCoord(pos.X)}, {FormatCoord(pos.Y)})", pos, null);
+                }
+            }
+            catch
+            {
+                // Ignore position lookup errors on detached visuals.
+            }
+        }
+
+        return default;
+    }
+
+    private static EventPayloadSnapshot ExtractScrollChanged(ScrollChangedEventArgs scrollChanged)
+    {
+        var parts = new StringBuilder();
+        AppendDeltaVector(parts, "ΔOffset", scrollChanged.OffsetDelta);
+        AppendDeltaVector(parts, "ΔExtent", scrollChanged.ExtentDelta);
+        AppendDeltaVector(parts, "ΔViewport", scrollChanged.ViewportDelta);
+        return new EventPayloadSnapshot(parts.Length > 0 ? parts.ToString() : null, null, null);
+    }
+
+    private static EventPayloadSnapshot ExtractBringIntoView(RequestBringIntoViewEventArgs bringIntoView)
+    {
+        var rect = bringIntoView.TargetRect;
+        if (rect == default)
+        {
+            return default;
+        }
+
+        var summary = $"Rect({FormatCoord(rect.X)}, {FormatCoord(rect.Y)}, {FormatCoord(rect.Width)}, {FormatCoord(rect.Height)})";
+        return new EventPayloadSnapshot(summary, null, null);
+    }
+
+    private static EventPayloadSnapshot ExtractFallback(RoutedEventArgs args)
+    {
+        var type = args.GetType();
+        if (type == typeof(RoutedEventArgs))
+        {
+            return default;
+        }
+
+        var formatter = FallbackCache.GetOrAdd(type, BuildFallbackFormatter);
+        var summary = formatter(args);
+        return string.IsNullOrEmpty(summary) ? default : new EventPayloadSnapshot(summary, null, null);
+    }
+
+    private static Func<RoutedEventArgs, string?> BuildFallbackFormatter(Type type)
+    {
+        // Tier 2: BCL [DebuggerDisplay("...")] safe subset.
+        var debuggerDisplay = type.GetCustomAttribute<DebuggerDisplayAttribute>(inherit: true);
+        if (!string.IsNullOrEmpty(debuggerDisplay?.Value) &&
+            TryCompileDebuggerDisplay(type, debuggerDisplay.Value, out var displayFormatter) &&
+            displayFormatter is not null)
+        {
+            return displayFormatter;
+        }
+
+        // Tier 3: explicit override of ToString() above RoutedEventArgs.
+        var toStringMethod = type.GetMethod(nameof(ToString), Type.EmptyTypes);
+        if (toStringMethod is not null &&
+            toStringMethod.DeclaringType != typeof(object) &&
+            toStringMethod.DeclaringType != typeof(RoutedEventArgs))
+        {
+            var fullName = type.FullName;
+            var shortName = type.Name;
+            return args =>
+            {
+                var raw = args.ToString();
+                if (string.IsNullOrWhiteSpace(raw) ||
+                    string.Equals(raw, fullName, StringComparison.Ordinal) ||
+                    string.Equals(raw, shortName, StringComparison.Ordinal))
+                {
+                    return null;
+                }
+
+                return Truncate(SanitizeText(raw), MaxFallbackLength);
+            };
+        }
+
+        // Tier 4: safe declared scalar/value properties on the subtype chain.
+        var properties = CollectSafeScalarProperties(type);
+        if (properties.Length > 0)
+        {
+            return args => FormatScalarProperties(args, properties);
+        }
+
+        return static _ => null;
+    }
+
+    private static bool TryCompileDebuggerDisplay(
+        Type rootType,
+        string template,
+        out Func<RoutedEventArgs, string?>? formatter)
+    {
+        formatter = null;
+        var parts = new List<DebuggerDisplayPart>();
+        var literal = new StringBuilder();
+        var i = 0;
+
+        while (i < template.Length)
+        {
+            var ch = template[i];
+            if (ch == '\\' && i + 1 < template.Length && template[i + 1] is '{' or '}')
+            {
+                literal.Append(template[i + 1]);
+                i += 2;
+                continue;
+            }
+
+            if (ch == '{')
+            {
+                if (literal.Length > 0)
+                {
+                    parts.Add(DebuggerDisplayPart.FromLiteral(literal.ToString()));
+                    literal.Clear();
+                }
+
+                var closeIndex = FindClosingBrace(template, i + 1);
+                if (closeIndex < 0)
+                {
+                    return false;
+                }
+
+                var token = template.AsSpan(i + 1, closeIndex - i - 1);
+                if (!TryParseDebuggerDisplayToken(rootType, token, out var memberPart))
+                {
+                    return false;
+                }
+
+                parts.Add(memberPart);
+                i = closeIndex + 1;
+                continue;
+            }
+
+            literal.Append(ch);
+            i++;
+        }
+
+        if (literal.Length > 0)
+        {
+            parts.Add(DebuggerDisplayPart.FromLiteral(literal.ToString()));
+        }
+
+        if (parts.Count == 0)
+        {
+            return false;
+        }
+
+        var compiledParts = parts.ToArray();
+        formatter = args =>
+        {
+            var builder = new StringBuilder(48);
+            for (var p = 0; p < compiledParts.Length; p++)
+            {
+                ref readonly var part = ref compiledParts[p];
+                if (part.Literal is not null)
+                {
+                    builder.Append(part.Literal);
+                }
+                else if (part.Getter is not null)
+                {
+                    try
+                    {
+                        var val = part.Getter(args);
+                        builder.Append(FormatDebuggerValue(val, part.NoQuotes, part.UseHex));
+                    }
+                    catch
+                    {
+                        builder.Append('?');
+                    }
+                }
+
+                if (builder.Length > MaxFallbackLength + 8)
+                {
+                    break;
+                }
+            }
+
+            var result = SanitizeText(builder.ToString());
+            return string.IsNullOrWhiteSpace(result) ? null : Truncate(result, MaxFallbackLength);
+        };
+
+        return true;
+    }
+
+    private static int FindClosingBrace(string text, int startIndex)
+    {
+        var depth = 0;
+        var inString = '\0';
+
+        for (var i = startIndex; i < text.Length; i++)
+        {
+            var ch = text[i];
+            if (inString != '\0')
+            {
+                if (ch == '\\' && i + 1 < text.Length)
+                {
+                    i++;
+                    continue;
+                }
+
+                if (ch == inString)
+                {
+                    inString = '\0';
+                }
+
+                continue;
+            }
+
+            if (ch is '"' or '\'')
+            {
+                inString = ch;
+            }
+            else if (ch is '(' or '[')
+            {
+                depth++;
+            }
+            else if (ch is ')' or ']')
+            {
+                if (depth > 0)
+                {
+                    depth--;
+                }
+            }
+            else if (ch == '}' && depth == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool TryParseDebuggerDisplayToken(
+        Type rootType,
+        ReadOnlySpan<char> token,
+        out DebuggerDisplayPart part)
+    {
+        part = default;
+        var segments = token.ToString().Split(',');
+        if (segments.Length == 0)
+        {
+            return false;
+        }
+
+        var expr = segments[0].Trim();
+        if (expr.Length == 0)
+        {
+            return false;
+        }
+
+        var noQuotes = false;
+        var useHex = false;
+        for (var i = 1; i < segments.Length; i++)
+        {
+            var spec = segments[i].Trim();
+            if (spec.Equals("nq", StringComparison.OrdinalIgnoreCase))
+            {
+                noQuotes = true;
+            }
+            else if (spec.Equals("h", StringComparison.OrdinalIgnoreCase) || spec.Equals("x", StringComparison.OrdinalIgnoreCase))
+            {
+                useHex = true;
+            }
+            else if (spec.Equals("d", StringComparison.OrdinalIgnoreCase) ||
+                     spec.Equals("nse", StringComparison.OrdinalIgnoreCase) ||
+                     spec.Equals("ac", StringComparison.OrdinalIgnoreCase) ||
+                     spec.Equals("raw", StringComparison.OrdinalIgnoreCase) ||
+                     spec.Equals("results", StringComparison.OrdinalIgnoreCase))
+            {
+                // Accepted standard IDE debugger flags requiring no extra formatting logic.
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        if (!TryBuildMemberChainGetter(rootType, expr, out var getter) || getter is null)
+        {
+            return false;
+        }
+
+        part = DebuggerDisplayPart.FromMember(getter, noQuotes, useHex);
+        return true;
+    }
+
+    private static bool TryBuildMemberChainGetter(
+        Type rootType,
+        string expression,
+        out Func<object, object?>? getter)
+    {
+        getter = null;
+        var chainNames = expression.Split('.');
+        var accessors = new Func<object, object?>[chainNames.Length];
+        var currentType = rootType;
+
+        for (var i = 0; i < chainNames.Length; i++)
+        {
+            var rawName = chainNames[i].Trim();
+            var isMethodCall = rawName.EndsWith("()", StringComparison.Ordinal);
+            var memberName = isMethodCall ? rawName[..^2].Trim() : rawName;
+            if (!IsValidIdentifier(memberName))
+            {
+                return false;
+            }
+
+            if (isMethodCall)
+            {
+                var method = FindInstanceMethod(currentType, memberName);
+                if (method is null || method.ReturnType == typeof(void))
+                {
+                    return false;
+                }
+
+                accessors[i] = target => method.Invoke(target, null);
+                currentType = method.ReturnType;
+                continue;
+            }
+
+            var property = FindInstanceProperty(currentType, memberName);
+            if (property is not null)
+            {
+                accessors[i] = target => property.GetValue(target);
+                currentType = property.PropertyType;
+                continue;
+            }
+
+            var field = FindInstanceField(currentType, memberName);
+            if (field is not null)
+            {
+                accessors[i] = target => field.GetValue(target);
+                currentType = field.FieldType;
+                continue;
+            }
+
+            return false;
+        }
+
+        getter = target =>
+        {
+            object? current = target;
+            for (var i = 0; i < accessors.Length; i++)
+            {
+                if (current is null)
+                {
+                    return null;
+                }
+
+                current = accessors[i](current);
+            }
+
+            return current;
+        };
+
+        return true;
+    }
+
+    private static bool IsValidIdentifier(string name)
+    {
+        if (name.Length == 0 || !(char.IsLetter(name[0]) || name[0] == '_'))
+        {
+            return false;
+        }
+
+        for (var i = 1; i < name.Length; i++)
+        {
+            var ch = name[i];
+            if (!char.IsLetterOrDigit(ch) && ch != '_')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static PropertyInfo? FindInstanceProperty(Type type, string name)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            var prop = current.GetProperty(name, flags);
+            if (prop is not null && prop.CanRead && prop.GetIndexParameters().Length == 0)
+            {
+                return prop;
+            }
+        }
+
+        return null;
+    }
+
+    private static FieldInfo? FindInstanceField(Type type, string name)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            var field = current.GetField(name, flags);
+            if (field is not null)
+            {
+                return field;
+            }
+        }
+
+        return null;
+    }
+
+    private static MethodInfo? FindInstanceMethod(Type type, string name)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            var method = current.GetMethod(name, flags, binder: null, Type.EmptyTypes, modifiers: null);
+            if (method is not null)
+            {
+                return method;
+            }
+        }
+
+        return null;
+    }
+
+    private static PropertyInfo[] CollectSafeScalarProperties(Type type)
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var collected = new List<PropertyInfo>();
+
+        for (var current = type; current is not null && current != typeof(RoutedEventArgs) && current != typeof(EventArgs) && current != typeof(object); current = current.BaseType)
+        {
+            var props = current.GetProperties(flags);
+            for (var i = 0; i < props.Length; i++)
+            {
+                var prop = props[i];
+                if (!prop.CanRead || prop.GetMethod?.IsPublic != true || prop.GetIndexParameters().Length > 0)
+                {
+                    continue;
+                }
+
+                if (!IsSafeScalarType(prop.PropertyType) || !seen.Add(prop.Name))
+                {
+                    continue;
+                }
+
+                collected.Add(prop);
+            }
+        }
+
+        return [.. collected];
+    }
+
+    private static bool IsSafeScalarType(Type type)
+    {
+        var unwrapped = Nullable.GetUnderlyingType(type) ?? type;
+        return unwrapped.IsEnum || SafeScalarTypes.Contains(unwrapped);
+    }
+
+    private static string? FormatScalarProperties(RoutedEventArgs args, PropertyInfo[] properties)
+    {
+        var builder = new StringBuilder();
+        var written = 0;
+
+        for (var i = 0; i < properties.Length && written < MaxScalarProperties; i++)
+        {
+            var prop = properties[i];
+            object? value;
+            try
+            {
+                value = prop.GetValue(args);
+            }
+            catch
+            {
+                continue;
+            }
+
+            if (value is null)
+            {
+                continue;
+            }
+
+            if (written > 0)
+            {
+                builder.Append(", ");
+            }
+
+            builder.Append(prop.Name);
+            builder.Append('=');
+            builder.Append(FormatScalarValue(value));
+            written++;
+
+            if (builder.Length >= MaxFallbackLength)
+            {
+                break;
+            }
+        }
+
+        return written == 0 ? null : Truncate(SanitizeText(builder.ToString()), MaxFallbackLength);
+    }
+
+    private static string FormatDebuggerValue(object? value, bool noQuotes, bool useHex)
+    {
+        if (value is null)
+        {
+            return "null";
+        }
+
+        if (value is string text)
+        {
+            var sanitized = SanitizeText(text);
+            return noQuotes ? sanitized : $"\"{sanitized}\"";
+        }
+
+        if (value is char ch)
+        {
+            var charText = FormatControlChar(ch);
+            return noQuotes ? charText : $"'{charText}'";
+        }
+
+        if (value is bool b)
+        {
+            return b ? "true" : "false";
+        }
+
+        if (useHex)
+        {
+            var hex = value switch
+            {
+                byte v => $"0x{v.ToString("x", CultureInfo.InvariantCulture)}",
+                sbyte v => $"0x{v.ToString("x", CultureInfo.InvariantCulture)}",
+                short v => $"0x{v.ToString("x", CultureInfo.InvariantCulture)}",
+                ushort v => $"0x{v.ToString("x", CultureInfo.InvariantCulture)}",
+                int v => $"0x{v.ToString("x", CultureInfo.InvariantCulture)}",
+                uint v => $"0x{v.ToString("x", CultureInfo.InvariantCulture)}",
+                long v => $"0x{v.ToString("x", CultureInfo.InvariantCulture)}",
+                ulong v => $"0x{v.ToString("x", CultureInfo.InvariantCulture)}",
+                _ => null,
+            };
+
+            if (hex is not null)
+            {
+                return hex;
+            }
+        }
+
+        return value is IFormattable formattable
+            ? formattable.ToString(null, CultureInfo.InvariantCulture)
+            : value.ToString() ?? string.Empty;
+    }
+
+    private static string FormatScalarValue(object value)
+    {
+        return value switch
+        {
+            string s => $"\"{Truncate(SanitizeText(s), 20)}\"",
+            char c => $"'{FormatControlChar(c)}'",
+            bool b => b ? "True" : "False",
+            Size size => FormatSize(size),
+            Point pt => $"({FormatCoord(pt.X)}, {FormatCoord(pt.Y)})",
+            Vector vec => $"({FormatNumber(vec.X)}, {FormatNumber(vec.Y)})",
+            Rect r => $"Rect({FormatCoord(r.X)}, {FormatCoord(r.Y)}, {FormatCoord(r.Width)}, {FormatCoord(r.Height)})",
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            _ => value.ToString() ?? string.Empty,
+        };
+    }
+
+    private static string SanitizeText(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        var builder = new StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var ch = text[i];
+            switch (ch)
+            {
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
+                default:
+                    if (char.IsControl(ch))
+                    {
+                        builder.Append("\\u");
+                        builder.Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        builder.Append(ch);
+                    }
+
+                    break;
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private static string FormatControlChar(char ch)
+    {
+        return ch switch
+        {
+            '\r' => "\\r",
+            '\n' => "\\n",
+            '\t' => "\\t",
+            _ when char.IsControl(ch) => $"\\u{(int)ch:x4}",
+            _ => ch.ToString(),
+        };
+    }
+
+    private static string Truncate(string text, int maxLength)
+    {
+        return text.Length <= maxLength ? text : string.Concat(text.AsSpan(0, Math.Max(0, maxLength - 1)), "…");
+    }
+
+    private static void AppendDeltaVector(StringBuilder parts, string label, Vector delta)
+    {
+        if (Math.Abs(delta.X) < 0.01 && Math.Abs(delta.Y) < 0.01)
+        {
+            return;
+        }
+
+        if (parts.Length > 0)
+        {
+            parts.Append(", ");
+        }
+
+        parts.Append(label);
+        parts.Append('(');
+        parts.Append(FormatNumber(delta.X));
+        parts.Append(", ");
+        parts.Append(FormatNumber(delta.Y));
+        parts.Append(')');
+    }
+
+    private static string FormatSize(Size size)
+    {
+        return $"{FormatCoord(size.Width)}×{FormatCoord(size.Height)}";
+    }
+
+    private readonly record struct DebuggerDisplayPart(
+        string? Literal,
+        Func<object, object?>? Getter,
+        bool NoQuotes,
+        bool UseHex)
+    {
+        public static DebuggerDisplayPart FromLiteral(string literal) => new(literal, null, false, false);
+
+        public static DebuggerDisplayPart FromMember(Func<object, object?> getter, bool noQuotes, bool useHex) =>
+            new(null, getter, noQuotes, useHex);
+    }
+
+    private static MouseButton TryGetMouseButton(PointerEventArgs args, Visual? relativeTo)
+    {
+        try
+        {
+            var props = args.GetCurrentPoint(relativeTo).Properties;
+            return props.PointerUpdateKind switch
+            {
+                PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.LeftButtonReleased => MouseButton.Left,
+                PointerUpdateKind.RightButtonPressed or PointerUpdateKind.RightButtonReleased => MouseButton.Right,
+                PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.MiddleButtonReleased => MouseButton.Middle,
+                PointerUpdateKind.XButton1Pressed or PointerUpdateKind.XButton1Released => MouseButton.XButton1,
+                PointerUpdateKind.XButton2Pressed or PointerUpdateKind.XButton2Released => MouseButton.XButton2,
+                _ when props.IsLeftButtonPressed => MouseButton.Left,
+                _ when props.IsRightButtonPressed => MouseButton.Right,
+                _ when props.IsMiddleButtonPressed => MouseButton.Middle,
+                _ when props.IsXButton1Pressed => MouseButton.XButton1,
+                _ when props.IsXButton2Pressed => MouseButton.XButton2,
+                _ => MouseButton.None,
+            };
+        }
+        catch
+        {
+            return MouseButton.None;
+        }
+    }
+
+    private static Point? TryGetPosition(PointerEventArgs args, Visual? relativeTo)
+    {
+        try
+        {
+            return args.GetPosition(relativeTo);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static Point? TryGetDragPosition(DragEventArgs args, Visual relativeTo)
+    {
+        try
+        {
+            return args.GetPosition(relativeTo);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void AppendPointerTypeIfNonMouse(StringBuilder parts, PointerType pointerType)
+    {
+        if (pointerType == PointerType.Mouse)
+        {
+            return;
+        }
+
+        if (parts.Length > 0)
+        {
+            parts.Append(' ');
+        }
+
+        parts.Append(pointerType);
+    }
+
+    private static void AppendPosition(StringBuilder parts, Point? pos, bool prependSeparator = true)
+    {
+        if (pos is not { } point)
+        {
+            return;
+        }
+
+        if (prependSeparator && parts.Length > 0)
+        {
+            parts.Append(" @ ");
+        }
+
+        parts.Append('(');
+        parts.Append(FormatCoord(point.X));
+        parts.Append(", ");
+        parts.Append(FormatCoord(point.Y));
+        parts.Append(')');
+    }
+
+    private static void AppendModifiers(StringBuilder parts, KeyModifiers modifiers)
+    {
+        if (modifiers == KeyModifiers.None)
+        {
+            return;
+        }
+
+        if (parts.Length > 0)
+        {
+            parts.Append(" [");
+            parts.Append(FormatModifiers(modifiers));
+            parts.Append(']');
+        }
+        else
+        {
+            parts.Append(FormatModifiers(modifiers));
+        }
+    }
+
+    private static string FormatModifiers(KeyModifiers modifiers)
+    {
+        var builder = new StringBuilder();
+        if (modifiers.HasFlag(KeyModifiers.Control))
+        {
+            builder.Append("Ctrl");
+        }
+
+        if (modifiers.HasFlag(KeyModifiers.Shift))
+        {
+            if (builder.Length > 0)
+            {
+                builder.Append('+');
+            }
+
+            builder.Append("Shift");
+        }
+
+        if (modifiers.HasFlag(KeyModifiers.Alt))
+        {
+            if (builder.Length > 0)
+            {
+                builder.Append('+');
+            }
+
+            builder.Append("Alt");
+        }
+
+        if (modifiers.HasFlag(KeyModifiers.Meta))
+        {
+            if (builder.Length > 0)
+            {
+                builder.Append('+');
+            }
+
+            builder.Append("Meta");
+        }
+
+        return builder.ToString();
+    }
+
+    private static string FormatNumber(double value)
+    {
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    private static string FormatCoord(double value)
+    {
+        return value.ToString("0", CultureInfo.InvariantCulture);
+    }
+}

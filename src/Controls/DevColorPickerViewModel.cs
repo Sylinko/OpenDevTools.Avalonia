@@ -162,7 +162,7 @@ internal sealed class DevColorPickerViewModel : ObservableObject
 
     public IBrush OriginalBrush => new SolidColorBrush(OriginalColor);
 
-    public string OriginalTooltip => $"Original: {FormatHex(OriginalColor)} — click to revert";
+    public DevToolTipContent OriginalTooltip => new($"Original: {FormatHex(OriginalColor)}", "Click to revert");
 
     public ColorInputFormat InputFormat
     {
