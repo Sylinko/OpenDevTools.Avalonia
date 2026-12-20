@@ -14,6 +14,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License"></a>
 </p>
 
+<br/>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Sylinko/OpenDevTools.Avalonia/main/img/banner-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Sylinko/OpenDevTools.Avalonia/main/img/banner-light.png" />
+  <img src="https://raw.githubusercontent.com/Sylinko/OpenDevTools.Avalonia/main/img/banner-dark.png" alt="OpenDevTools.Avalonia Screenshot" width="840" />
+</picture>
+
 </div>
 
 <br/>
