@@ -55,74 +55,55 @@ public class EditorReversibilityTests
     [Test]
     public void ThicknessEditor_RejectsNonFinite_AndClearsValidationErrorsOnValidCommit()
     {
-        AvaloniaTestFixture.RunOnUIThread(() =>
+        AvaloniaTestFixture.RunWithSession(session =>
         {
-            var app = Application.Current;
-            Assert.That(app, Is.Not.Null);
-            if (app is null)
+            var editor = new ThicknessEditor { Thickness = new Thickness(1, 2, 3, 4) };
+            var host = new OpenDevTools.Avalonia.Views.DevToolsWindow(session)
             {
-                return;
-            }
-
-            var originalClock = OpenDevTools.Avalonia.Internals.AvaloniaInternals.GetGlobalClock();
+                Width = 300,
+                Height = 200,
+                Content = editor,
+            };
+            host.Show();
+            host.UpdateLayout();
             try
             {
-                using var session = new OpenDevTools.Avalonia.Services.DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
-                var editor = new ThicknessEditor { Thickness = new Thickness(1, 2, 3, 4) };
-                var host = new OpenDevTools.Avalonia.Views.DevToolsWindow(session)
+                var leftBox = editor.GetVisualDescendants().OfType<CommitTextBox>().FirstOrDefault(b => b.Name == "PART_Left");
+                Assert.That(leftBox, Is.Not.Null);
+                if (leftBox is null)
                 {
-                    Width = 300,
-                    Height = 200,
-                    Content = editor,
-                };
-                host.Show();
-                host.UpdateLayout();
-                try
-                {
-                    var leftBox = editor.GetVisualDescendants().OfType<CommitTextBox>().FirstOrDefault(b => b.Name == "PART_Left");
-                    Assert.That(leftBox, Is.Not.Null);
-                    if (leftBox is null)
-                    {
-                        return;
-                    }
-
-                    leftBox.Text = "NaN";
-                    leftBox.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.Enter,
-                    });
-                    Assert.Multiple(() =>
-                    {
-                        Assert.That(DataValidationErrors.GetHasErrors(leftBox), Is.True);
-                        Assert.That(editor.Thickness.Left, Is.EqualTo(1));
-                        Assert.That(leftBox.Text, Is.EqualTo("1"));
-                    });
-
-                    leftBox.Text = "12.5";
-                    leftBox.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.Enter,
-                    });
-                    Assert.Multiple(() =>
-                    {
-                        Assert.That(DataValidationErrors.GetHasErrors(leftBox), Is.False);
-                        Assert.That(editor.Thickness.Left, Is.EqualTo(12.5));
-                        Assert.That(leftBox.CommittedText, Is.EqualTo("12.5"));
-                    });
+                    return;
                 }
-                finally
+
+                leftBox.Text = "NaN";
+                leftBox.RaiseEvent(new KeyEventArgs
                 {
-                    host.Close();
-                }
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Enter,
+                });
+                Assert.Multiple(() =>
+                {
+                    Assert.That(DataValidationErrors.GetHasErrors(leftBox), Is.True);
+                    Assert.That(editor.Thickness.Left, Is.EqualTo(1));
+                    Assert.That(leftBox.Text, Is.EqualTo("1"));
+                });
+
+                leftBox.Text = "12.5";
+                leftBox.RaiseEvent(new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Enter,
+                });
+                Assert.Multiple(() =>
+                {
+                    Assert.That(DataValidationErrors.GetHasErrors(leftBox), Is.False);
+                    Assert.That(editor.Thickness.Left, Is.EqualTo(12.5));
+                    Assert.That(leftBox.CommittedText, Is.EqualTo("12.5"));
+                });
             }
             finally
             {
-                if (originalClock is not null)
-                {
-                    OpenDevTools.Avalonia.Internals.AvaloniaInternals.SetGlobalClock(originalClock);
-                }
+                host.Close();
             }
         });
     }

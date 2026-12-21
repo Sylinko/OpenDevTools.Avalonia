@@ -56,7 +56,6 @@ internal sealed class EventsViewModel : ActivatableViewModel
     private readonly Func<IClipboard?> _clipboardProvider;
     private readonly Action<object> _locateElementAction;
     private readonly DispatcherTimer _refreshTimer;
-    private readonly DispatcherTimer _copiedResetTimer;
 
     private bool _isRefreshPending;
     private int _filterBatchDepth;
@@ -103,12 +102,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             }
         };
 
-        _copiedResetTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        _copiedResetTimer.Tick += (_, _) =>
-        {
-            _copiedResetTimer.Stop();
-            IsCopied = false;
-        };
+        LifetimeDisposables.Add(CopyFeedback);
 
         TogglePauseCommand = new RelayCommand(() =>
         {
@@ -505,22 +499,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         private set => SetProperty(ref field, value);
     } = string.Empty;
 
-    public bool IsCopied
-    {
-        get;
-        private set
-        {
-            if (SetProperty(ref field, value))
-            {
-                RaisePropertyChanged(nameof(CopyButtonLabel));
-                RaisePropertyChanged(nameof(CopyButtonIconKind));
-            }
-        }
-    }
-
-    public string CopyButtonLabel => IsCopied ? "Copied" : "Copy for AI";
-
-    public DevIconKind CopyButtonIconKind => IsCopied ? DevIconKind.Check : DevIconKind.Copy;
+    public CopyFeedbackState CopyFeedback { get; } = new("Copy for AI");
 
     public EventsSortColumn SortColumn
     {
@@ -1307,7 +1286,6 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     protected override void OnDisposing()
     {
-        _copiedResetTimer.Stop();
         Waterfall.Dispose();
     }
 
@@ -1891,11 +1869,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         var entries = FilteredEvents.Select(static r => r.Entry).ToArray();
         var scope = HasPinnedTarget ? PinnedTargetLabel : HasTimeRange ? TimeRangeLabel : "Global";
         var markdown = EventTraceExporter.ExportTraceForAi(entries, _session.SourceLocator, scope);
-        clipboard.SetTextAsync(markdown).Detach("Failed to copy filtered event trace.");
-
-        IsCopied = true;
-        _copiedResetTimer.Stop();
-        _copiedResetTimer.Start();
+        CopyFeedback.CopyAsync(clipboard, markdown, "Failed to copy filtered event trace.").Detach();
     }
 
     private static string FormatRangeMs(double ms)

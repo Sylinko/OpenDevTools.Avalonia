@@ -70,6 +70,73 @@ internal sealed class DispatcherDebounceTimer : IDebounceTimer
     }
 }
 
+internal sealed class ThreadPoolDebounceTimer : IDebounceTimer
+{
+    private readonly SyncLock _lock = new();
+    private Timer? _timer;
+    private bool _isDisposed;
+
+    public TimeSpan Interval { get; set; }
+
+    public event Action? Callback;
+
+    public void Start()
+    {
+        lock (_lock)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            if (_timer is null)
+            {
+                _timer = new Timer(OnTick, null, Interval, Timeout.InfiniteTimeSpan);
+            }
+            else
+            {
+                _timer.Change(Interval, Timeout.InfiniteTimeSpan);
+            }
+        }
+    }
+
+    public void Stop()
+    {
+        lock (_lock)
+        {
+            _timer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _isDisposed = true;
+            _timer?.Dispose();
+            _timer = null;
+        }
+    }
+
+    private void OnTick(object? state)
+    {
+        lock (_lock)
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+        }
+
+        Callback?.Invoke();
+    }
+}
+
 /// <summary>
 /// A lightweight debounced executor with an optional <see cref="MaximumDelay"/> cap
 /// so continuous streams cannot starve UI updates indefinitely.

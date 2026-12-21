@@ -610,7 +610,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
     private readonly Func<IClipboard?> _clipboardProvider;
     private readonly Action<object> _navigateToElement;
     private readonly HashSet<string> _collapsedGroupKeys = new(StringComparer.Ordinal);
-    private readonly DispatcherTimer _feedbackTimer;
+    private readonly DebounceExecutor<DispatcherDebounceTimer> _feedbackResetDebouncer;
     private ChangesGroupMode _groupMode = ChangesGroupMode.ByElement;
     private ChangesPreviewTab _previewTab = ChangesPreviewTab.AiPrompt;
     private bool _showPending = true;
@@ -640,8 +640,9 @@ internal sealed class ChangesViewModel : ActivatableViewModel
         _session.ChangeLedger.EntriesChanged += OnLedgerEntriesChanged;
         LifetimeDisposables.Add(Disposable.Create(() => _session.ChangeLedger.EntriesChanged -= OnLedgerEntriesChanged));
 
-        _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1800) };
-        _feedbackTimer.Tick += OnFeedbackTimerTick;
+        _feedbackResetDebouncer = new DebounceExecutor<DispatcherDebounceTimer>(
+            () => CopyFeedbackText = null,
+            TimeSpan.FromMilliseconds(1800));
 
         CopyAiPromptCommand = new RelayCommand(CopyAiPrompt, () => SelectedExportCount > 0);
         CopyXamlCommand = new RelayCommand(CopyXaml, () => SelectedExportCount > 0);
@@ -1017,8 +1018,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
     protected override void OnDisposing()
     {
-        _feedbackTimer.Stop();
-        _feedbackTimer.Tick -= OnFeedbackTimerTick;
+        _feedbackResetDebouncer.Dispose();
     }
 
     private List<ChangeGroupViewModel> BuildGroups(
@@ -1484,21 +1484,24 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
     private void CopyTextWithFeedback(string text, string feedbackLabel)
     {
-        if (string.IsNullOrEmpty(text))
+        CopyTextWithFeedbackAsync(text, feedbackLabel).Detach("Failed to copy changes output to clipboard.");
+    }
+
+    private async Task CopyTextWithFeedbackAsync(string text, string feedbackLabel)
+    {
+        if (string.IsNullOrEmpty(text) || _clipboardProvider() is not { } clipboard)
         {
             return;
         }
 
-        var clipboard = _clipboardProvider();
-        if (clipboard is null)
+        await clipboard.SetTextAsync(text);
+        if (IsDisposed)
         {
             return;
         }
 
-        clipboard.SetTextAsync(text).Detach("Failed to copy changes output to clipboard.");
         CopyFeedbackText = feedbackLabel;
-        _feedbackTimer.Stop();
-        _feedbackTimer.Start();
+        _feedbackResetDebouncer.Trigger();
     }
 
     private void RaiseCommandStates()
@@ -1549,12 +1552,6 @@ internal sealed class ChangesViewModel : ActivatableViewModel
     private void OnFilterChanged(object? sender, EventArgs e)
     {
         RefreshFromLedger();
-    }
-
-    private void OnFeedbackTimerTick(object? sender, EventArgs e)
-    {
-        _feedbackTimer.Stop();
-        CopyFeedbackText = null;
     }
 
     private sealed record GroupBucket(

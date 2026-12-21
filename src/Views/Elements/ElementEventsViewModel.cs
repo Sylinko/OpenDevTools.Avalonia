@@ -28,7 +28,6 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
     private readonly DevToolsSession _session;
     private readonly Func<IClipboard?> _clipboardProvider;
     private readonly DispatcherTimer _refreshTimer;
-    private readonly DispatcherTimer _copiedResetTimer;
 
     private EventTargetScope _scope = EventTargetScope.AllOnRoute;
     private bool _isRefreshPending;
@@ -74,12 +73,7 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
             }
         };
 
-        _copiedResetTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        _copiedResetTimer.Tick += (_, _) =>
-        {
-            _copiedResetTimer.Stop();
-            IsCopied = false;
-        };
+        LifetimeDisposables.Add(CopyFeedback);
 
         OpenInGlobalEventsCommand = new RelayCommand(
             () => openInGlobalEventsAction?.Invoke(_target),
@@ -145,22 +139,7 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
             _ => "No recorded events have routed through this element yet.",
         };
 
-    public bool IsCopied
-    {
-        get;
-        private set
-        {
-            if (SetProperty(ref field, value))
-            {
-                RaisePropertyChanged(nameof(CopyButtonLabel));
-                RaisePropertyChanged(nameof(CopyButtonIconKind));
-            }
-        }
-    }
-
-    public string CopyButtonLabel => IsCopied ? "Copied" : "Copy";
-
-    public DevIconKind CopyButtonIconKind => IsCopied ? DevIconKind.Check : DevIconKind.Copy;
+    public CopyFeedbackState CopyFeedback { get; } = new("Copy");
 
     public RelayCommand OpenInGlobalEventsCommand { get; }
 
@@ -367,7 +346,6 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
 
     protected override void OnDisposing()
     {
-        _copiedResetTimer.Stop();
         Waterfall.Dispose();
     }
 
@@ -423,10 +401,6 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
             entries,
             _session.SourceLocator,
             $"{tracked.DisplayNameWithLiveness} ({Scope})");
-        clipboard.SetTextAsync(markdown).Detach("Failed to copy element events trace.");
-
-        IsCopied = true;
-        _copiedResetTimer.Stop();
-        _copiedResetTimer.Start();
+        CopyFeedback.CopyAsync(clipboard, markdown, "Failed to copy element events trace.").Detach();
     }
 }

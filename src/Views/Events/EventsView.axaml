@@ -26,11 +26,11 @@
             <StackPanel
               Orientation="Horizontal" Spacing="4">
               <controls:DevIcon
-                Kind="{Binding CopyButtonIconKind}"
+                Kind="{Binding CopyFeedback.IconKind}"
                 Size="12"/>
               <TextBlock
                 VerticalAlignment="Center"
-                Text="{Binding CopyButtonLabel}"/>
+                Text="{Binding CopyFeedback.Label}"/>
             </StackPanel>
           </Button>
         </StackPanel>

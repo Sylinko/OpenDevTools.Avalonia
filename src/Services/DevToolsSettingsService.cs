@@ -21,12 +21,13 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     private const string GlobalSettingsFileName = "settings.json";
     private const int MaxSanitizedProfileLength = 40;
     private static readonly TimeSpan SaveDebounceDelay = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan SaveMaxDelay = TimeSpan.FromSeconds(2);
 
     private readonly DevToolsOptions _options;
     private readonly string? _fallbackWarning;
     private readonly object _saveLock = new();
     private readonly object _writeLock = new();
-    private Timer? _saveTimer;
+    private readonly DebounceExecutor<ThreadPoolDebounceTimer> _saveDebouncer;
     private bool _isLoading;
     private bool _hasPendingLocalEdits;
     private long _editVersion;
@@ -50,6 +51,11 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         {
             SettingsFilePath = string.Empty;
         }
+
+        _saveDebouncer = new DebounceExecutor<ThreadPoolDebounceTimer>(
+            FlushPendingSave,
+            SaveDebounceDelay,
+            SaveMaxDelay);
 
         Load();
     }
@@ -300,9 +306,9 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         _isLoading = true;
         try
         {
+            _saveDebouncer.Cancel();
             lock (_saveLock)
             {
-                CancelScheduledTimerLocked();
                 _hasPendingSave = false;
                 _hasPendingLocalEdits = false;
             }
@@ -367,6 +373,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             return;
         }
 
+        _saveDebouncer.Cancel();
         lock (_saveLock)
         {
             if (_isDisposed)
@@ -374,7 +381,6 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                 return;
             }
 
-            CancelScheduledTimerLocked();
             _hasPendingSave = false;
         }
 
@@ -388,10 +394,10 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             return;
         }
 
+        _saveDebouncer.Cancel();
         bool shouldWrite;
         lock (_saveLock)
         {
-            CancelScheduledTimerLocked();
             shouldWrite = _hasPendingSave;
             _hasPendingSave = false;
         }
@@ -454,9 +460,9 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             }
 
             _isDisposed = true;
-            CancelScheduledTimerLocked();
         }
 
+        _saveDebouncer.Dispose();
         FlushPendingSave();
 
         if (IsPersistenceEnabled)
@@ -681,21 +687,9 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             }
 
             _hasPendingSave = true;
-            if (_saveTimer is null)
-            {
-                _saveTimer = new Timer(_ => FlushPendingSave(), null, SaveDebounceDelay, Timeout.InfiniteTimeSpan);
-            }
-            else
-            {
-                _saveTimer.Change(SaveDebounceDelay, Timeout.InfiniteTimeSpan);
-            }
         }
-    }
 
-    private void CancelScheduledTimerLocked()
-    {
-        _saveTimer?.Dispose();
-        _saveTimer = null;
+        _saveDebouncer.Trigger();
     }
 
     private void WriteSettingsToDisk()

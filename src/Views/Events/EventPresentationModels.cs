@@ -359,7 +359,6 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
     private readonly ISourceNavigationService _sourceNavigation;
     private readonly Func<IClipboard?> _clipboardProvider;
     private readonly Action<object>? _locateTargetAction;
-    private DispatcherTimer? _copiedResetTimer;
     private RecordedEventEntry? _entry;
     private SourceLocation? _sourceLocation;
     private SourceLocation? _handledByLocation;
@@ -481,22 +480,7 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
         ? $"{_entry.Hops.Count.ToString(CultureInfo.InvariantCulture)} {(_entry.Hops.Count == 1 ? "hop" : "hops")}"
         : string.Empty;
 
-    public bool IsCopied
-    {
-        get;
-        private set
-        {
-            if (SetProperty(ref field, value))
-            {
-                RaisePropertyChanged(nameof(CopyButtonLabel));
-                RaisePropertyChanged(nameof(CopyButtonIconKind));
-            }
-        }
-    }
-
-    public string CopyButtonLabel => IsCopied ? "Copied" : "Copy for AI";
-
-    public DevIconKind CopyButtonIconKind => IsCopied ? DevIconKind.Check : DevIconKind.Copy;
+    public CopyFeedbackState CopyFeedback { get; } = new("Copy for AI");
 
     public RelayCommand LocateSourceCommand { get; }
 
@@ -585,7 +569,7 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
             Hops = hopModels;
         }
 
-        IsCopied = false;
+        CopyFeedback.Reset();
         RaiseAllChanged();
     }
 
@@ -597,8 +581,7 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
         }
 
         _isDisposed = true;
-        _copiedResetTimer?.Stop();
-        _copiedResetTimer = null;
+        CopyFeedback.Dispose();
     }
 
     private void RaiseAllChanged()
@@ -668,20 +651,6 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
         }
 
         var markdown = EventTraceExporter.ExportSingleEventForAi(_entry, _sourceLocator);
-        clipboard.SetTextAsync(markdown).Detach("Failed to copy event trace.");
-
-        IsCopied = true;
-        if (_copiedResetTimer is null)
-        {
-            _copiedResetTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-            _copiedResetTimer.Tick += (_, _) =>
-            {
-                _copiedResetTimer?.Stop();
-                IsCopied = false;
-            };
-        }
-
-        _copiedResetTimer.Stop();
-        _copiedResetTimer.Start();
+        CopyFeedback.CopyAsync(clipboard, markdown, "Failed to copy event trace.").Detach();
     }
 }

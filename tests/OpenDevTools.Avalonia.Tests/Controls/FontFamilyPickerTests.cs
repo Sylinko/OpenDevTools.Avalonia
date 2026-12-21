@@ -55,15 +55,8 @@ public class FontFamilyPickerTests
     [Test]
     public void FontFamilyPicker_KeepsSearchIsolated_AndSupportsResetAndUnsetSafety()
     {
-        AvaloniaTestFixture.RunOnUIThread(() =>
+        AvaloniaTestFixture.RunWithSession(session =>
         {
-            var app = Application.Current;
-            Assert.That(app, Is.Not.Null);
-            if (app is null)
-            {
-                return;
-            }
-
             var textBlock = new TextBlock();
             using var explorer = new PropertiesExplorerViewModel(
                 textBlock,
@@ -82,7 +75,6 @@ public class FontFamilyPickerTests
                 v => (fontEntry.TrySetValue(v, out var err), err));
             var picker = (FontFamilyPicker)new FontFamilyPropertyEditorProvider().CreateInlineEditor(context);
 
-            using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
             var window = new DevToolsWindow(session)
             {
                 Width = 360,
@@ -186,11 +178,9 @@ public class FontFamilyPickerTests
     [Test]
     public void FontFamilyPicker_ExternalUpdateWhileFocused_PreservesSearchTextUntilBlur()
     {
-        AvaloniaTestFixture.RunOnUIThread(() =>
+        AvaloniaTestFixture.RunWithSession(session =>
         {
-            var app = Application.Current;
-            Assert.That(app, Is.Not.Null);
-            if (app is null || FontFamilyCatalog.Shared.Items.Count < 2)
+            if (FontFamilyCatalog.Shared.Items.Count < 2)
             {
                 return;
             }
@@ -215,7 +205,6 @@ public class FontFamilyPickerTests
             };
             var other = new TextBox();
 
-            using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
             var window = new DevToolsWindow(session)
             {
                 Width = 360,
