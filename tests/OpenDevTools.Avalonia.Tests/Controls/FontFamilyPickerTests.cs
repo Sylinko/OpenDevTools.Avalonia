@@ -182,4 +182,76 @@ public class FontFamilyPickerTests
             }
         });
     }
+
+    [Test]
+    public void FontFamilyPicker_ExternalUpdateWhileFocused_PreservesSearchTextUntilBlur()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null || FontFamilyCatalog.Shared.Items.Count < 2)
+            {
+                return;
+            }
+
+            var firstFont = FontFamilyCatalog.Shared.Items[0].FontFamily;
+            var secondFont = FontFamilyCatalog.Shared.Items[1].FontFamily;
+            var textBlock = new TextBlock { FontFamily = firstFont };
+            using var explorer = new PropertiesExplorerViewModel(
+                textBlock,
+                "TextBlock",
+                PropertyEditorRegistry.CreateDefault(),
+                NullPropertyMutationRecorder.Instance,
+                [],
+                () => false);
+            var pane = explorer.NavigationFrames[0];
+            var fontEntry = pane.VisibleEntries.First(e => e.Name == nameof(TextBlock.FontFamily));
+            var rowHost = new OpenDevTools.Avalonia.Views.Elements.Properties.PropertyRowEditorHost
+            {
+                Explorer = explorer,
+                Pane = pane,
+                Entry = fontEntry,
+            };
+            var other = new TextBox();
+
+            using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+            var window = new DevToolsWindow(session)
+            {
+                Width = 360,
+                Height = 160,
+                Content = new StackPanel { Children = { rowHost, other } },
+            };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                var picker = rowHost.Child as FontFamilyPicker;
+                Assert.That(picker, Is.Not.Null);
+                var acb = picker?.GetVisualDescendants().OfType<AutoCompleteBox>().Single();
+                Assert.That(acb, Is.Not.Null);
+                if (picker is null || acb is null)
+                {
+                    return;
+                }
+
+                acb.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(picker.IsKeyboardFocusWithin, Is.True);
+
+                acb.SetCurrentValue(AutoCompleteBox.TextProperty, "zz_draft_query");
+                textBlock.FontFamily = secondFont;
+                pane.ProcessPendingRefreshes();
+                Assert.That(acb.Text, Is.EqualTo("zz_draft_query"));
+
+                other.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(acb.Text, Is.EqualTo(FontFamilyCatalog.Shared.Items[1].DisplayName));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
 }

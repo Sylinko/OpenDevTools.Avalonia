@@ -71,6 +71,12 @@ internal sealed class FontFamilyPicker : TemplatedControl
     private bool _isSynchronizing;
     private bool _cancelPendingSelection;
 
+    internal bool IsEditingOrDropDownOpen => IsKeyboardFocusWithin || _autoCompleteBox?.IsDropDownOpen == true;
+
+    internal event EventHandler? DropDownOpened;
+
+    internal event EventHandler? DropDownClosed;
+
     public FontFamilyPicker() : this(FontFamilyCatalog.Shared)
     {
     }
@@ -256,6 +262,8 @@ internal sealed class FontFamilyPicker : TemplatedControl
             _dropDownListBox = listBox;
             _dropDownListBox.AddHandler(PointerReleasedEvent, HandleDropDownListBoxPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         }
+
+        DropDownOpened?.Invoke(this, EventArgs.Empty);
     }
 
     private void DetachDropDownListBox()
@@ -293,10 +301,12 @@ internal sealed class FontFamilyPicker : TemplatedControl
             _cancelPendingSelection = false;
             _pendingDropDownItem = null;
             RestoreCommittedSelection();
+            DropDownClosed?.Invoke(this, EventArgs.Empty);
             return;
         }
 
         CommitCurrentSelectionOrRestore(allowCustomParse: false);
+        DropDownClosed?.Invoke(this, EventArgs.Empty);
     }
 
     private void HandleKeyDown(object? sender, KeyEventArgs e)

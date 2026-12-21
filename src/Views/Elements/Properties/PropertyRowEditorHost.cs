@@ -14,6 +14,9 @@ internal sealed class PropertyRowEditorHost : Decorator
     public static readonly StyledProperty<PropertiesExplorerViewModel?> ExplorerProperty =
         AvaloniaProperty.Register<PropertyRowEditorHost, PropertiesExplorerViewModel?>(nameof(Explorer));
 
+    public static readonly StyledProperty<PropertyPaneViewModel?> PaneProperty =
+        AvaloniaProperty.Register<PropertyRowEditorHost, PropertyPaneViewModel?>(nameof(Pane));
+
     public PropertyRowEditorHost()
     {
         ClipToBounds = true;
@@ -31,15 +34,41 @@ internal sealed class PropertyRowEditorHost : Decorator
         set => SetValue(ExplorerProperty, value);
     }
 
+    public PropertyPaneViewModel? Pane
+    {
+        get => GetValue(PaneProperty);
+        set => SetValue(PaneProperty, value);
+    }
+
     private IPropertyEditorProvider? _currentProvider;
     private PropertyEntry? _subscribedEntry;
+    private PropertyPaneViewModel? _activeEditingPane;
+    private PropertyEntry? _activeEditingEntry;
+    private ComboBox? _subscribedCombo;
+    private FontFamilyPicker? _subscribedFontPicker;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
 
+        if (change.Property == PaneProperty)
+        {
+            if (_activeEditingPane is not null && !ReferenceEquals(_activeEditingPane, Pane))
+            {
+                ReleaseEditing();
+            }
+
+            if (this.IsAttachedToVisualTree())
+            {
+                UpdateEditingState();
+            }
+
+            return;
+        }
+
         if ((change.Property == EntryProperty || change.Property == ExplorerProperty) && this.IsAttachedToVisualTree())
         {
+            ReleaseEditing();
             UpdateEntrySubscription();
             RebuildEditor();
         }
@@ -58,9 +87,101 @@ internal sealed class PropertyRowEditorHost : Decorator
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
+        ReleaseEditing();
         DetachEntrySubscription();
+        DetachChildInteractionSubscriptions();
         _currentProvider = null;
         Child = null;
+    }
+
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        base.OnGotFocus(e);
+        UpdateEditingState();
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        UpdateEditingState();
+    }
+
+    private bool IsChildInteracting()
+    {
+        return IsKeyboardFocusWithin ||
+            Child is ComboBox { IsDropDownOpen: true } ||
+            Child is FontFamilyPicker { IsEditingOrDropDownOpen: true };
+    }
+
+    private void UpdateEditingState()
+    {
+        var pane = Pane;
+        var entry = Entry;
+        if (IsChildInteracting() && pane is not null && entry is not null)
+        {
+            if (!ReferenceEquals(_activeEditingPane, pane) || !ReferenceEquals(_activeEditingEntry, entry))
+            {
+                ReleaseEditing();
+                _activeEditingPane = pane;
+                _activeEditingEntry = entry;
+                pane.BeginEditing(entry);
+            }
+
+            return;
+        }
+
+        ReleaseEditing();
+    }
+
+    private void ReleaseEditing()
+    {
+        if (_activeEditingPane is not { } pane || _activeEditingEntry is not { } entry)
+        {
+            return;
+        }
+
+        _activeEditingPane = null;
+        _activeEditingEntry = null;
+        pane.EndEditing(entry);
+    }
+
+    private void AttachChildInteractionSubscriptions(Control? editor)
+    {
+        DetachChildInteractionSubscriptions();
+        if (editor is ComboBox combo)
+        {
+            _subscribedCombo = combo;
+            combo.DropDownOpened += OnChildInteractionChanged;
+            combo.DropDownClosed += OnChildInteractionChanged;
+        }
+        else if (editor is FontFamilyPicker picker)
+        {
+            _subscribedFontPicker = picker;
+            picker.DropDownOpened += OnChildInteractionChanged;
+            picker.DropDownClosed += OnChildInteractionChanged;
+        }
+    }
+
+    private void DetachChildInteractionSubscriptions()
+    {
+        if (_subscribedCombo is not null)
+        {
+            _subscribedCombo.DropDownOpened -= OnChildInteractionChanged;
+            _subscribedCombo.DropDownClosed -= OnChildInteractionChanged;
+            _subscribedCombo = null;
+        }
+
+        if (_subscribedFontPicker is not null)
+        {
+            _subscribedFontPicker.DropDownOpened -= OnChildInteractionChanged;
+            _subscribedFontPicker.DropDownClosed -= OnChildInteractionChanged;
+            _subscribedFontPicker = null;
+        }
+    }
+
+    private void OnChildInteractionChanged(object? sender, EventArgs e)
+    {
+        UpdateEditingState();
     }
 
     private void UpdateEntrySubscription()
@@ -114,6 +235,7 @@ internal sealed class PropertyRowEditorHost : Decorator
 
     private void RebuildEditor()
     {
+        DetachChildInteractionSubscriptions();
         var explorer = Explorer ?? this.FindAncestorOfType<PropertiesView>()?.ViewModel;
         if (Entry is not { } entry || explorer is null)
         {
@@ -162,6 +284,7 @@ internal sealed class PropertyRowEditorHost : Decorator
             return;
         }
 
+        AttachChildInteractionSubscriptions(editor);
         Child = editor;
     }
 }

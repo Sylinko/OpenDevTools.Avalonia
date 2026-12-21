@@ -584,7 +584,8 @@
                       <views:PropertyRowEditorHost
                         x:Name="EditorHost" VerticalAlignment="Center"
                         Entry="{Binding}"
-                        Explorer="{Binding #Self.ViewModel?.Explorer}"/>
+                        Explorer="{Binding #Self.ViewModel?.Explorer}"
+                        Pane="{Binding #Self.ViewModel}"/>
 
                       <!--  Col 2: Right-Aligned Zero-Spacing Fixed-Slot Actions (Collection -> Pin -> Undo -> Inspect)  -->
                       <StackPanel

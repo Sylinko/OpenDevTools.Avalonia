@@ -14,6 +14,8 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
     private string? _widthConstraint;
     private string? _heightConstraint;
     private bool _isUpdatingFromControl;
+    private bool _isEditing;
+    private bool _hasPendingThicknessSync;
     private bool _isDisposed;
 
     public ElementLayoutViewModel(Visual visual, IPropertyMutationRecorder? mutationRecorder = null)
@@ -181,6 +183,21 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref field, value);
     }
 
+    public void SetEditing(bool isEditing)
+    {
+        if (_isEditing == isEditing)
+        {
+            return;
+        }
+
+        _isEditing = isEditing;
+        if (!isEditing && _hasPendingThicknessSync && !_isDisposed)
+        {
+            _hasPendingThicknessSync = false;
+            SyncFromVisual();
+        }
+    }
+
     public void Dispose()
     {
         if (_isDisposed)
@@ -233,21 +250,32 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         {
             _isUpdatingFromControl = true;
 
+            if (_isEditing)
+            {
+                _hasPendingThicknessSync = true;
+            }
+            else
+            {
+                if (_visual is Layoutable layoutableForMargin)
+                {
+                    MarginThickness = layoutableForMargin.Margin;
+                }
+
+                BorderThickness = _borderProperty is not null && _visual.GetValue(_borderProperty) is Thickness borderValue
+                    ? borderValue
+                    : default;
+                PaddingThickness = _paddingProperty is not null && _visual.GetValue(_paddingProperty) is Thickness paddingValue
+                    ? paddingValue
+                    : default;
+            }
+
             if (_visual is Layoutable layoutable)
             {
-                MarginThickness = layoutable.Margin;
                 HorizontalAlignment = layoutable.HorizontalAlignment;
                 VerticalAlignment = layoutable.VerticalAlignment;
                 WidthConstraint = FormatConstraint(layoutable.MinWidth, layoutable.Width, layoutable.MaxWidth);
                 HeightConstraint = FormatConstraint(layoutable.MinHeight, layoutable.Height, layoutable.MaxHeight);
             }
-
-            BorderThickness = _borderProperty is not null && _visual.GetValue(_borderProperty) is Thickness borderValue
-                ? borderValue
-                : default;
-            PaddingThickness = _paddingProperty is not null && _visual.GetValue(_paddingProperty) is Thickness paddingValue
-                ? paddingValue
-                : default;
 
             var bounds = _visual.Bounds;
             WidthText = $"{bounds.Width:0.##}";

@@ -1,8 +1,11 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Threading;
@@ -843,5 +846,531 @@ public class EditorReversibilityTests
             X2 = 0.7,
             Y2 = 0.9,
         };
+    }
+
+    private sealed class DynamicValueTarget : INotifyPropertyChanged
+    {
+        private int _count = 10;
+        private string? _label = "Hello";
+        private object? _value = "hello";
+        private HorizontalAlignment _alignment = HorizontalAlignment.Left;
+
+        public int Count
+        {
+            get => _count;
+            set
+            {
+                _count = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Count)));
+            }
+        }
+
+        public string? Label
+        {
+            get => _label;
+            set
+            {
+                _label = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label)));
+            }
+        }
+
+        public object? Value
+        {
+            get => _value;
+            set
+            {
+                _value = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value)));
+            }
+        }
+
+        public HorizontalAlignment Alignment
+        {
+            get => _alignment;
+            set
+            {
+                _alignment = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Alignment)));
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    private static (PropertiesExplorerViewModel Explorer, PropertyPaneViewModel Pane, PropertyEntry Entry) CreatePaneContext(
+        object target,
+        string propertyName)
+    {
+        var explorer = new PropertiesExplorerViewModel(
+            target,
+            target.GetType().Name,
+            PropertyEditorRegistry.CreateDefault(),
+            NullPropertyMutationRecorder.Instance,
+            [],
+            () => false);
+        var pane = explorer.NavigationFrames[0];
+        var entry = pane.VisibleEntries.First(e => e.Name == propertyName);
+        return (explorer, pane, entry);
+    }
+
+    [Test]
+    public void PropertyPane_ExternalUpdateWhileEditingText_PreservesUserDraft_AndCommitsOnBlur()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var target = new DynamicValueTarget { Count = 10 };
+            var (explorer, pane, entry) = CreatePaneContext(target, nameof(DynamicValueTarget.Count));
+            using var _ = explorer;
+
+            var rowHost = new PropertyRowEditorHost
+            {
+                Explorer = explorer,
+                Pane = pane,
+                Entry = entry,
+            };
+            var other = new TextBox();
+            var host = new Window
+            {
+                Width = 300,
+                Height = 120,
+                Content = new StackPanel { Children = { rowHost, other } },
+            };
+            host.Show();
+            try
+            {
+                host.UpdateLayout();
+                var box = (CommitTextBox?)rowHost.Child;
+                Assert.That(box, Is.Not.Null);
+                if (box is null)
+                {
+                    return;
+                }
+
+                box.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(box.IsFocused, Is.True);
+
+                box.Text = "99";
+                target.Count = 20;
+                pane.ProcessPendingRefreshes();
+                Assert.That(box.Text, Is.EqualTo("99"));
+
+                other.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(target.Count, Is.EqualTo(99));
+                    Assert.That(box.CommittedText, Is.EqualTo("99"));
+                    Assert.That(box.Text, Is.EqualTo("99"));
+                });
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void PropertyPane_ExternalUpdateWhileFocusedWithoutEdit_SyncsOnBlurWithoutOverwritingExternalValue()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var target = new DynamicValueTarget { Count = 10 };
+            var (explorer, pane, entry) = CreatePaneContext(target, nameof(DynamicValueTarget.Count));
+            using var _ = explorer;
+
+            var rowHost = new PropertyRowEditorHost
+            {
+                Explorer = explorer,
+                Pane = pane,
+                Entry = entry,
+            };
+            var other = new TextBox();
+            var host = new Window
+            {
+                Width = 300,
+                Height = 120,
+                Content = new StackPanel { Children = { rowHost, other } },
+            };
+            host.Show();
+            try
+            {
+                host.UpdateLayout();
+                var box = (CommitTextBox?)rowHost.Child;
+                Assert.That(box, Is.Not.Null);
+                if (box is null)
+                {
+                    return;
+                }
+
+                box.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(box.IsFocused, Is.True);
+
+                target.Count = 25;
+                pane.ProcessPendingRefreshes();
+                Assert.That(box.Text, Is.EqualTo("10"));
+
+                other.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(target.Count, Is.EqualTo(25));
+                    Assert.That(box.Text, Is.EqualTo("25"));
+                });
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void PropertyPane_EditRevertedBackToOriginalWhileExternalChanged_SyncsOnBlurWithoutOverwriting()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var target = new DynamicValueTarget { Count = 10 };
+            var (explorer, pane, entry) = CreatePaneContext(target, nameof(DynamicValueTarget.Count));
+            using var _ = explorer;
+
+            var rowHost = new PropertyRowEditorHost
+            {
+                Explorer = explorer,
+                Pane = pane,
+                Entry = entry,
+            };
+            var other = new TextBox();
+            var host = new Window
+            {
+                Width = 300,
+                Height = 120,
+                Content = new StackPanel { Children = { rowHost, other } },
+            };
+            host.Show();
+            try
+            {
+                host.UpdateLayout();
+                var box = (CommitTextBox?)rowHost.Child;
+                Assert.That(box, Is.Not.Null);
+                if (box is null)
+                {
+                    return;
+                }
+
+                box.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(box.IsFocused, Is.True);
+
+                box.Text = "99";
+                box.Text = "10";
+                target.Count = 25;
+                pane.ProcessPendingRefreshes();
+                Assert.That(box.Text, Is.EqualTo("10"));
+
+                other.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(target.Count, Is.EqualTo(25));
+                    Assert.That(box.Text, Is.EqualTo("25"));
+                });
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void PropertyPane_StringBecomesMultilineWhileFocused_AppliesReadOnlyAtomicallyOnBlur()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var target = new DynamicValueTarget { Label = "Single" };
+            var (explorer, pane, entry) = CreatePaneContext(target, nameof(DynamicValueTarget.Label));
+            using var _ = explorer;
+
+            var rowHost = new PropertyRowEditorHost
+            {
+                Explorer = explorer,
+                Pane = pane,
+                Entry = entry,
+            };
+            var other = new TextBox();
+            var host = new Window
+            {
+                Width = 300,
+                Height = 120,
+                Content = new StackPanel { Children = { rowHost, other } },
+            };
+            host.Show();
+            try
+            {
+                host.UpdateLayout();
+                var box = (CommitTextBox?)rowHost.Child;
+                Assert.That(box, Is.Not.Null);
+                if (box is null)
+                {
+                    return;
+                }
+
+                box.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(box.IsReadOnly, Is.False);
+
+                target.Label = "Line1\nLine2";
+                pane.ProcessPendingRefreshes();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(box.IsReadOnly, Is.False);
+                    Assert.That(box.Text, Is.EqualTo("Single"));
+                });
+
+                other.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(box.IsReadOnly, Is.True);
+                    Assert.That(box.Text, Is.EqualTo("Line1 ↵ Line2"));
+                });
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void PropertyRowEditorHost_RuntimeTypeChangeWhileFocused_DefersRebuildUntilBlur()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var target = new DynamicValueTarget { Value = "hello" };
+            var (explorer, pane, entry) = CreatePaneContext(target, nameof(DynamicValueTarget.Value));
+            using var _ = explorer;
+
+            var rowHost = new PropertyRowEditorHost
+            {
+                Explorer = explorer,
+                Pane = pane,
+                Entry = entry,
+            };
+            var other = new TextBox();
+            var host = new Window
+            {
+                Width = 300,
+                Height = 120,
+                Content = new StackPanel { Children = { rowHost, other } },
+            };
+            host.Show();
+            try
+            {
+                host.UpdateLayout();
+                var initialEditor = rowHost.Child as CommitTextBox;
+                Assert.That(initialEditor, Is.Not.Null);
+
+                initialEditor?.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(rowHost.IsKeyboardFocusWithin, Is.True);
+
+                target.Value = 42;
+                pane.ProcessPendingRefreshes();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(rowHost.Child, Is.SameAs(initialEditor));
+
+                other.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(rowHost.Child, Is.InstanceOf<DockPanel>());
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void PropertyPane_EnumComboBoxDropDownOpen_DefersSyncUntilClosed()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var target = new DynamicValueTarget { Alignment = HorizontalAlignment.Left };
+            var (explorer, pane, entry) = CreatePaneContext(target, nameof(DynamicValueTarget.Alignment));
+            using var _ = explorer;
+
+            var rowHost = new PropertyRowEditorHost
+            {
+                Explorer = explorer,
+                Pane = pane,
+                Entry = entry,
+            };
+            var host = new Window
+            {
+                Width = 300,
+                Height = 200,
+                Content = rowHost,
+            };
+            host.Show();
+            try
+            {
+                host.UpdateLayout();
+                var combo = rowHost.Child as ComboBox;
+                Assert.That(combo, Is.Not.Null);
+                if (combo is null)
+                {
+                    return;
+                }
+
+                Assert.That(combo.SelectedItem, Is.EqualTo(HorizontalAlignment.Left));
+
+                combo.IsDropDownOpen = true;
+                Dispatcher.UIThread.RunJobs();
+
+                target.Alignment = HorizontalAlignment.Right;
+                pane.ProcessPendingRefreshes();
+                Assert.That(combo.SelectedItem, Is.EqualTo(HorizontalAlignment.Left));
+
+                combo.IsDropDownOpen = false;
+                Dispatcher.UIThread.RunJobs();
+                Assert.That(combo.SelectedItem, Is.EqualTo(HorizontalAlignment.Right));
+            }
+            finally
+            {
+                host.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void PropertyPane_ColumnsModeFocusTransfer_ReleasesPreviousPaneEditingLock()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var targetA = new DynamicValueTarget { Count = 10 };
+            var targetB = new DynamicValueTarget { Count = 50 };
+            var (explorerA, paneA, entryA) = CreatePaneContext(targetA, nameof(DynamicValueTarget.Count));
+            var (explorerB, paneB, entryB) = CreatePaneContext(targetB, nameof(DynamicValueTarget.Count));
+            using var _a = explorerA;
+            using var _b = explorerB;
+
+            var hostA = new PropertyRowEditorHost { Explorer = explorerA, Pane = paneA, Entry = entryA };
+            var hostB = new PropertyRowEditorHost { Explorer = explorerB, Pane = paneB, Entry = entryB };
+            var window = new Window
+            {
+                Width = 400,
+                Height = 140,
+                Content = new StackPanel { Children = { hostA, hostB } },
+            };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                var boxA = (CommitTextBox?)hostA.Child;
+                var boxB = (CommitTextBox?)hostB.Child;
+                Assert.That(boxA, Is.Not.Null);
+                Assert.That(boxB, Is.Not.Null);
+                if (boxA is null || boxB is null)
+                {
+                    return;
+                }
+
+                boxA.Focus();
+                Dispatcher.UIThread.RunJobs();
+                targetA.Count = 30;
+                paneA.ProcessPendingRefreshes();
+                Assert.That(boxA.Text, Is.EqualTo("10"));
+
+                // Jumping directly to Pane B's editor must immediately release Pane A's edit lock.
+                boxB.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(targetA.Count, Is.EqualTo(30));
+                    Assert.That(boxA.Text, Is.EqualTo("30"));
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void PropertyPaneViewModel_InlineEditingActive_DefersCollectionAndUnsetRebuildsUntilFinished()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var items = new ObservableCollection<string> { "Alpha" };
+            using var explorer = new PropertiesExplorerViewModel(
+                items,
+                "Items",
+                PropertyEditorRegistry.CreateDefault(),
+                NullPropertyMutationRecorder.Instance,
+                [],
+                () => false);
+            var pane = explorer.NavigationFrames[0];
+            var editingEntry = pane.VisibleEntries.First(e => e.Kind == PropertyEntryKind.CollectionItem);
+            Assert.That(pane.VisibleEntries.Count(e => e.Kind == PropertyEntryKind.CollectionItem), Is.EqualTo(1));
+
+            pane.BeginEditing(editingEntry);
+            items.Add("Beta");
+            pane.ProcessPendingRefreshes();
+            Assert.That(pane.VisibleEntries.Count(e => e.Kind == PropertyEntryKind.CollectionItem), Is.EqualTo(1));
+
+            pane.EndEditing(editingEntry);
+            Assert.That(pane.VisibleEntries.Count(e => e.Kind == PropertyEntryKind.CollectionItem), Is.EqualTo(2));
+
+            // Verify unset-visibility toggle rebuild is also deferred while an entry is being edited.
+            var border = new Border();
+            using var borderExplorer = new PropertiesExplorerViewModel(
+                border,
+                "Border",
+                PropertyEditorRegistry.CreateDefault(),
+                NullPropertyMutationRecorder.Instance,
+                [],
+                () => false);
+            var borderPane = borderExplorer.NavigationFrames[0];
+            borderPane.ShowUnsetProperties = false;
+            Assert.That(borderPane.VisibleEntries.Any(e => e.Name == nameof(Border.Width)), Is.False);
+            var borderEditingEntry = borderPane.VisibleEntries.First();
+
+            borderPane.BeginEditing(borderEditingEntry);
+            border.Width = 123;
+            borderPane.ProcessPendingRefreshes();
+            Assert.That(borderPane.VisibleEntries.Any(e => e.Name == nameof(Border.Width)), Is.False);
+
+            borderPane.EndEditing(borderEditingEntry);
+            Assert.That(borderPane.VisibleEntries.Any(e => e.Name == nameof(Border.Width)), Is.True);
+        });
+    }
+
+    [Test]
+    public void ElementLayoutViewModel_ExternalThicknessChangeWhileEditing_DefersThicknessSyncUntilBlur()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var border = new Border { Margin = new Thickness(4), Width = 100, Height = 50 };
+            using var vm = new OpenDevTools.Avalonia.Inspection.Styles.ElementLayoutViewModel(border);
+            Assert.That(vm.MarginThickness, Is.EqualTo(new Thickness(4)));
+
+            vm.SetEditing(true);
+            border.Margin = new Thickness(16);
+            border.Width = 200;
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.MarginThickness, Is.EqualTo(new Thickness(4)));
+                Assert.That(vm.WidthConstraint, Does.Contain("200"));
+            });
+
+            vm.SetEditing(false);
+            Assert.That(vm.MarginThickness, Is.EqualTo(new Thickness(16)));
+        });
     }
 }

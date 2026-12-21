@@ -46,9 +46,12 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     private readonly Dictionary<string, List<PropertyEntry>> _nameEntryMap = new(StringComparer.Ordinal);
     private readonly HashSet<string> _dirtyNames = new(StringComparer.Ordinal);
     private readonly HashSet<AvaloniaProperty> _dirtyAvaloniaProperties = [];
+    private readonly HashSet<PropertyEntry> _editingEntries = [];
+    private readonly HashSet<PropertyEntry> _deferredDirtyEntries = [];
     private readonly DispatcherTimer _refreshTimer;
 
     private bool _hasPendingCollectionRebuild;
+    private bool _hasDeferredStructuralRebuild;
     private bool _isDisposed;
     private PropertyEntry? _selectedEntry;
     private bool _showUnsetProperties = true;
@@ -1152,13 +1155,66 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         ProcessPendingRefreshes();
     }
 
-    private void ProcessPendingRefreshes()
+    public void BeginEditing(PropertyEntry entry)
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _editingEntries.Add(entry);
+    }
+
+    public void EndEditing(PropertyEntry entry)
+    {
+        if (!_editingEntries.Remove(entry) || _isDisposed)
+        {
+            return;
+        }
+
+        var needsRefresh = _deferredDirtyEntries.Remove(entry) ||
+            (entry.AvaloniaProperty is { } ap && _dirtyAvaloniaProperties.Contains(ap)) ||
+            _dirtyNames.Contains(entry.Name);
+
+        if (needsRefresh)
+        {
+            var wasUnset = entry.IsUnset;
+            entry.RefreshValue();
+            if (wasUnset != entry.IsUnset && !_showUnsetProperties)
+            {
+                _hasDeferredStructuralRebuild = true;
+            }
+        }
+
+        if (_editingEntries.Count > 0)
+        {
+            return;
+        }
+
+        if (_hasPendingCollectionRebuild)
+        {
+            ProcessPendingRefreshes();
+        }
+        else if (_hasDeferredStructuralRebuild)
+        {
+            _hasDeferredStructuralRebuild = false;
+            RebuildVisibleEntries();
+        }
+    }
+
+    internal void ProcessPendingRefreshes()
     {
         if (_hasPendingCollectionRebuild)
         {
+            if (_editingEntries.Count > 0)
+            {
+                return;
+            }
+
             _hasPendingCollectionRebuild = false;
             _dirtyAvaloniaProperties.Clear();
             _dirtyNames.Clear();
+            _deferredDirtyEntries.Clear();
             RebuildAllEntries();
             return;
         }
@@ -1175,6 +1231,12 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 {
                     foreach (var entry in entries)
                     {
+                        if (_editingEntries.Contains(entry))
+                        {
+                            _deferredDirtyEntries.Add(entry);
+                            continue;
+                        }
+
                         var wasUnset = entry.IsUnset;
                         entry.RefreshValue();
                         if (wasUnset != entry.IsUnset)
@@ -1197,6 +1259,12 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 {
                     foreach (var entry in entries)
                     {
+                        if (_editingEntries.Contains(entry))
+                        {
+                            _deferredDirtyEntries.Add(entry);
+                            continue;
+                        }
+
                         entry.RefreshValue();
                     }
                 }
@@ -1205,7 +1273,14 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
         if (hadUnsetToggleImpact && !_showUnsetProperties)
         {
-            RebuildVisibleEntries();
+            if (_editingEntries.Count > 0)
+            {
+                _hasDeferredStructuralRebuild = true;
+            }
+            else
+            {
+                RebuildVisibleEntries();
+            }
         }
     }
 
@@ -1213,8 +1288,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     {
         _refreshTimer.Stop();
         _hasPendingCollectionRebuild = false;
+        _hasDeferredStructuralRebuild = false;
         _dirtyAvaloniaProperties.Clear();
         _dirtyNames.Clear();
+        _deferredDirtyEntries.Clear();
 
         var previousKey = _selectedEntry?.Key;
 
@@ -1546,6 +1623,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     private void RebuildVisibleEntries(PropertyEntryKey? preserveKey = null)
     {
+        _hasDeferredStructuralRebuild = false;
         var keyToPreserve = preserveKey ?? _selectedEntry?.Key;
 
         VisibleEntries.Clear();
@@ -1783,7 +1861,14 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             entry.SyncSessionModifiedState();
             if (wasModified || entry.IsSessionModified)
             {
-                entry.RefreshValue();
+                if (_editingEntries.Contains(entry))
+                {
+                    _deferredDirtyEntries.Add(entry);
+                }
+                else
+                {
+                    entry.RefreshValue();
+                }
             }
 
             if ((_showOnlyModified && wasModified != entry.IsSessionModified) ||
@@ -1795,7 +1880,14 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
         if (needsRebuild)
         {
-            RebuildVisibleEntries();
+            if (_editingEntries.Count > 0)
+            {
+                _hasDeferredStructuralRebuild = true;
+            }
+            else
+            {
+                RebuildVisibleEntries();
+            }
         }
     }
 
