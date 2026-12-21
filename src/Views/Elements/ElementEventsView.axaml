@@ -100,7 +100,6 @@
                 <TextBlock
                   Classes="muted dev-event-mono" Grid.Column="0"
                   VerticalAlignment="Center"
-                  FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
                   Text="{Binding RelativeTimeText}"/>
 
                 <DockPanel
@@ -136,7 +135,6 @@
                   Classes="dev-event-mono" Grid.Column="3"
                   VerticalAlignment="Center"
                   Classes.slow="{Binding IsSlow}"
-                  FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
                   Foreground="{DynamicResource DevMutedTextBrush}"
                   Text="{Binding DurationText}"
                   TextAlignment="Right"

@@ -1,5 +1,6 @@
 <Styles
   xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:common="using:OpenDevTools.Avalonia.Common"
   xmlns:controls="using:OpenDevTools.Avalonia.Controls">
   <Styles.Resources>
     <ResourceDictionary>
@@ -1063,7 +1064,7 @@
   </Style>
 
   <Style Selector="TextBox.dev-code-preview">
-    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace"/>
+    <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>
     <Setter Property="FontSize" Value="11.5"/>
     <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
@@ -1183,6 +1184,7 @@
     <Setter Property="FontSize" Value="11"/>
   </Style>
   <Style Selector="TextBlock.dev-event-mono">
+    <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>
     <Setter Property="FontSize" Value="10.5"/>
   </Style>
   <Style Selector="Border.dev-hop-row">
@@ -1196,6 +1198,7 @@
     <Setter Property="FontSize" Value="11"/>
   </Style>
   <Style Selector="TextBlock.dev-hop-dur">
+    <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>
     <Setter Property="FontSize" Value="10"/>
     <Setter Property="Width" Value="54"/>
   </Style>
@@ -1270,8 +1273,8 @@
   <Style Selector="ToolTip TextBlock.warn">
     <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
   </Style>
-  <Style Selector="ToolTip TextBlock.mono">
-    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace"/>
+  <Style Selector="TextBlock.mono">
+    <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>
   </Style>
 
   <Style Selector="Button.dev-col-header">

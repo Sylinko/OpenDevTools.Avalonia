@@ -554,7 +554,6 @@
                       Padding="0,0,6,0">
                       <TextBlock
                         Classes="muted dev-event-mono" VerticalAlignment="Center"
-                        FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
                         Text="{Binding RelativeTimeText}"/>
                     </Border>
 
@@ -629,7 +628,7 @@
                         </Border>
                         <TextBlock
                           Classes="muted dev-event-mono" VerticalAlignment="Center"
-                          controls:ToolTipAssist.ShowWhenTrimmed="True" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                          controls:ToolTipAssist.ShowWhenTrimmed="True"
                           Text="{Binding PayloadSummary}"
                           TextTrimming="CharacterEllipsis"/>
                       </DockPanel>
@@ -642,7 +641,6 @@
                       <TextBlock
                         Classes="dev-event-mono" VerticalAlignment="Center"
                         Classes.slow="{Binding IsSlow}"
-                        FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
                         Foreground="{DynamicResource DevMutedTextBrush}"
                         Text="{Binding DurationText}"
                         TextAlignment="Right"

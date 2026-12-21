@@ -138,16 +138,17 @@
             <StackPanel Spacing="2">
               <DockPanel LastChildFill="True">
                 <TextBlock
-                  Classes="muted" DockPanel.Dock="Right"
-                  VerticalAlignment="Center" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                  Classes="muted mono" DockPanel.Dock="Right"
+                  VerticalAlignment="Center"
                   FontSize="10.5"
                   Text="{Binding TimestampText}"/>
                 <StackPanel
                   Orientation="Horizontal" Spacing="6">
                   <TextBlock
+                    Classes="mono"
                     VerticalAlignment="Center"
                     Classes.slow="{Binding IsSlow}"
-                    FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                    FontSize="11"
                     FontWeight="SemiBold"
                     Text="{Binding DurationText}"/>
                   <Border
@@ -168,7 +169,7 @@
               </DockPanel>
 
               <TextBlock
-                Classes="muted" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                Classes="muted mono"
                 FontSize="10"
                 IsVisible="{Binding HasRepeat}"
                 Text="{Binding CoalescedSummaryText}"
@@ -285,12 +286,13 @@
                 BorderThickness="1" CornerRadius="4">
                 <Panel>
                   <SelectableTextBlock
-                    FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                    Classes="mono"
+                    FontSize="11"
                     IsVisible="{Binding HasPayload}"
                     Text="{Binding PayloadSummary}"
                     TextWrapping="Wrap"/>
                   <TextBlock
-                    Classes="muted" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                    Classes="muted mono"
                     FontSize="11"
                     IsVisible="{Binding !HasPayload}"
                     Text="(none)"/>
@@ -417,7 +419,6 @@
                           <TextBlock
                             Classes="dev-hop-dur" VerticalAlignment="Center"
                             Classes.slow="{Binding IsSlowHop}"
-                            FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
                             Foreground="{DynamicResource DevMutedTextBrush}"
                             Text="{Binding DurationText}"
                             TextAlignment="Right"/>

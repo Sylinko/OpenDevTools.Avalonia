@@ -414,8 +414,8 @@
                                           CornerRadius="2"/>
                                       </Border>
                                       <TextBlock
-                                        Classes="muted" VerticalAlignment="Center"
-                                        controls:ToolTipAssist.ShowWhenTrimmed="True" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                                        Classes="muted mono" VerticalAlignment="Center"
+                                        controls:ToolTipAssist.ShowWhenTrimmed="True"
                                         FontSize="11"
                                         Text="{Binding OldValueText}"
                                         TextTrimming="CharacterEllipsis"/>
@@ -442,8 +442,9 @@
                                           CornerRadius="2"/>
                                       </Border>
                                       <TextBlock
+                                        Classes="mono"
                                         VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
-                                        FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                                        FontSize="11"
                                         Text="{Binding NewValueText}"
                                         TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
@@ -693,13 +694,14 @@
                                 Background="{DynamicResource DevAccentBrush}"
                                 IsVisible="{Binding IsTargetLine}"/>
                               <TextBlock
-                                Classes="muted" Grid.Column="1"
+                                Classes="muted mono" Grid.Column="1"
                                 Padding="0,0,8,0" HorizontalAlignment="Right"
-                                FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                                FontSize="11"
                                 Text="{Binding LineNumber}"/>
                               <TextBlock
+                                Classes="mono"
                                 Grid.Column="2" Padding="2,0,10,0"
-                                FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11.5"
+                                FontSize="11.5"
                                 Text="{Binding Text}"/>
                             </Grid>
                           </Border>
