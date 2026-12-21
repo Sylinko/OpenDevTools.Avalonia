@@ -148,16 +148,8 @@ public class MorphingToolTipTests
     }
 
     [Test]
-    public void Geometry_SafeTriangle_GlideThreshold_AndDurationBounds()
+    public void Geometry_GlideThreshold_AndDurationBounds()
     {
-        var popup = new Rect(200, 200, 120, 60);
-        var exit = new Point(260, 150);
-
-        Assert.That(MorphingToolTipGeometry.IsPointInSafeTriangle(new Point(230, 175), exit, popup), Is.True);
-        Assert.That(MorphingToolTipGeometry.IsPointInSafeTriangle(new Point(290, 175), exit, popup), Is.True);
-        Assert.That(MorphingToolTipGeometry.IsPointInSafeTriangle(new Point(100, 155), exit, popup), Is.False);
-        Assert.That(MorphingToolTipGeometry.IsPointInSafeTriangle(new Point(260, 100), exit, popup), Is.False);
-
         Assert.That(MorphingToolTipGeometry.ShouldGlide(new Point(0, 0), new Point(520, 0)), Is.True);
         Assert.That(MorphingToolTipGeometry.ShouldGlide(new Point(0, 0), new Point(521, 0)), Is.False);
 
@@ -451,71 +443,6 @@ public class MorphingToolTipTests
 
             service.DismissImmediately();
             Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closed));
-            Assert.That(service.IsPopupOpen, Is.False);
-        });
-    }
-
-    [Test]
-    public void InteractiveHoverCard_DoesNotStealFocus_AndStaysOpenWhenClicked()
-    {
-        WithTestHarness((window, panel, service, clock) =>
-        {
-            var clicked = false;
-            var actionButton = new Button
-            {
-                Content = "Copy",
-                Focusable = false,
-                Width = 60,
-                Height = 24,
-            };
-            actionButton.Click += (_, _) => clicked = true;
-
-            var focusBox = new TextBox { Width = 120, Height = 24 };
-            Canvas.SetLeft(focusBox, 260);
-            Canvas.SetTop(focusBox, 40);
-
-            var trigger = CreateButton("Time", 40, 40, 80, 24, actionButton);
-            ToolTip.SetShowDelay(trigger, 0);
-            ToolTipAssist.SetIsInteractive(trigger, true);
-            ToolTipAssist.SetInteractiveCloseDelay(trigger, 220);
-
-            panel.Children.Add(trigger);
-            panel.Children.Add(focusBox);
-            FlushLayout(window);
-
-            focusBox.Focus();
-            Assert.That(focusBox.IsFocused, Is.True);
-
-            service.ProcessPointerMove(window, new Point(80, 52));
-            clock.Advance(150);
-            service.AdvanceFrame();
-            Assert.That(service.IsPopupOpen, Is.True);
-            Assert.That(service.IsInteractive, Is.True);
-            Assert.That(service.Popup.IsHitTestVisible, Is.True);
-
-            // Move pointer into the open HoverCard.
-            var cardCenter = service.CurrentVisualBounds.Center;
-            service.ProcessPointerMove(window, cardCenter);
-            service.ProcessOwnPopupPointerMove();
-            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Open));
-
-            // Pressing inside HoverCard must not dismiss it and must keep TextBox focused.
-            service.ProcessPointerPress(window, cardCenter);
-            actionButton.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Assert.That(clicked, Is.True);
-            Assert.That(service.IsPopupOpen, Is.True);
-            Assert.That(focusBox.IsFocused, Is.True);
-
-            // Leaving both trigger and HoverCard closes after InteractiveCloseDelay.
-            service.ProcessOwnPopupPointerLeave();
-            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.WarmGrace));
-
-            clock.Advance(220);
-            service.AdvanceFrame();
-            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closing));
-
-            clock.Advance(120);
-            service.AdvanceFrame();
             Assert.That(service.IsPopupOpen, Is.False);
         });
     }

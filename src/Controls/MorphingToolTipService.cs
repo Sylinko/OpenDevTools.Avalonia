@@ -6,10 +6,6 @@ using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Controls.Templates;
 using Avalonia.Input.Raw;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Internals;
 
 namespace OpenDevTools.Avalonia.Controls;
@@ -25,9 +21,10 @@ internal enum MorphingToolTipState
 }
 
 /// <summary>
-/// Window-scoped independent-<see cref="Popup"/> tooltip and non-focus-stealing HoverCard service.
-/// Reuses standard <see cref="ToolTip"/> attached properties while rendering inside a single persistent
-/// <see cref="Popup"/> whose envelope resizes only at start/end of morph transitions (avoiding per-frame OS window resizes).
+/// Window-scoped independent-<see cref="Popup"/> read-only tooltip service.
+/// Reuses standard <see cref="ToolTip"/> attached properties while rendering inside a single persistent,
+/// click-through <see cref="Popup"/> whose envelope resizes only at start/end of morph transitions
+/// (avoiding per-frame OS window resizes).
 /// </summary>
 internal sealed class MorphingToolTipService : IDisposable
 {
@@ -76,11 +73,7 @@ internal sealed class MorphingToolTipService : IDisposable
     private Point _pendingPointerPos;
 
     private object? _currentContent;
-    private bool _isInteractive;
-    private bool _isPointerOverPopup;
     private Point _lastPointerPos;
-    private Point _exitPointInRoot;
-    private bool _hasExitPoint;
     private MorphingToolTipEdge _currentEdge = MorphingToolTipEdge.Bottom;
 
     private Size _envelopeSize;
@@ -154,9 +147,16 @@ internal sealed class MorphingToolTipService : IDisposable
             Children = { _outgoingPresenter, _currentPresenter },
         };
 
-        if (_ownerWindow.TryFindResource("DevToolTipContentTemplate", out var resource) && resource is IDataTemplate template)
+        foreach (var resourceKey in new[]
+                 {
+                     "DevToolTipContentTemplate",
+                     "ConsoleTimestampTipTemplate",
+                 })
         {
-            contentLayer.DataTemplates.Add(template);
+            if (_ownerWindow.TryFindResource(resourceKey, out var resource) && resource is IDataTemplate template)
+            {
+                contentLayer.DataTemplates.Add(template);
+            }
         }
 
         _chromeBorder = new DevToolTipSurface
@@ -236,8 +236,6 @@ internal sealed class MorphingToolTipService : IDisposable
 
     internal bool IsPopupOpen => _popup.IsOpen;
 
-    internal bool IsInteractive => _isInteractive;
-
     internal Rect CurrentVisualBounds => new(_currentVisualTopLeft, _currentCardSize);
 
     internal Size EnvelopeSize => _envelopeSize;
@@ -269,44 +267,6 @@ internal sealed class MorphingToolTipService : IDisposable
 
         _lastPointerPos = position;
 
-        if (_isInteractive && _popup.IsOpen && _activeTarget is not null && ReferenceEquals(root, _currentAnchorRoot))
-        {
-            var anchorBounds = GetAnchorRectInRoot(_activeTarget, root);
-            if (!anchorBounds.Contains(position))
-            {
-                if (CurrentVisualBounds.Contains(position))
-                {
-                    ProcessOwnPopupPointerMove();
-                    return;
-                }
-
-                if (!_hasExitPoint)
-                {
-                    _exitPointInRoot = position;
-                    _hasExitPoint = true;
-                }
-
-                if (_state is MorphingToolTipState.Opening or MorphingToolTipState.Open or MorphingToolTipState.WarmGrace or MorphingToolTipState.Closing
-                    && MorphingToolTipGeometry.IsPointInSafeTriangle(position, _exitPointInRoot, CurrentVisualBounds))
-                {
-                    if (_state != MorphingToolTipState.WarmGrace)
-                    {
-                        EnterWarmGrace(GetGraceDelayMs(_activeTarget));
-                    }
-                    else
-                    {
-                        ScheduleDeadline(_monotonicClock() + TimeSpan.FromMilliseconds(GetGraceDelayMs(_activeTarget)));
-                    }
-
-                    return;
-                }
-            }
-            else
-            {
-                _hasExitPoint = false;
-            }
-        }
-
         var resolved = ResolveTargetAt(root, position);
         if (resolved is null)
         {
@@ -314,8 +274,8 @@ internal sealed class MorphingToolTipService : IDisposable
             return;
         }
 
-        var (target, content, isInteractive) = resolved.Value;
-        HandleResolvedTarget(root, target, content, isInteractive, position);
+        var (target, content) = resolved.Value;
+        HandleResolvedTarget(root, target, content, position);
     }
 
     internal void ProcessPointerLeave(TopLevel root, Point position)
@@ -325,29 +285,12 @@ internal sealed class MorphingToolTipService : IDisposable
             return;
         }
 
-        if (_isInteractive && _popup.IsOpen && ReferenceEquals(root, _currentAnchorRoot))
-        {
-            _exitPointInRoot = position;
-            _hasExitPoint = true;
-            if (_state is MorphingToolTipState.Opening or MorphingToolTipState.Open)
-            {
-                EnterWarmGrace(GetGraceDelayMs(_activeTarget));
-            }
-
-            return;
-        }
-
         HandleNoTarget();
     }
 
     internal void ProcessPointerPress(TopLevel root, Point position)
     {
         if (_isDisposed)
-        {
-            return;
-        }
-
-        if (_isInteractive && _popup.IsOpen && ReferenceEquals(root, _currentAnchorRoot) && CurrentVisualBounds.Contains(position))
         {
             return;
         }
@@ -363,43 +306,6 @@ internal sealed class MorphingToolTipService : IDisposable
         }
 
         DismissImmediately();
-    }
-
-    internal void ProcessOwnPopupPointerMove()
-    {
-        if (_isDisposed || !_isInteractive || !_popup.IsOpen)
-        {
-            return;
-        }
-
-        _isPointerOverPopup = true;
-        _hasExitPoint = false;
-        CancelDeadline();
-
-        if (_state == MorphingToolTipState.WarmGrace)
-        {
-            _state = MorphingToolTipState.Open;
-        }
-        else if (_state == MorphingToolTipState.Closing)
-        {
-            StartFadeToOpen(isColdOpen: false);
-            _state = MorphingToolTipState.Open;
-            ScheduleAnimationFrame();
-        }
-    }
-
-    internal void ProcessOwnPopupPointerLeave()
-    {
-        if (_isDisposed || !_isInteractive)
-        {
-            return;
-        }
-
-        _isPointerOverPopup = false;
-        if (_state is MorphingToolTipState.Opening or MorphingToolTipState.Open)
-        {
-            EnterWarmGrace(GetGraceDelayMs(_activeTarget));
-        }
     }
 
     internal void AdvanceFrame()
@@ -425,9 +331,6 @@ internal sealed class MorphingToolTipService : IDisposable
         _pendingContent = null;
         _activeTarget = null;
         _currentContent = null;
-        _isInteractive = false;
-        _isPointerOverPopup = false;
-        _hasExitPoint = false;
         _state = MorphingToolTipState.Closed;
 
         _outgoingPresenter.IsVisible = false;
@@ -436,8 +339,6 @@ internal sealed class MorphingToolTipService : IDisposable
         _currentPresenter.Content = null;
         MorphContentPanel.SetLockedArrangeSize(_currentPresenter, null);
         _currentContentInnerSize = default;
-
-        ApplyHitTestMode(interactive: false);
 
         if (_popup.IsOpen)
         {
@@ -482,7 +383,14 @@ internal sealed class MorphingToolTipService : IDisposable
 
         if (AvaloniaInternals.GetPopupHost(_popup) is PopupRoot ownPopupRoot && ReferenceEquals(root, ownPopupRoot))
         {
-            HandleOwnPopupRawPointer(pointerArgs);
+            if (pointerArgs.Type is RawPointerEventType.Wheel
+                or RawPointerEventType.LeftButtonDown
+                or RawPointerEventType.RightButtonDown
+                or RawPointerEventType.MiddleButtonDown)
+            {
+                DismissImmediately();
+            }
+
             return;
         }
 
@@ -510,43 +418,6 @@ internal sealed class MorphingToolTipService : IDisposable
         }
     }
 
-    private void HandleOwnPopupRawPointer(RawPointerEventArgs args)
-    {
-        switch (args.Type)
-        {
-            case RawPointerEventType.Move:
-                if (_isInteractive)
-                {
-                    ProcessOwnPopupPointerMove();
-                }
-
-                break;
-            case RawPointerEventType.LeaveWindow:
-                if (_isInteractive)
-                {
-                    ProcessOwnPopupPointerLeave();
-                }
-
-                break;
-            case RawPointerEventType.Wheel:
-                if (!_isInteractive)
-                {
-                    DismissImmediately();
-                }
-
-                break;
-            case RawPointerEventType.LeftButtonDown:
-            case RawPointerEventType.RightButtonDown:
-            case RawPointerEventType.MiddleButtonDown:
-                if (!_isInteractive)
-                {
-                    DismissImmediately();
-                }
-
-                break;
-        }
-    }
-
     private void HandleNoTarget()
     {
         if (_state == MorphingToolTipState.PendingOpen)
@@ -566,12 +437,11 @@ internal sealed class MorphingToolTipService : IDisposable
         }
     }
 
-    private void HandleResolvedTarget(TopLevel root, Control target, object content, bool isInteractive, Point pointerPos)
+    private void HandleResolvedTarget(TopLevel root, Control target, object content, Point pointerPos)
     {
         if (ReferenceEquals(target, _activeTarget) && Equals(content, _currentContent))
         {
             CancelDeadline();
-            _hasExitPoint = false;
             if (_state == MorphingToolTipState.WarmGrace)
             {
                 _state = MorphingToolTipState.Open;
@@ -605,7 +475,7 @@ internal sealed class MorphingToolTipService : IDisposable
             if (showDelay <= 0)
             {
                 CancelDeadline();
-                OpenCold(root, target, content, isInteractive, pointerPos);
+                OpenCold(root, target, content, pointerPos);
             }
             else
             {
@@ -617,20 +487,18 @@ internal sealed class MorphingToolTipService : IDisposable
 
         // Opening, Open, WarmGrace, or Closing -> warm switch!
         CancelDeadline();
-        _hasExitPoint = false;
-        _isPointerOverPopup = false;
 
         if (!ReferenceEquals(root, _currentAnchorRoot))
         {
             DismissImmediately();
-            OpenCold(root, target, content, isInteractive, pointerPos);
+            OpenCold(root, target, content, pointerPos);
             return;
         }
 
-        PerformWarmSwitch(root, target, content, isInteractive, pointerPos);
+        PerformWarmSwitch(root, target, content, pointerPos);
     }
 
-    private void OpenCold(TopLevel root, Control target, object content, bool isInteractive, Point pointerPos)
+    private void OpenCold(TopLevel root, Control target, object content, Point pointerPos)
     {
         _pendingTarget = null;
         _pendingRoot = null;
@@ -639,13 +507,8 @@ internal sealed class MorphingToolTipService : IDisposable
         AttachTrackedTarget(target);
         _activeTarget = target;
         _currentContent = content;
-        _isInteractive = isInteractive;
         _currentAnchorRoot = root;
         _lastPointerPos = pointerPos;
-        _hasExitPoint = false;
-        _isPointerOverPopup = false;
-
-        ApplyHitTestMode(isInteractive);
 
         _outgoingPresenter.IsVisible = false;
         _outgoingPresenter.Content = null;
@@ -681,7 +544,7 @@ internal sealed class MorphingToolTipService : IDisposable
         ScheduleAnimationFrame();
     }
 
-    private void PerformWarmSwitch(TopLevel root, Control target, object content, bool isInteractive, Point pointerPos)
+    private void PerformWarmSwitch(TopLevel root, Control target, object content, Point pointerPos)
     {
         var oldContent = _currentContent;
         var oldVisualTopLeft = _currentVisualTopLeft;
@@ -692,10 +555,7 @@ internal sealed class MorphingToolTipService : IDisposable
         AttachTrackedTarget(target);
         _activeTarget = target;
         _currentContent = content;
-        _isInteractive = isInteractive;
         _lastPointerPos = pointerPos;
-
-        ApplyHitTestMode(isInteractive);
 
         var maxWidth = ResolveMaxWidth(target);
         var (targetCardSize, targetInnerSize) = MeasureCardSize(content, maxWidth);
@@ -842,7 +702,7 @@ internal sealed class MorphingToolTipService : IDisposable
                 && target.IsAttachedToVisualTree()
                 && UnwrapTip(ToolTip.GetTip(target)) is { } liveTip)
             {
-                OpenCold(root, target, liveTip, ToolTipAssist.GetIsInteractive(target), _pendingPointerPos);
+                OpenCold(root, target, liveTip, _pendingPointerPos);
             }
             else
             {
@@ -855,10 +715,7 @@ internal sealed class MorphingToolTipService : IDisposable
         }
         else if (_state == MorphingToolTipState.WarmGrace)
         {
-            if (!_isPointerOverPopup)
-            {
-                BeginClosing();
-            }
+            BeginClosing();
         }
     }
 
@@ -1024,14 +881,6 @@ internal sealed class MorphingToolTipService : IDisposable
         _outgoingPresenter.Opacity = 0.0;
     }
 
-    private void ApplyHitTestMode(bool interactive)
-    {
-        _popup.IsHitTestVisible = interactive;
-        _shadowHost.IsHitTestVisible = interactive;
-        _chromeBorder.IsHitTestVisible = interactive;
-        _envelopeRoot.IsHitTestVisible = false;
-    }
-
     private void ApplyPopupVisualTopLeft(Point visualTopLeft)
     {
         _popup.HorizontalOffset = visualTopLeft.X - ShadowMargin.Left;
@@ -1184,7 +1033,7 @@ internal sealed class MorphingToolTipService : IDisposable
             Math.Max(1.0, anchorRoot.ClientSize.Height));
     }
 
-    private (Control Target, object Content, bool IsInteractive)? ResolveTargetAt(TopLevel root, Point position)
+    private (Control Target, object Content)? ResolveTargetAt(TopLevel root, Point position)
     {
         foreach (var visual in root.GetVisualsAt(position))
         {
@@ -1216,7 +1065,7 @@ internal sealed class MorphingToolTipService : IDisposable
                     continue;
                 }
 
-                return (control, unwrapped, ToolTipAssist.GetIsInteractive(control));
+                return (control, unwrapped);
             }
         }
 
@@ -1250,11 +1099,6 @@ internal sealed class MorphingToolTipService : IDisposable
         if (target is null)
         {
             return DefaultWarmGraceMs;
-        }
-
-        if (ToolTipAssist.GetIsInteractive(target))
-        {
-            return Math.Max(0, ToolTipAssist.GetInteractiveCloseDelay(target));
         }
 
         return target.IsSet(ToolTip.BetweenShowDelayProperty)
@@ -1342,7 +1186,7 @@ internal sealed class MorphingToolTipService : IDisposable
             && !Equals(updated, _currentContent)
             && _currentAnchorRoot is { } root)
         {
-            PerformWarmSwitch(root, target, updated, ToolTipAssist.GetIsInteractive(target), _lastPointerPos);
+            PerformWarmSwitch(root, target, updated, _lastPointerPos);
         }
     }
 

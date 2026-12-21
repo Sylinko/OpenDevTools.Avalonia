@@ -14,7 +14,7 @@ internal readonly record struct MorphingToolTipPlacementResult(
     MorphingToolTipEdge Edge);
 
 /// <summary>
-/// Pure placement, flip/clamp, glide, and safe-triangle geometry helpers for <see cref="MorphingToolTipService"/>.
+/// Pure placement, flip/clamp, and glide geometry helpers for <see cref="MorphingToolTipService"/>.
 /// </summary>
 internal static class MorphingToolTipGeometry
 {
@@ -151,27 +151,6 @@ internal static class MorphingToolTipGeometry
         var clamped = Math.Clamp(t, 0.0, 1.0);
         var inv = 1.0 - clamped;
         return 1.0 - inv * inv * inv;
-    }
-
-    public static bool IsPointInSafeTriangle(Point point, Point exitPoint, Rect popupRect, double padding = 6.0)
-    {
-        var expanded = popupRect.Inflate(padding);
-        if (expanded.Contains(point))
-        {
-            return true;
-        }
-
-        var c0 = expanded.TopLeft;
-        var c1 = expanded.TopRight;
-        var c2 = expanded.BottomRight;
-        var c3 = expanded.BottomLeft;
-
-        // Union of the inflated rectangle and the four triangles from exitPoint to each edge
-        // equals the exact convex hull of {exitPoint} U corners(expanded), without atan2 wraparound.
-        return IsPointInTriangle(point, exitPoint, c0, c1)
-            || IsPointInTriangle(point, exitPoint, c1, c2)
-            || IsPointInTriangle(point, exitPoint, c2, c3)
-            || IsPointInTriangle(point, exitPoint, c3, c0);
     }
 
     private static (double Y, MorphingToolTipEdge Edge) PlaceBelowWithTopFlip(
@@ -334,21 +313,5 @@ internal static class MorphingToolTipGeometry
         var dx = b.X - a.X;
         var dy = b.Y - a.Y;
         return Math.Sqrt(dx * dx + dy * dy);
-    }
-
-    private static bool IsPointInTriangle(Point p, Point a, Point b, Point c)
-    {
-        var d1 = Cross(p, a, b);
-        var d2 = Cross(p, b, c);
-        var d3 = Cross(p, c, a);
-
-        var hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
-        var hasPos = d1 > 0 || d2 > 0 || d3 > 0;
-        return !(hasNeg && hasPos);
-    }
-
-    private static double Cross(Point p1, Point p2, Point p3)
-    {
-        return (p1.X - p3.X) * (p2.Y - p3.Y) - (p2.X - p3.X) * (p1.Y - p3.Y);
     }
 }

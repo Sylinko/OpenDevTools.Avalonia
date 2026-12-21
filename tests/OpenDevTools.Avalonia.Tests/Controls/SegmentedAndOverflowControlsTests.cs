@@ -81,7 +81,7 @@ public class SegmentedAndOverflowControlsTests
                 new FakeTabItem("Elements", DevIconKind.Elements) { IsSelected = true },
                 new FakeTabItem("Changes", DevIconKind.Changes),
                 new FakeTabItem("Events", DevIconKind.Events),
-                new FakeTabItem("Trace", DevIconKind.Trace),
+                new FakeTabItem("Console", DevIconKind.Console),
                 new FakeTabItem("HotKeys", DevIconKind.HotKeys),
                 new FakeTabItem("Settings", DevIconKind.Settings),
             };
@@ -212,6 +212,61 @@ public class SegmentedAndOverflowControlsTests
             panel.Measure(new Size(220, 24));
             panel.Arrange(new Rect(0, 0, 220, 24));
             Assert.That(inner.Bounds.Width, Is.EqualTo(154));
+        });
+    }
+
+    [Test]
+    public void ListBoxAssist_AlternateRows_UpdatesParityOnPrepareIndexChangeAndClear()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var items = new BulkObservableCollection<string>();
+            items.ReplaceAll(["row-0", "row-1", "row-2", "row-3"]);
+
+            var listBox = new ListBox
+            {
+                Width = 240,
+                Height = 200,
+                ItemsSource = items,
+            };
+            ListBoxAssist.SetAlternateRows(listBox, true);
+
+            var window = new Window { Width = 260, Height = 220, Content = listBox };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var c0 = listBox.ContainerFromIndex(0);
+                var c1 = listBox.ContainerFromIndex(1);
+                var c2 = listBox.ContainerFromIndex(2);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(c0?.Classes.Contains("alt-row"), Is.False);
+                    Assert.That(c1?.Classes.Contains("alt-row"), Is.True);
+                    Assert.That(c2?.Classes.Contains("alt-row"), Is.False);
+                });
+
+                // Remove first item: surviving containers shift indices and flip parity in place.
+                items.RemoveFirst(1);
+                window.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(listBox.ContainerFromIndex(0)?.Classes.Contains("alt-row"), Is.False);
+                    Assert.That(listBox.ContainerFromIndex(1)?.Classes.Contains("alt-row"), Is.True);
+                    Assert.That(listBox.ContainerFromIndex(2)?.Classes.Contains("alt-row"), Is.False);
+                });
+
+                ListBoxAssist.SetAlternateRows(listBox, false);
+                Assert.That(listBox.ContainerFromIndex(1)?.Classes.Contains("alt-row"), Is.False);
+            }
+            finally
+            {
+                window.Close();
+            }
         });
     }
 }

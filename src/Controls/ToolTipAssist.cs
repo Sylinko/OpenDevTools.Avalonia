@@ -1,6 +1,4 @@
 using Avalonia.Controls.Primitives;
-using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 
 namespace OpenDevTools.Avalonia.Controls;
 
@@ -8,12 +6,9 @@ namespace OpenDevTools.Avalonia.Controls;
 /// Attached helpers for tooltips:
 /// - <see cref="IsPassThroughProperty"/> lets pointer input pass through tooltip popup windows.
 /// - <see cref="ShowWhenTrimmedProperty"/> shows a tooltip only when a <see cref="TextBlock"/> is actually truncated.
-/// - <see cref="IsInteractiveProperty"/> opts a tooltip into non-focus-stealing HoverCard interaction.
 /// </summary>
 internal static class ToolTipAssist
 {
-    public const int DefaultInteractiveCloseDelayMs = 220;
-
     public static readonly AttachedProperty<bool> IsPassThroughProperty =
         AvaloniaProperty.RegisterAttached<ToolTip, bool>("IsPassThrough", typeof(ToolTipAssist));
 
@@ -22,12 +17,6 @@ internal static class ToolTipAssist
 
     public static readonly AttachedProperty<object?> TrimmedTipProperty =
         AvaloniaProperty.RegisterAttached<TextBlock, object?>("TrimmedTip", typeof(ToolTipAssist));
-
-    public static readonly AttachedProperty<bool> IsInteractiveProperty =
-        AvaloniaProperty.RegisterAttached<Control, bool>("IsInteractive", typeof(ToolTipAssist));
-
-    public static readonly AttachedProperty<int> InteractiveCloseDelayProperty =
-        AvaloniaProperty.RegisterAttached<Control, int>("InteractiveCloseDelay", typeof(ToolTipAssist), DefaultInteractiveCloseDelayMs);
 
     public static readonly AttachedProperty<double> MaxWidthProperty =
         AvaloniaProperty.RegisterAttached<Control, double>("MaxWidth", typeof(ToolTipAssist), double.NaN);
@@ -56,14 +45,6 @@ internal static class ToolTipAssist
     public static object? GetTrimmedTip(TextBlock textBlock) => textBlock.GetValue(TrimmedTipProperty);
 
     public static void SetTrimmedTip(TextBlock textBlock, object? value) => textBlock.SetValue(TrimmedTipProperty, value);
-
-    public static bool GetIsInteractive(Control control) => control.GetValue(IsInteractiveProperty);
-
-    public static void SetIsInteractive(Control control, bool value) => control.SetValue(IsInteractiveProperty, value);
-
-    public static int GetInteractiveCloseDelay(Control control) => control.GetValue(InteractiveCloseDelayProperty);
-
-    public static void SetInteractiveCloseDelay(Control control, int value) => control.SetValue(InteractiveCloseDelayProperty, value);
 
     public static double GetMaxWidth(Control control) => control.GetValue(MaxWidthProperty);
 

@@ -1,9 +1,4 @@
-using System.Globalization;
-using System.Windows.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.VisualTree;
 
 namespace OpenDevTools.Avalonia.Controls;
 
@@ -231,7 +226,6 @@ internal sealed class OverflowTabBar : Panel
                     Command = item.SelectCommand,
                     Content = content,
                 };
-                ToolTip.SetTip(button, item.Title);
 
                 var slot = new TabSlot(item, button, badge, badgeText);
                 slot.SyncSelected();
