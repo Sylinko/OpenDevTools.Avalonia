@@ -1,4 +1,4 @@
-using Avalonia.Threading;
+using System.Diagnostics;
 
 namespace OpenDevTools.Avalonia.Services;
 
@@ -12,8 +12,11 @@ internal sealed class LiveRefreshScheduler : IDisposable
     private readonly LiveRefreshHoldService? _refreshHold;
     private readonly Func<bool>? _canRefresh;
     private readonly DispatcherTimer? _throttleTimer;
+    private readonly TimeSpan _throttleInterval;
+    private readonly bool _leadingEdge;
     private readonly bool _postToDispatcher;
     private readonly DispatcherPriority _priority;
+    private long _lastExecutedTimestamp;
     private bool _isPending;
     private bool _isPostQueued;
     private bool _isDisposed;
@@ -24,11 +27,14 @@ internal sealed class LiveRefreshScheduler : IDisposable
         TimeSpan? throttleInterval = null,
         bool postToDispatcher = false,
         DispatcherPriority priority = default,
-        Func<bool>? canRefresh = null)
+        Func<bool>? canRefresh = null,
+        bool leadingEdge = false)
     {
         _refreshAction = refreshAction ?? throw new ArgumentNullException(nameof(refreshAction));
         _refreshHold = refreshHold;
         _canRefresh = canRefresh;
+        _throttleInterval = throttleInterval ?? TimeSpan.Zero;
+        _leadingEdge = throttleInterval is not null && leadingEdge;
         _postToDispatcher = throttleInterval is null && postToDispatcher;
         _priority = priority;
 
@@ -63,6 +69,33 @@ internal sealed class LiveRefreshScheduler : IDisposable
 
         if (_throttleTimer is not null)
         {
+            if (_leadingEdge)
+            {
+                var elapsed = _lastExecutedTimestamp == 0
+                    ? _throttleInterval
+                    : Stopwatch.GetElapsedTime(_lastExecutedTimestamp);
+                if (elapsed >= _throttleInterval)
+                {
+                    StopTimer();
+                    if (!_isPostQueued)
+                    {
+                        _isPostQueued = true;
+                        Dispatcher.UIThread.Post(OnPostedRefresh, _priority);
+                    }
+
+                    return;
+                }
+
+                if (!_throttleTimer.IsEnabled && !_isPostQueued)
+                {
+                    var remaining = _throttleInterval - elapsed;
+                    _throttleTimer.Interval = remaining <= TimeSpan.Zero ? TimeSpan.FromMilliseconds(1) : remaining;
+                    _throttleTimer.Start();
+                }
+
+                return;
+            }
+
             if (!_throttleTimer.IsEnabled)
             {
                 _throttleTimer.Start();
@@ -154,6 +187,7 @@ internal sealed class LiveRefreshScheduler : IDisposable
     private void ExecuteNow()
     {
         _isPending = false;
+        _lastExecutedTimestamp = Stopwatch.GetTimestamp();
         _refreshAction();
     }
 }

@@ -1,10 +1,4 @@
-using System.Globalization;
-using System.Windows.Input;
 using Avalonia.Input.Platform;
-using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.Threading;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Controls.Timeline;
 using OpenDevTools.Avalonia.Services.Events;
@@ -205,12 +199,6 @@ internal sealed class RecordedEventRowViewModel(RecordedEventEntry entry, long o
     public string PayloadSummary => Entry.PayloadSummary ?? string.Empty;
 
     public bool HasPayloadSummary => !string.IsNullOrEmpty(Entry.PayloadSummary);
-
-    public bool IsAlternateRow
-    {
-        get;
-        set => SetProperty(ref field, value);
-    }
 
     public string RoleBadgeText { get; } = roleBadgeText ?? string.Empty;
 

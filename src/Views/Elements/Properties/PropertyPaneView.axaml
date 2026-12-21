@@ -413,7 +413,7 @@
 
               <!--  Property Row  -->
               <Border
-                Classes="dev-prop-row"
+                Classes="dev-list-row dev-prop-row"
                 Classes.alt-row="{Binding IsAlternateRow}"
                 Classes.drag-source="{Binding IsDragSource}"
                 Classes.drill-active="{Binding IsActiveDrillIn}"

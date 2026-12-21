@@ -505,6 +505,7 @@
         <Panel Grid.Row="1">
           <ListBox
             x:Name="EventsList" Classes="dev-event-list"
+            controls:ListBoxAssist.AlternateRows="True"
             ItemsSource="{Binding FilteredEvents}"
             SelectedItem="{Binding SelectedEvent, Mode=TwoWay}">
             <ListBox.ContextFlyout>
@@ -545,9 +546,7 @@
             </ListBox.ContextFlyout>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="events:RecordedEventRowViewModel">
-                <Border
-                  Classes="dev-event-row"
-                  Classes.alt-row="{Binding IsAlternateRow}">
+                <Border Classes="dev-list-row dev-event-row">
                   <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                     <Border
                       Grid.Column="0"

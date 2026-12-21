@@ -1,9 +1,4 @@
-using System.Collections.ObjectModel;
-using System.Globalization;
-using System.Windows.Input;
 using Avalonia.Input.Platform;
-using Avalonia.Threading;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Controls.Timeline;
 using OpenDevTools.Avalonia.Services;
@@ -95,6 +90,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             RefreshNow,
             _session.RefreshHold,
             RefreshThrottleInterval,
+            priority: DispatcherPriority.Background,
             canRefresh: () => IsViewActive && !IsDisposed);
         LifetimeDisposables.Add(_refreshScheduler);
 
@@ -291,7 +287,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         }
     }
 
-    public ObservableCollection<RecordedEventRowViewModel> FilteredEvents { get; } = [];
+    public BulkObservableCollection<RecordedEventRowViewModel> FilteredEvents { get; } = [];
 
     public RecordedEventRowViewModel? SelectedEvent
     {
@@ -1090,21 +1086,19 @@ internal sealed class EventsViewModel : ActivatableViewModel
         _coalescedSequenceIds.Clear();
 
         // Full rebuild path (initial load, filter change, origin shift, or large ring jump).
-        FilteredEvents.Clear();
+        var rebuilt = new List<RecordedEventRowViewModel>(filteredEntries.Count);
         RecordedEventRowViewModel? restoredSelection = null;
-        for (var i = 0; i < filteredEntries.Count; i++)
+        foreach (var entry in filteredEntries)
         {
-            var entry = filteredEntries[i];
-            var row = new RecordedEventRowViewModel(entry, originTicks)
-            {
-                IsAlternateRow = (i & 1) == 1,
-            };
-            FilteredEvents.Add(row);
+            var row = new RecordedEventRowViewModel(entry, originTicks);
+            rebuilt.Add(row);
             if (previousSelectedId is { } targetId && entry.SequenceId == targetId)
             {
                 restoredSelection = row;
             }
         }
+
+        FilteredEvents.ReplaceAll(rebuilt);
 
         _lastOriginTicks = originTicks;
         if (!ReferenceEquals(SelectedEvent, restoredSelection))
@@ -1162,20 +1156,9 @@ internal sealed class EventsViewModel : ActivatableViewModel
             }
         }
 
-        for (var i = 0; i < removeCount; i++)
-        {
-            FilteredEvents.RemoveAt(0);
-        }
+        FilteredEvents.RemoveFirst(removeCount);
 
         var existingCount = FilteredEvents.Count;
-        if ((removeCount & 1) == 1)
-        {
-            for (var i = 0; i < existingCount; i++)
-            {
-                FilteredEvents[i].IsAlternateRow = (i & 1) == 1;
-            }
-        }
-
         if (existingCount > 0)
         {
             var tailRow = FilteredEvents[existingCount - 1];
@@ -1206,13 +1189,16 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
         _coalescedSequenceIds.Clear();
 
-        for (var i = existingCount; i < filteredEntries.Count; i++)
+        var addCount = filteredEntries.Count - existingCount;
+        if (addCount > 0)
         {
-            var row = new RecordedEventRowViewModel(filteredEntries[i], originTicks)
+            var addedRows = new List<RecordedEventRowViewModel>(addCount);
+            for (var i = existingCount; i < filteredEntries.Count; i++)
             {
-                IsAlternateRow = (i & 1) == 1,
-            };
-            FilteredEvents.Add(row);
+                addedRows.Add(new RecordedEventRowViewModel(filteredEntries[i], originTicks));
+            }
+
+            FilteredEvents.AddRange(addedRows);
         }
 
         _lastOriginTicks = originTicks;
