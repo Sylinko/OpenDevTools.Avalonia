@@ -21,9 +21,9 @@ public enum DevToolsViewKind
     Events,
 
     /// <summary>
-    /// Runtime diagnostics and log trace view.
+    /// Runtime console and structured log viewer.
     /// </summary>
-    Trace,
+    Console,
 
     /// <summary>
     /// Configured keyboard shortcuts reference view.

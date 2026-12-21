@@ -489,6 +489,133 @@
         </StackPanel>
       </Border>
 
+      <!--  Console  -->
+      <Border
+        Background="{DynamicResource DevHeaderBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" CornerRadius="6">
+        <StackPanel Spacing="0">
+          <Border
+            Classes="dev-section-header" Background="Transparent">
+            <TextBlock
+              Classes="dev-label" Text="Console"/>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Buffer capacity"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Max retained log entries per level"/>
+              </StackPanel>
+              <ComboBox
+                Classes="dev-inline-combo" Grid.Column="1"
+                MinWidth="160" HorizontalAlignment="Left"
+                ItemsSource="{Binding ConsoleMaxLogCountOptions}"
+                SelectedItem="{Binding SelectedConsoleMaxLogCount, Mode=TwoWay}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="settings:SettingsViewModel+IntSettingOption">
+                    <TextBlock Text="{Binding DisplayName}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Avalonia logger"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Tee Logger.Sink with minimum level"/>
+              </StackPanel>
+              <StackPanel
+                Grid.Column="1" VerticalAlignment="Center"
+                Orientation="Horizontal" Spacing="10">
+                <CheckBox
+                  VerticalAlignment="Center" Content="Capture"
+                  IsChecked="{Binding ConsoleCaptureAvaloniaLogger, Mode=TwoWay}"/>
+                <ComboBox
+                  Classes="dev-inline-combo" MinWidth="130"
+                  IsEnabled="{Binding ConsoleCaptureAvaloniaLogger}"
+                  ItemsSource="{Binding ConsoleAvaloniaMinLevelOptions}"
+                  SelectedItem="{Binding SelectedConsoleAvaloniaMinLevel, Mode=TwoWay}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="settings:SettingsViewModel+LogLevelOption">
+                      <TextBlock Text="{Binding DisplayName}"/>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Built-in sources"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Toggle runtime log capture streams"/>
+              </StackPanel>
+              <StackPanel
+                Grid.Column="1" VerticalAlignment="Center"
+                Spacing="6">
+                <CheckBox
+                  Content="System.Diagnostics.Trace listeners"
+                  IsChecked="{Binding ConsoleCaptureSystemTrace, Mode=TwoWay}"/>
+                <CheckBox
+                  Content="Unobserved task exceptions (passive, never marks observed)"
+                  IsChecked="{Binding ConsoleCaptureUnobservedTaskExceptions, Mode=TwoWay}"/>
+                <CheckBox
+                  Content="Console.Out / Console.Error (opt-in tee)"
+                  IsChecked="{Binding ConsoleCaptureStandardOutput, Mode=TwoWay}"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <Border
+            Classes="dev-section" BorderThickness="0">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Display behavior"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Tail follow and duplicate coalescing"/>
+              </StackPanel>
+              <StackPanel
+                Grid.Column="1" VerticalAlignment="Center"
+                Spacing="6">
+                <CheckBox
+                  Content="Follow tail by default"
+                  IsChecked="{Binding ConsoleAutoScroll, Mode=TwoWay}"/>
+                <CheckBox
+                  Content="Group consecutive identical log entries"
+                  IsChecked="{Binding ConsoleGroupDuplicates, Mode=TwoWay}"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
       <!--  Storage  -->
       <Border
         Background="{DynamicResource DevHeaderBrush}"

@@ -1,8 +1,7 @@
-using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Views.Console;
 using OpenDevTools.Avalonia.Views.Elements;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
 
@@ -11,7 +10,6 @@ namespace OpenDevTools.Avalonia.Views;
 internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 {
     private readonly DevToolsSession _session;
-    private readonly MorphingToolTipService _toolTipService;
 
     public DevToolsWindow(DevToolsSession session)
     {
@@ -23,8 +21,9 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
         AvaloniaInternals.SetAnimatableClock(this, session.ClockService.RealClock);
 
         InitializeComponent();
+        AvaloniaInternals.MarkDevToolsSubtree(this);
 
-        _toolTipService = new MorphingToolTipService(this, PART_ToolTipHost, session.ClockService.RealClock);
+        ToolTipService = new MorphingToolTipService(this, PART_ToolTipHost, session.ClockService.RealClock);
 
         if (Theme is null && this.FindResource(typeof(Window)) is ControlTheme windowTheme)
         {
@@ -59,9 +58,15 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
     public DevToolsShellViewModel ViewModel { get; }
 
-    internal MorphingToolTipService ToolTipService => _toolTipService;
+    internal MorphingToolTipService ToolTipService { get; }
 
     IStyleHost? IStyleHost.StylingParent => null;
+
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        AvaloniaInternals.MarkDevToolsSubtree(this);
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -69,6 +74,17 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
         if (e.Handled || e.Key != Key.F || !e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
+            return;
+        }
+
+        if (ViewModel.IsConsoleView)
+        {
+            if (this.GetVisualDescendants().OfType<ConsoleView>().FirstOrDefault() is { } consoleView)
+            {
+                consoleView.OpenAndFocusFind();
+                e.Handled = true;
+            }
+
             return;
         }
 
@@ -93,7 +109,7 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
     protected override void OnClosed(EventArgs e)
     {
         _session.RefreshHold.SetHeld(false);
-        _toolTipService.Dispose();
+        ToolTipService.Dispose();
         base.OnClosed(e);
         ViewModel.Dispose();
     }

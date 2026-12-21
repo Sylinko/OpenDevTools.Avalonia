@@ -1,6 +1,4 @@
 using System.Runtime.CompilerServices;
-using Avalonia.Threading;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Services;
 
 namespace OpenDevTools.Avalonia;
@@ -86,5 +84,17 @@ public static class DevTools
         }
 
         return session.ShowOrActivate(initialView);
+    }
+
+    /// <summary>
+    /// Gets the thread-safe <see cref="IDevToolsLogCollector"/> attached to the specified <see cref="Application"/>,
+    /// or <see langword="null"/> if DevTools is not currently attached.
+    /// </summary>
+    /// <param name="application">The Avalonia application instance.</param>
+    /// <returns>The active log collector, or <see langword="null"/> when detached.</returns>
+    public static IDevToolsLogCollector? GetDevToolsLogCollector(this Application application)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+        return AttachedSessions.TryGetValue(application, out var session) ? session.LogCollector : null;
     }
 }

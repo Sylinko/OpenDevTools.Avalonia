@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Avalonia.Controls.Documents;
-using Avalonia.Media;
 
 namespace OpenDevTools.Avalonia.Controls;
 
@@ -29,7 +28,7 @@ internal sealed class DevIcon : Control
             [DevIconKind.Elements] = "M7 8l-4 4l4 4 M17 8l4 4l-4 4 M14 4l-4 16",
             [DevIconKind.Changes] = "M14 3v4a1 1 0 0 0 1 1h4 M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z M12 10v4 M10 12h4 M10 17h4",
             [DevIconKind.Events] = "M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11",
-            [DevIconKind.Trace] = "M8 9l3 3l-3 3 M13 15l3 0 M3 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-18a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z",
+            [DevIconKind.Console] = "M8 9l3 3l-3 3 M13 15l3 0 M3 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-18a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z",
             [DevIconKind.HotKeys] = "M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z M6 10h.01 M10 10h.01 M14 10h.01 M18 10h.01 M6 14h.01 M18 14h.01 M10 14h4",
             [DevIconKind.Settings] = "M6 10m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 4v4 M6 12v8 M12 16m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M12 4v10 M12 18v2 M18 7m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M18 4v1 M18 9v11",
             [DevIconKind.LogicalTree] = "M9 6h11 M12 12h8 M15 18h5 M5 6h.01 M8 12h.01 M11 18h.01",
@@ -82,6 +81,11 @@ internal sealed class DevIcon : Control
             [DevIconKind.Target] = "M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0",
             [DevIconKind.Origin] = "M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
             [DevIconKind.GripVertical] = "M9 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M9 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M9 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
+            [DevIconKind.Filter] = "M4 4h16v2.172a2 2 0 0 1 -.586 1.414l-4.414 4.414v7l-6 2v-8.5l-4.48 -4.928a2 2 0 0 1 -.52 -1.345v-2.227z",
+            [DevIconKind.Ban] = "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M5.7 5.7l12.6 12.6",
+            [DevIconKind.ChevronsUp] = "M7 11l5 -5l5 5 M7 17l5 -5l5 5",
+            [DevIconKind.ArrowBarToDown] = "M4 20l16 0 M12 14l0 -10 M12 14l4 -4 M12 14l-4 -4",
+            [DevIconKind.Braces] = "M7 4a2 2 0 0 0 -2 2v3a2 3 0 0 1 -2 3a2 3 0 0 1 2 3v3a2 2 0 0 0 2 2 M17 4a2 2 0 0 1 2 2v3a2 3 0 0 0 2 3a2 3 0 0 0 -2 3v3a2 2 0 0 1 -2 2",
         };
 
     static DevIcon()

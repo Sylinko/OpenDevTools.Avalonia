@@ -1,9 +1,9 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Raw;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services.Changes;
+using OpenDevTools.Avalonia.Services.Console;
 using OpenDevTools.Avalonia.Services.Events;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views;
@@ -34,11 +34,19 @@ internal sealed class DevToolsSession : IDisposable
             Settings = new DevToolsSettingsService(Options);
             _disposables.Add(Settings);
 
+            // Register before ConsoleLogCollectorService so existing DevTools visuals are tagged
+            // in ObjectOwnershipCache BEFORE AvaloniaLoggerLogSource lowers its min level to Verbose.
+            Settings.PropertyChanged += OnSettingsPropertyChangedForLogGuard;
+            _disposables.Add(Disposable.Create(() => Settings.PropertyChanged -= OnSettingsPropertyChangedForLogGuard));
+
             RootRegistry = new DevToolsRootRegistry(Application);
             _disposables.Add(RootRegistry);
 
             EventRecorder = new EventFlightRecorderService(Settings, Options.EventRecorder, RootRegistry);
             _disposables.Add(EventRecorder);
+
+            LogCollector = new ConsoleLogCollectorService(Settings, Options.Console);
+            _disposables.Add(LogCollector);
 
             PopupFreezeService = new PopupFreezeService(RootRegistry);
             _disposables.Add(PopupFreezeService);
@@ -86,6 +94,8 @@ internal sealed class DevToolsSession : IDisposable
 
     public EventFlightRecorderService EventRecorder { get; }
 
+    public ConsoleLogCollectorService LogCollector { get; }
+
     public PopupFreezeService PopupFreezeService { get; }
 
     public LiveRefreshHoldService RefreshHold { get; } = new();
@@ -125,6 +135,7 @@ internal sealed class DevToolsSession : IDisposable
             }
 
             EventRecorder.SetDevToolsWindowOpen(true);
+            LogCollector.SetDevToolsWindowOpen(true);
             PickerService.IsHotKeysActive = true;
             existingWindow.Activate();
             PickerService.SelectInitialFocusIfEmpty();
@@ -148,6 +159,7 @@ internal sealed class DevToolsSession : IDisposable
             }
 
             EventRecorder.SetDevToolsWindowOpen(true);
+            LogCollector.SetDevToolsWindowOpen(true);
             PickerService.IsHotKeysActive = true;
             PickerService.SelectInitialFocusIfEmpty();
             window.Show();
@@ -162,6 +174,7 @@ internal sealed class DevToolsSession : IDisposable
             }
 
             EventRecorder.SetDevToolsWindowOpen(false);
+            LogCollector.SetDevToolsWindowOpen(false);
             PickerService.IsHotKeysActive = false;
             PickerService.IsPicking = false;
             window.ViewModel.Dispose();
@@ -180,6 +193,8 @@ internal sealed class DevToolsSession : IDisposable
         RefreshHold.SetHeld(false);
         // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
         EventRecorder?.SetDevToolsWindowOpen(false);
+        // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
+        LogCollector?.SetDevToolsWindowOpen(false);
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (PickerService is not null)
         {
@@ -222,6 +237,7 @@ internal sealed class DevToolsSession : IDisposable
                 _window = null;
                 RefreshHold.SetHeld(false);
                 EventRecorder.SetDevToolsWindowOpen(false);
+                LogCollector.SetDevToolsWindowOpen(false);
                 PickerService.IsHotKeysActive = false;
                 PickerService.IsPicking = false;
             }
@@ -231,6 +247,16 @@ internal sealed class DevToolsSession : IDisposable
     private void OnApplicationExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
         Dispose();
+    }
+
+    private void OnSettingsPropertyChangedForLogGuard(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DevToolsSettingsService.ConsoleAvaloniaLoggerMinLevel)
+                or nameof(DevToolsSettingsService.ConsoleCaptureAvaloniaLogger) &&
+            _window is { } window)
+        {
+            AvaloniaInternals.MarkDevToolsSubtree(window);
+        }
     }
 
     private void OnScreenshotRequested()

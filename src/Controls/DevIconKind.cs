@@ -6,7 +6,7 @@ internal enum DevIconKind
     Elements,
     Changes,
     Events,
-    Trace,
+    Console,
     HotKeys,
     Settings,
     LogicalTree,
@@ -59,4 +59,9 @@ internal enum DevIconKind
     Target,
     Origin,
     GripVertical,
+    Filter,
+    Ban,
+    ChevronsUp,
+    ArrowBarToDown,
+    Braces,
 }

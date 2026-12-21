@@ -1,7 +1,8 @@
 <ResourceDictionary
   xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:controls="using:OpenDevTools.Avalonia.Controls" xmlns:converters="using:Avalonia.Controls.Converters"
-  xmlns:sys="using:System" x:ClassModifier="internal">
+  xmlns:console="using:OpenDevTools.Avalonia.Views.Console" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:converters="using:Avalonia.Controls.Converters" xmlns:sys="using:System"
+  x:ClassModifier="internal">
 
   <converters:PlatformKeyGestureConverter x:Key="DevKeyGestureConverter"/>
 
@@ -402,6 +403,47 @@
         Text="{Binding Detail}"
         TextWrapping="Wrap"/>
     </StackPanel>
+  </DataTemplate>
+
+  <!--  Console Read-Only Timestamp ToolTip Template  -->
+  <DataTemplate
+    x:Key="ConsoleTimestampTipTemplate" x:DataType="console:ConsoleTimestampTip">
+    <Grid
+      ColumnDefinitions="Auto,*" ColumnSpacing="10"
+      RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="3">
+      <TextBlock
+        Classes="muted" Grid.Row="0"
+        Grid.Column="0" FontSize="10.5"
+        Text="UTC"/>
+      <TextBlock
+        Classes="mono" Grid.Row="0"
+        Grid.Column="1" FontSize="10.5"
+        Text="{Binding UtcText}"/>
+      <TextBlock
+        Classes="muted" Grid.Row="1"
+        Grid.Column="0" FontSize="10.5"
+        Text="Local"/>
+      <TextBlock
+        Classes="mono" Grid.Row="1"
+        Grid.Column="1" FontSize="10.5"
+        Text="{Binding LocalText}"/>
+      <TextBlock
+        Classes="muted" Grid.Row="2"
+        Grid.Column="0" FontSize="10.5"
+        Text="Relative"/>
+      <TextBlock
+        Grid.Row="2" Grid.Column="1"
+        FontSize="10.5"
+        Text="{Binding RelativeTimeText}"/>
+      <TextBlock
+        Classes="muted" Grid.Row="3"
+        Grid.Column="0" FontSize="10.5"
+        Text="ISO"/>
+      <TextBlock
+        Classes="mono" Grid.Row="3"
+        Grid.Column="1" FontSize="10.5"
+        Text="{Binding IsoText}"/>
+    </Grid>
   </DataTemplate>
 
   <!--  Rounded Mouse-Passthrough ToolTip  -->

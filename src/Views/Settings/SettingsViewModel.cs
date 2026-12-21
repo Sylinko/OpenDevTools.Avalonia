@@ -1,8 +1,5 @@
-using System.Globalization;
-using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Rendering;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Trees;
 using OpenDevTools.Avalonia.Services;
@@ -56,6 +53,16 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
 
         EventRecorderMaxCountOptions = BuildMaxCountOptions(Settings.EventRecorderMaxCount);
         EventRecorderMaxMemoryOptions = BuildMaxMemoryOptions(Settings.EventRecorderMaxMemoryMegabytes);
+        ConsoleMaxLogCountOptions = BuildConsoleMaxCountOptions(Settings.ConsoleMaxLogCount);
+        ConsoleAvaloniaMinLevelOptions =
+        [
+            new LogLevelOption(DevToolsLogLevel.Verbose, "Verbose"),
+            new LogLevelOption(DevToolsLogLevel.Debug, "Debug"),
+            new LogLevelOption(DevToolsLogLevel.Information, "Information"),
+            new LogLevelOption(DevToolsLogLevel.Warning, "Warning"),
+            new LogLevelOption(DevToolsLogLevel.Error, "Error"),
+            new LogLevelOption(DevToolsLogLevel.Fatal, "Fatal"),
+        ];
 
         _subscriptions.SubscribePropertyChanged(Settings, OnSettingsPropertyChanged);
     }
@@ -212,6 +219,70 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    public bool ConsoleCaptureAvaloniaLogger
+    {
+        get => Settings.ConsoleCaptureAvaloniaLogger;
+        set => Settings.ConsoleCaptureAvaloniaLogger = value;
+    }
+
+    public bool ConsoleCaptureSystemTrace
+    {
+        get => Settings.ConsoleCaptureSystemTrace;
+        set => Settings.ConsoleCaptureSystemTrace = value;
+    }
+
+    public bool ConsoleCaptureStandardOutput
+    {
+        get => Settings.ConsoleCaptureStandardOutput;
+        set => Settings.ConsoleCaptureStandardOutput = value;
+    }
+
+    public bool ConsoleCaptureUnobservedTaskExceptions
+    {
+        get => Settings.ConsoleCaptureUnobservedTaskExceptions;
+        set => Settings.ConsoleCaptureUnobservedTaskExceptions = value;
+    }
+
+    public bool ConsoleAutoScroll
+    {
+        get => Settings.ConsoleAutoScroll;
+        set => Settings.ConsoleAutoScroll = value;
+    }
+
+    public bool ConsoleGroupDuplicates
+    {
+        get => Settings.ConsoleGroupDuplicates;
+        set => Settings.ConsoleGroupDuplicates = value;
+    }
+
+    public IReadOnlyList<IntSettingOption> ConsoleMaxLogCountOptions { get; private set; }
+
+    public IntSettingOption? SelectedConsoleMaxLogCount
+    {
+        get => ConsoleMaxLogCountOptions.FirstOrDefault(option => option.Value == Settings.ConsoleMaxLogCount);
+        set
+        {
+            if (value is not null && Settings.ConsoleMaxLogCount != value.Value)
+            {
+                Settings.ConsoleMaxLogCount = value.Value;
+            }
+        }
+    }
+
+    public IReadOnlyList<LogLevelOption> ConsoleAvaloniaMinLevelOptions { get; }
+
+    public LogLevelOption? SelectedConsoleAvaloniaMinLevel
+    {
+        get => ConsoleAvaloniaMinLevelOptions.FirstOrDefault(option => option.Level == Settings.ConsoleAvaloniaLoggerMinLevel);
+        set
+        {
+            if (value is not null && Settings.ConsoleAvaloniaLoggerMinLevel != value.Level)
+            {
+                Settings.ConsoleAvaloniaLoggerMinLevel = value.Level;
+            }
+        }
+    }
+
     public string DetectedEditorHint => $"Detected: {_session.SourceNavigationService.DetectedEditorDisplayName}";
 
     public string ProfileDisplayName => Settings.ProfileDisplayName;
@@ -312,6 +383,20 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
 
             RaisePropertyChanged(nameof(SelectedEventRecorderMaxMemory));
         }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.ConsoleMaxLogCount))
+        {
+            if (ConsoleMaxLogCountOptions.All(option => option.Value != Settings.ConsoleMaxLogCount))
+            {
+                ConsoleMaxLogCountOptions = BuildConsoleMaxCountOptions(Settings.ConsoleMaxLogCount);
+                RaisePropertyChanged(nameof(ConsoleMaxLogCountOptions));
+            }
+
+            RaisePropertyChanged(nameof(SelectedConsoleMaxLogCount));
+        }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.ConsoleAvaloniaLoggerMinLevel))
+        {
+            RaisePropertyChanged(nameof(SelectedConsoleAvaloniaMinLevel));
+        }
     }
 
     private static IReadOnlyList<IntSettingOption> BuildMaxCountOptions(int currentValue)
@@ -360,6 +445,29 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         return $"{value.ToString("N0", CultureInfo.InvariantCulture)} events";
     }
 
+    private static IReadOnlyList<IntSettingOption> BuildConsoleMaxCountOptions(int currentValue)
+    {
+        int[] presets = [2_000, 10_000, 25_000, 50_000];
+        var options = new List<IntSettingOption>(presets.Length + 1);
+        foreach (var preset in presets)
+        {
+            options.Add(new IntSettingOption(preset, FormatLogCount(preset)));
+        }
+
+        if (!presets.Contains(currentValue))
+        {
+            options.Add(new IntSettingOption(currentValue, FormatLogCount(currentValue)));
+            options.Sort(static (left, right) => left.Value.CompareTo(right.Value));
+        }
+
+        return options;
+    }
+
+    private static string FormatLogCount(int value)
+    {
+        return $"{value.ToString("N0", CultureInfo.InvariantCulture)} / level";
+    }
+
     private static string FormatMemoryBudget(int megabytes)
     {
         return megabytes == 0 ? "Unlimited" : $"{megabytes.ToString(CultureInfo.InvariantCulture)} MB";
@@ -370,4 +478,6 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
     internal sealed record UrlTemplatePreset(string Label, string Template);
 
     internal sealed record IntSettingOption(int Value, string DisplayName);
+
+    internal sealed record LogLevelOption(DevToolsLogLevel Level, string DisplayName);
 }

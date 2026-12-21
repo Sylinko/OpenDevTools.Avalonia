@@ -1,9 +1,7 @@
-using System.Windows.Input;
-using Avalonia.Threading;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Views.Changes;
+using OpenDevTools.Avalonia.Views.Console;
 using OpenDevTools.Avalonia.Views.Elements;
 using OpenDevTools.Avalonia.Views.Events;
 using OpenDevTools.Avalonia.Views.Settings;
@@ -29,6 +27,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         Elements = new ElementsViewModel(session, OpenTargetInGlobalEvents);
         Changes = new ChangesViewModel(session, () => window.Clipboard, NavigateToElement);
         Events = new EventsViewModel(session, () => window.Clipboard, NavigateToElement);
+        Console = new ConsoleViewModel(session, () => window.Clipboard, NavigateToElement);
         Settings = new SettingsViewModel(session, () => window.Clipboard);
 
         _activatableViews = new Dictionary<DevToolsViewKind, ActivatableViewModel>
@@ -36,6 +35,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
             [DevToolsViewKind.Elements] = Elements,
             [DevToolsViewKind.Changes] = Changes,
             [DevToolsViewKind.Events] = Events,
+            [DevToolsViewKind.Console] = Console,
         };
 
         var changesTab = new NavTabItem(DevToolsViewKind.Changes, "Changes", DevIconKind.Changes, SelectView)
@@ -48,7 +48,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
             new NavTabItem(DevToolsViewKind.Elements, "Elements", DevIconKind.Elements, SelectView),
             changesTab,
             new NavTabItem(DevToolsViewKind.Events, "Events", DevIconKind.Events, SelectView),
-            new NavTabItem(DevToolsViewKind.Trace, "Trace", DevIconKind.Trace, SelectView),
+            new NavTabItem(DevToolsViewKind.Console, "Console", DevIconKind.Console, SelectView),
             new NavTabItem(DevToolsViewKind.HotKeys, "HotKeys", DevIconKind.HotKeys, SelectView),
             new NavTabItem(DevToolsViewKind.Settings, "Settings", DevIconKind.Settings, SelectView),
         ];
@@ -89,9 +89,13 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
                 "Screenshot Selected Control",
                 "Captures a PNG screenshot of the currently selected control."),
             new HotKeyItem(
+                "Ctrl+F",
+                "Search / Find",
+                "Opens search in Elements or context-preserving Find in Console."),
+            new HotKeyItem(
                 "Hold Ctrl",
                 "Pause Live Refresh",
-                "Temporarily pauses live updates in Events, Properties, Styles, Layout, and Tree while held."),
+                "Temporarily pauses live updates in Events, Console, Properties, Styles, Layout, and Tree while held."),
         ];
 
         ToggleTimeFreezeCommand = new RelayCommand(() => Clock.ToggleFreeze());
@@ -123,6 +127,8 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
     public EventsViewModel Events { get; }
 
+    public ConsoleViewModel Console { get; }
+
     public SettingsViewModel Settings { get; }
 
     public ControllableClockService Clock => _session.ClockService;
@@ -151,7 +157,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
                 RaisePropertyChanged(nameof(IsElementsView));
                 RaisePropertyChanged(nameof(IsChangesView));
                 RaisePropertyChanged(nameof(IsEventsView));
-                RaisePropertyChanged(nameof(IsTraceView));
+                RaisePropertyChanged(nameof(IsConsoleView));
                 RaisePropertyChanged(nameof(IsHotKeysView));
                 RaisePropertyChanged(nameof(IsSettingsView));
             }
@@ -164,7 +170,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
     public bool IsEventsView => SelectedViewKind == DevToolsViewKind.Events;
 
-    public bool IsTraceView => SelectedViewKind == DevToolsViewKind.Trace;
+    public bool IsConsoleView => SelectedViewKind == DevToolsViewKind.Console;
 
     public bool IsHotKeysView => SelectedViewKind == DevToolsViewKind.HotKeys;
 
@@ -235,6 +241,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         Elements.Dispose();
         Changes.Dispose();
         Events.Dispose();
+        Console.Dispose();
         Settings.Dispose();
         _subscriptions.Dispose();
     }
@@ -418,12 +425,6 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         public string Label { get; }
 
         public bool IsSelected
-        {
-            get;
-            set => SetProperty(ref field, value);
-        }
-
-        public int BadgeCount
         {
             get;
             set => SetProperty(ref field, value);

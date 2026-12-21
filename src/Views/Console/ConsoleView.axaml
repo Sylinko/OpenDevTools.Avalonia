@@ -1,0 +1,704 @@
+<UserControl
+  x:Class="OpenDevTools.Avalonia.Views.Console.ConsoleView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:console="using:OpenDevTools.Avalonia.Views.Console"
+  xmlns:controls="using:OpenDevTools.Avalonia.Controls" x:Name="Self"
+  x:DataType="console:ConsoleViewModel">
+
+  <Grid RowDefinitions="Auto,Auto,Auto,*">
+    <!--  Row 0: 32px Console Toolbar  -->
+    <Border
+      Classes="dev-pane-header" Grid.Row="0"
+      Height="32" Padding="4,0,8,0">
+      <Grid
+        ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+        <StackPanel
+          Grid.Column="0" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="3">
+          <Button
+            Classes="dev-icon-btn dev-record-btn" Width="24"
+            Height="24"
+            Classes.recording="{Binding IsActivelyCapturing}"
+            Command="{Binding TogglePauseCommand}"
+            ToolTip.Tip="{Binding PauseToolTip}">
+            <Panel
+              Width="14" Height="14">
+              <Ellipse
+                Classes="record-ring" Width="14"
+                Height="14" StrokeThickness="1.6"/>
+              <Border
+                Classes="record-stop" Width="5.5"
+                Height="5.5" HorizontalAlignment="Center"
+                VerticalAlignment="Center" CornerRadius="1.5"
+                IsVisible="{Binding IsActivelyCapturing}"/>
+              <Ellipse
+                Classes="record-dot" Width="6"
+                Height="6" HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsVisible="{Binding !IsActivelyCapturing}"/>
+            </Panel>
+          </Button>
+
+          <Button
+            Classes="dev-icon-btn" Width="24"
+            Height="24"
+            Command="{Binding ClearCommand}"
+            ToolTip.Tip="Clear console logs (Ctrl+L)">
+            <controls:DevIcon
+              Kind="Trash" Size="13"/>
+          </Button>
+
+          <Button
+            Classes="dev-icon-btn" Width="24"
+            Height="24"
+            Command="{Binding CollapseAllCommand}"
+            ToolTip.Tip="Collapse all expanded entries">
+            <controls:DevIcon
+              Kind="ChevronsUp" Size="13"/>
+          </Button>
+
+          <ToggleButton
+            Classes="dev-icon-btn" Width="24"
+            Height="24"
+            Command="{Binding ToggleAutoScrollCommand}"
+            IsChecked="{Binding IsAutoScrollEnabled, Mode=OneWay}"
+            ToolTip.Tip="{Binding AutoScrollToolTip}">
+            <controls:DevIcon
+              Kind="ArrowBarToDown" Size="13"/>
+          </ToggleButton>
+
+          <Border
+            Width="1" Height="16"
+            Margin="3,0"
+            Background="{DynamicResource DevBorderBrush}"/>
+
+          <!--  Level Toggle Pills (Alt+Click to solo)  -->
+          <ToggleButton
+            Name="PART_LevelVerbose" Classes="dev-console-level-toggle vrb"
+            IsChecked="{Binding ShowVerbose, Mode=TwoWay}"
+            Tag="Verbose" ToolTip.Tip="Verbose logs (Alt+Click to solo)">
+            <StackPanel
+              Orientation="Horizontal" Spacing="3">
+              <TextBlock Text="VRB"/>
+              <TextBlock
+                Classes="level-count"
+                Text="{Binding VerboseCount}"/>
+            </StackPanel>
+          </ToggleButton>
+
+          <ToggleButton
+            Name="PART_LevelDebug" Classes="dev-console-level-toggle dbg"
+            IsChecked="{Binding ShowDebug, Mode=TwoWay}"
+            Tag="Debug" ToolTip.Tip="Debug logs (Alt+Click to solo)">
+            <StackPanel
+              Orientation="Horizontal" Spacing="3">
+              <TextBlock Text="DBG"/>
+              <TextBlock
+                Classes="level-count"
+                Text="{Binding DebugCount}"/>
+            </StackPanel>
+          </ToggleButton>
+
+          <ToggleButton
+            Name="PART_LevelInformation" Classes="dev-console-level-toggle inf"
+            IsChecked="{Binding ShowInformation, Mode=TwoWay}"
+            Tag="Information" ToolTip.Tip="Information logs (Alt+Click to solo)">
+            <StackPanel
+              Orientation="Horizontal" Spacing="3">
+              <TextBlock Text="INF"/>
+              <TextBlock
+                Classes="level-count"
+                Text="{Binding InformationCount}"/>
+            </StackPanel>
+          </ToggleButton>
+
+          <ToggleButton
+            Name="PART_LevelWarning" Classes="dev-console-level-toggle wrn"
+            IsChecked="{Binding ShowWarning, Mode=TwoWay}"
+            Tag="Warning" ToolTip.Tip="Warning logs (Alt+Click to solo)">
+            <StackPanel
+              Orientation="Horizontal" Spacing="3">
+              <TextBlock Text="WRN"/>
+              <TextBlock
+                Classes="level-count"
+                Text="{Binding WarningCount}"/>
+            </StackPanel>
+          </ToggleButton>
+
+          <ToggleButton
+            Name="PART_LevelError" Classes="dev-console-level-toggle err"
+            IsChecked="{Binding ShowError, Mode=TwoWay}"
+            Tag="Error" ToolTip.Tip="Error logs (Alt+Click to solo)">
+            <StackPanel
+              Orientation="Horizontal" Spacing="3">
+              <TextBlock Text="ERR"/>
+              <TextBlock
+                Classes="level-count"
+                Text="{Binding ErrorCount}"/>
+            </StackPanel>
+          </ToggleButton>
+
+          <ToggleButton
+            Name="PART_LevelFatal" Classes="dev-console-level-toggle ftl"
+            IsChecked="{Binding ShowFatal, Mode=TwoWay}"
+            Tag="Fatal" ToolTip.Tip="Fatal logs (Alt+Click to solo)">
+            <StackPanel
+              Orientation="Horizontal" Spacing="3">
+              <TextBlock Text="FTL"/>
+              <TextBlock
+                Classes="level-count"
+                Text="{Binding FatalCount}"/>
+            </StackPanel>
+          </ToggleButton>
+
+          <Border
+            Width="1" Height="16"
+            Margin="3,0"
+            Background="{DynamicResource DevBorderBrush}"/>
+        </StackPanel>
+
+        <Grid
+          Grid.Column="1" MaxWidth="276"
+          HorizontalAlignment="Left" VerticalAlignment="Center"
+          ColumnDefinitions="*,Auto" ColumnSpacing="3">
+          <controls:FilterTextBox
+            Grid.Column="0" MinWidth="90"
+            HorizontalAlignment="Stretch" PlaceholderText="Filter logs, -exclude..."
+            Text="{Binding Filter.FilterText, Mode=TwoWay}"
+            UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
+            UseRegexFilter="{Binding Filter.UseRegex}"
+            UseWholeWordFilter="{Binding Filter.UseWholeWord}"/>
+
+          <StackPanel
+            Grid.Column="1" VerticalAlignment="Center"
+            Orientation="Horizontal" Spacing="3">
+            <!--  Sources Flyout  -->
+            <Button
+              Classes="dev-icon-btn" Width="24"
+              Height="24" ToolTip.Tip="Configure active log sources">
+              <controls:DevIcon
+                Kind="Sliders" Size="14"/>
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <StackPanel
+                    Width="270" Spacing="8">
+                    <TextBlock
+                      Classes="dev-label" Text="Log Sources"/>
+                    <ItemsControl ItemsSource="{Binding SourceItems}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="console:ConsoleSourceToggleItem">
+                          <Border Padding="0,3">
+                            <StackPanel Spacing="1">
+                              <CheckBox
+                                Content="{Binding DisplayName}"
+                                IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+                              <TextBlock
+                                Classes="muted" Margin="22,0,0,0"
+                                FontSize="10.5"
+                                IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                Text="{Binding Description}"
+                                TextWrapping="Wrap"/>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border
+                      Height="1"
+                      Background="{DynamicResource DevBorderBrush}"/>
+                    <DockPanel LastChildFill="True">
+                      <TextBlock
+                        Classes="muted" DockPanel.Dock="Left"
+                        Margin="0,0,8,0" VerticalAlignment="Center"
+                        FontSize="11" Text="Avalonia min level"/>
+                      <ComboBox
+                        Classes="dev-inline-combo"
+                        ItemsSource="{Binding AvaloniaMinLevelOptions}"
+                        SelectedItem="{Binding AvaloniaLoggerMinLevel, Mode=TwoWay}"/>
+                    </DockPanel>
+                    <CheckBox
+                      Content="Group consecutive duplicates"
+                      IsChecked="{Binding GroupDuplicates, Mode=TwoWay}"/>
+                    <Button
+                      Classes="dev-small-btn" HorizontalAlignment="Right"
+                      Command="{Binding ResetFiltersCommand}"
+                      Content="Reset Filters"/>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+
+            <!--  Find Button  -->
+            <ToggleButton
+              Classes="dev-icon-btn" Width="24"
+              Height="24"
+              IsChecked="{Binding IsFindBarOpen, Mode=TwoWay}"
+              ToolTip.Tip="Find in console without hiding context (Ctrl+F)">
+              <controls:DevIcon
+                Kind="Search" Size="13"/>
+            </ToggleButton>
+          </StackPanel>
+        </Grid>
+
+        <StackPanel
+          Grid.Column="2" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="6">
+          <TextBlock
+            Classes="muted" VerticalAlignment="Center"
+            controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="11"
+            Text="{Binding TelemetrySummaryText}"
+            TextTrimming="CharacterEllipsis"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding CopyFilteredCommand}"
+            ToolTip.Tip="Copy filtered log entries as neutral Markdown">
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                Kind="{Binding CopyFeedback.IconKind}"
+                Size="12"/>
+              <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding CopyFeedback.Label}"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!--  Row 1: Active Dismissible Filter Chips  -->
+    <Border
+      Grid.Row="1" Padding="8,4"
+      Background="{DynamicResource DevHeaderBrush}"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="0,0,0,1"
+      IsVisible="{Binding HasFilterChips}">
+      <DockPanel LastChildFill="True">
+        <Button
+          Classes="dev-small-btn" DockPanel.Dock="Right"
+          Height="20" Padding="6,0"
+          Command="{Binding ClearChipsCommand}"
+          Content="Clear chips" FontSize="10.5"/>
+        <ItemsControl ItemsSource="{Binding FilterChips}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel
+                ItemSpacing="4" LineSpacing="4"
+                Orientation="Horizontal"/>
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="console:ConsoleFilterChipItem">
+              <Border
+                Classes="dev-console-chip"
+                Classes.exclude="{Binding IsExclude}">
+                <StackPanel
+                  Orientation="Horizontal" Spacing="3">
+                  <controls:DevIcon
+                    IsVisible="{Binding !IsExclude}"
+                    Kind="Filter" Size="10"/>
+                  <controls:DevIcon
+                    IsVisible="{Binding IsExclude}"
+                    Kind="Ban" Size="10"/>
+                  <TextBlock
+                    VerticalAlignment="Center" FontSize="10.5"
+                    Text="{Binding DisplayText}"/>
+                  <Button
+                    Classes="dev-icon-btn" Width="15"
+                    Height="15"
+                    Command="{Binding RemoveCommand}"
+                    ToolTip.Tip="Remove filter chip">
+                    <controls:DevIcon
+                      Kind="Close" Size="9"/>
+                  </Button>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+
+    <!--  Row 2: Context-Preserving Find Bar (Ctrl+F)  -->
+    <Border
+      Grid.Row="2" Padding="8,4"
+      Background="{DynamicResource DevHeaderBrush}"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="0,0,0,1"
+      IsVisible="{Binding IsFindBarOpen}">
+      <DockPanel LastChildFill="False">
+        <StackPanel
+          DockPanel.Dock="Left" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="4">
+          <controls:DevIcon
+            Foreground="{DynamicResource DevMutedTextBrush}"
+            Kind="Search" Size="12"/>
+          <TextBox
+            Name="PART_FindTextBox" Classes="dev-inline-input"
+            Width="240" Height="22"
+            MinHeight="22" KeyDown="OnFindTextBoxKeyDown"
+            PlaceholderText="Find in console..."
+            Text="{Binding FindQuery, Mode=TwoWay}"/>
+          <ToggleButton
+            Classes="dev-icon-btn" Width="22"
+            Height="22"
+            IsChecked="{Binding FindCaseSensitive, Mode=TwoWay}"
+            ToolTip.Tip="Match case">
+            <controls:DevIcon
+              Kind="CaseSensitive" Size="13"/>
+          </ToggleButton>
+          <TextBlock
+            Classes="muted mono" MinWidth="46"
+            Margin="4,0" VerticalAlignment="Center"
+            FontSize="10.5"
+            Text="{Binding FindMatchSummary}"/>
+          <Button
+            Classes="dev-icon-btn" Width="22"
+            Height="22"
+            Command="{Binding FindPreviousCommand}"
+            ToolTip.Tip="Previous match (Shift+Enter)">
+            <controls:DevIcon
+              Kind="ChevronUp" Size="13"/>
+          </Button>
+          <Button
+            Classes="dev-icon-btn" Width="22"
+            Height="22"
+            Command="{Binding FindNextCommand}"
+            ToolTip.Tip="Next match (Enter)">
+            <controls:DevIcon
+              Kind="ChevronDown" Size="13"/>
+          </Button>
+        </StackPanel>
+        <Button
+          Classes="dev-icon-btn" DockPanel.Dock="Right"
+          Width="22" Height="22"
+          Command="{Binding CloseFindCommand}"
+          ToolTip.Tip="Close find bar (Esc)">
+          <controls:DevIcon
+            Kind="Close" Size="12"/>
+        </Button>
+      </DockPanel>
+    </Border>
+
+    <!--  Row 3: Virtualized Log Stream with Multi-Expand Inline Cards  -->
+    <Panel Grid.Row="3">
+      <ListBox
+        Name="ConsoleList" Classes="dev-console-list"
+        controls:ListBoxAssist.AlternateRows="True"
+        ItemsSource="{Binding Rows}"
+        KeyDown="OnConsoleListKeyDown"
+        SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <VirtualizingStackPanel/>
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="console:ConsoleLogRowViewModel">
+            <StackPanel Spacing="0">
+              <!--  Uniform Collapsed Single-Line Row  -->
+              <Border
+                Name="PART_RowHeader" Classes="dev-list-row dev-console-row"
+                Classes.dbg="{Binding IsDebug}"
+                Classes.err="{Binding IsError}"
+                Classes.expanded="{Binding IsExpanded}"
+                Classes.find-current="{Binding IsCurrentFindMatch}"
+                Classes.find-match="{Binding IsFindMatch}"
+                Classes.ftl="{Binding IsFatal}"
+                Classes.inf="{Binding IsInformation}"
+                Classes.vrb="{Binding IsVerbose}"
+                Classes.wrn="{Binding IsWarning}"
+                ContextRequested="OnRowContextRequested" PointerPressed="OnRowHeaderPointerPressed">
+                <Grid ColumnDefinitions="3,18,Auto,Auto,Auto,*,Auto">
+                  <!--  Severity Accent Bar  -->
+                  <Border
+                    Classes="dev-console-sev-bar" Grid.Column="0"
+                    Classes.dbg="{Binding IsDebug}"
+                    Classes.err="{Binding IsError}"
+                    Classes.ftl="{Binding IsFatal}"
+                    Classes.inf="{Binding IsInformation}"
+                    Classes.vrb="{Binding IsVerbose}"
+                    Classes.wrn="{Binding IsWarning}"/>
+
+                  <!--  Expand Chevron  -->
+                  <controls:DevIcon
+                    Grid.Column="1" HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevChevronBrush}"
+                    IsVisible="{Binding !IsExpanded}"
+                    Kind="ChevronRight" Size="11"/>
+                  <controls:DevIcon
+                    Grid.Column="1" HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource DevChevronBrush}"
+                    IsVisible="{Binding IsExpanded}"
+                    Kind="ChevronDown" Size="11"/>
+
+                  <!--  Monospace Timestamp with Read-Only ToolTip  -->
+                  <TextBlock
+                    Classes="dev-console-mono muted" Grid.Column="2"
+                    Margin="2,0,8,0" VerticalAlignment="Center"
+                    Text="{Binding TimestampText}"
+                    ToolTip.ShowDelay="450"
+                    ToolTip.Tip="{Binding TimestampTip}"/>
+
+                  <!--  Compact Level Pill  -->
+                  <Border
+                    Classes="dev-console-level-pill" Grid.Column="3"
+                    Margin="0,0,7,0"
+                    Classes.dbg="{Binding IsDebug}"
+                    Classes.err="{Binding IsError}"
+                    Classes.ftl="{Binding IsFatal}"
+                    Classes.inf="{Binding IsInformation}"
+                    Classes.vrb="{Binding IsVerbose}"
+                    Classes.wrn="{Binding IsWarning}">
+                    <TextBlock Text="{Binding LevelBadgeText}"/>
+                  </Border>
+
+                  <!--  Source/Category Badge  -->
+                  <Border
+                    Classes="dev-console-source-pill" Grid.Column="4"
+                    MaxWidth="200" Margin="0,0,8,0">
+                    <TextBlock
+                      controls:ToolTipAssist.ShowWhenTrimmed="True"
+                      Text="{Binding SourceCategoryText}"
+                      TextTrimming="CharacterEllipsis"/>
+                  </Border>
+
+                  <!--  Single-Line Summary Message  -->
+                  <TextBlock
+                    Classes="dev-console-msg" Grid.Column="5"
+                    VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                    Text="{Binding SummaryMessage}"
+                    TextTrimming="CharacterEllipsis"/>
+
+                  <!--  Trailing Metadata Badges & Locate Button  -->
+                  <StackPanel
+                    Grid.Column="6" Margin="6,0,2,0"
+                    VerticalAlignment="Center" Orientation="Horizontal"
+                    Spacing="4">
+                    <Border
+                      Classes="dev-console-repeat-pill"
+                      Classes.err="{Binding IsError}"
+                      Classes.ftl="{Binding IsFatal}"
+                      Classes.inf="{Binding IsInformation}"
+                      Classes.wrn="{Binding IsWarning}"
+                      IsVisible="{Binding IsCoalesced}"
+                      ToolTip.Tip="{Binding RepeatToolTipText}">
+                      <TextBlock>
+                        <Run Text="×"/><Run Text="{Binding RepeatBadgeText}"/>
+                      </TextBlock>
+                    </Border>
+                    <Border
+                      Classes="dev-badge danger"
+                      IsVisible="{Binding HasException}"
+                      ToolTip.Tip="Contains exception stack trace">
+                      <TextBlock Text="EX"/>
+                    </Border>
+                    <Border
+                      Classes="dev-badge"
+                      IsVisible="{Binding HasProperties}"
+                      ToolTip.Tip="Structured properties attached">
+                      <StackPanel
+                        Orientation="Horizontal" Spacing="2">
+                        <controls:DevIcon
+                          Foreground="{DynamicResource DevMutedTextBrush}"
+                          Kind="Braces" Size="9"/>
+                        <TextBlock Text="{Binding PropertiesBadgeText}"/>
+                      </StackPanel>
+                    </Border>
+                    <Button
+                      Classes="dev-icon-btn" Width="18"
+                      Height="18"
+                      Command="{Binding LocateElementCommand}"
+                      IsVisible="{Binding HasVisualSource}"
+                      ToolTip.Tip="Locate element in Elements tree">
+                      <controls:DevIcon
+                        Kind="Target" Size="11"/>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!--  Lazily Materialized Inline Expanded Detail Card  -->
+              <ContentControl
+                Content="{Binding DetailContent}"
+                IsVisible="{Binding IsExpanded}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="console:ConsoleLogDetailViewModel">
+                    <Border Classes="dev-console-detail-card">
+                      <Grid RowDefinitions="Auto,Auto">
+                        <!--  Card Header: Property Search + Metadata + Actions  -->
+                        <Border
+                          Classes="dev-console-detail-header" Grid.Row="0">
+                          <DockPanel LastChildFill="False">
+                            <StackPanel
+                              DockPanel.Dock="Left" VerticalAlignment="Center"
+                              Orientation="Horizontal" Spacing="8">
+                              <TextBox
+                                Classes="dev-inline-input" Width="190"
+                                Height="21" MinHeight="21"
+                                IsVisible="{Binding HasProperties}"
+                                PlaceholderText="Search properties..."
+                                Text="{Binding PropertySearchText, Mode=TwoWay}"/>
+                              <TextBlock
+                                Classes="muted mono" VerticalAlignment="Center"
+                                FontSize="10.5"
+                                Text="{Binding MetadataText}"/>
+                            </StackPanel>
+
+                            <StackPanel
+                              DockPanel.Dock="Right" VerticalAlignment="Center"
+                              Orientation="Horizontal" Spacing="4">
+                              <Button
+                                Classes="dev-small-btn" Height="21"
+                                Padding="6,0"
+                                Command="{Binding LocateElementCommand}"
+                                IsVisible="{Binding HasVisualSource}">
+                                <StackPanel
+                                  Orientation="Horizontal" Spacing="3">
+                                  <controls:DevIcon
+                                    Kind="Target" Size="11"/>
+                                  <TextBlock
+                                    VerticalAlignment="Center" FontSize="10.5"
+                                    Text="Locate"/>
+                                </StackPanel>
+                              </Button>
+                              <Button
+                                Classes="dev-small-btn" Height="21"
+                                Padding="6,0"
+                                Command="{Binding CopyJsonCommand}"
+                                ToolTip.Tip="Copy log record as JSON">
+                                <StackPanel
+                                  Orientation="Horizontal" Spacing="3">
+                                  <controls:DevIcon
+                                    Kind="{Binding CopyJsonFeedback.IconKind}"
+                                    Size="11"/>
+                                  <TextBlock
+                                    VerticalAlignment="Center" FontSize="10.5"
+                                    Text="{Binding CopyJsonFeedback.Label}"/>
+                                </StackPanel>
+                              </Button>
+                              <Button
+                                Classes="dev-small-btn" Height="21"
+                                Padding="6,0"
+                                Command="{Binding CopyTextCommand}"
+                                ToolTip.Tip="Copy formatted log entry">
+                                <StackPanel
+                                  Orientation="Horizontal" Spacing="3">
+                                  <controls:DevIcon
+                                    Kind="{Binding CopyTextFeedback.IconKind}"
+                                    Size="11"/>
+                                  <TextBlock
+                                    VerticalAlignment="Center" FontSize="10.5"
+                                    Text="{Binding CopyTextFeedback.Label}"/>
+                                </StackPanel>
+                              </Button>
+                            </StackPanel>
+                          </DockPanel>
+                        </Border>
+
+                        <!--  Scroll-Chained Capped Detail Body  -->
+                        <ScrollViewer
+                          Grid.Row="1" MaxHeight="300"
+                          HorizontalScrollBarVisibility="Disabled" IsScrollChainingEnabled="True"
+                          VerticalScrollBarVisibility="Auto">
+                          <StackPanel
+                            Margin="10,8" Spacing="8">
+                            <!--  Full Message  -->
+                            <SelectableTextBlock
+                              Classes="dev-console-mono" FontSize="11.5"
+                              Text="{Binding FullMessage}"
+                              TextWrapping="Wrap"/>
+
+                            <!--  Structured Properties  -->
+                            <Border
+                              Classes="dev-console-section-box"
+                              IsVisible="{Binding HasProperties}">
+                              <StackPanel Spacing="2">
+                                <TextBlock
+                                  Classes="dev-label" Margin="4,0,0,2"
+                                  FontSize="10" Text="Properties"/>
+                                <TextBlock
+                                  Classes="muted" Margin="4,2"
+                                  FontSize="11"
+                                  IsVisible="{Binding ShowNoMatchingProperties}"
+                                  Text="No properties match search."/>
+                                <ItemsControl ItemsSource="{Binding FilteredProperties}">
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="console:ConsolePropertyItemViewModel">
+                                      <Border
+                                        Classes="dev-console-prop-row" ContextRequested="OnPropertyRowContextRequested">
+                                        <Grid ColumnDefinitions="Auto,Auto,*">
+                                          <TextBlock
+                                            Classes="mono prop-key" Grid.Column="0"
+                                            FontSize="11"
+                                            Text="{Binding Key}"/>
+                                          <TextBlock
+                                            Classes="mono muted" Grid.Column="1"
+                                            Margin="2,0,4,0" FontSize="11"
+                                            Text=":"/>
+                                          <SelectableTextBlock
+                                            Classes="mono prop-val" Grid.Column="2"
+                                            Classes.bool="{Binding IsBoolean}"
+                                            Classes.null="{Binding IsNull}"
+                                            Classes.num="{Binding IsNumber}"
+                                            Classes.obj="{Binding IsObject}"
+                                            Classes.str="{Binding IsString}"
+                                            FontSize="11"
+                                            Text="{Binding FormattedValueText}"
+                                            TextWrapping="Wrap"/>
+                                        </Grid>
+                                      </Border>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </StackPanel>
+                            </Border>
+
+                            <!--  Exception Details & Stack Trace  -->
+                            <Border
+                              Classes="dev-console-exception-box"
+                              IsVisible="{Binding HasException}">
+                              <StackPanel Spacing="4">
+                                <TextBlock
+                                  FontSize="11" FontWeight="SemiBold"
+                                  Foreground="{DynamicResource DevDangerBrush}"
+                                  Text="{Binding ExceptionHeader}"
+                                  TextWrapping="Wrap"/>
+                                <SelectableTextBlock
+                                  Classes="mono" FontSize="10.5"
+                                  Foreground="{DynamicResource DevTextBrush}"
+                                  Text="{Binding ExceptionDetails}"
+                                  TextWrapping="Wrap"/>
+                              </StackPanel>
+                            </Border>
+                          </StackPanel>
+                        </ScrollViewer>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+            </StackPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <!--  Empty State Overlay  -->
+      <StackPanel
+        HorizontalAlignment="Center" VerticalAlignment="Center"
+        IsHitTestVisible="False"
+        IsVisible="{Binding IsEmpty}"
+        Spacing="6">
+        <controls:DevIcon
+          HorizontalAlignment="Center"
+          Foreground="{DynamicResource DevMutedTextBrush}"
+          Kind="Console" Opacity="0.45"
+          Size="28"/>
+        <TextBlock
+          Classes="muted" FontSize="12"
+          Text="{Binding EmptyStateText}"/>
+      </StackPanel>
+    </Panel>
+  </Grid>
+</UserControl>

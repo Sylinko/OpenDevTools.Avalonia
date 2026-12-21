@@ -1,6 +1,7 @@
 <Window
   x:Class="OpenDevTools.Avalonia.Views.DevToolsWindow" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:changes="using:OpenDevTools.Avalonia.Views.Changes"
+  xmlns:console="using:OpenDevTools.Avalonia.Views.Console"
   xmlns:controls="using:OpenDevTools.Avalonia.Controls" xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements"
   xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:settings="using:OpenDevTools.Avalonia.Views.Settings"
   xmlns:views="using:OpenDevTools.Avalonia.Views" Title="OpenDevTools for Avalonia"
@@ -193,16 +194,9 @@
         <events:EventsView DataContext="{Binding Events}"/>
       </Panel>
 
-      <Border
-        Padding="12"
-        IsVisible="{Binding IsTraceView}">
-        <StackPanel Spacing="4">
-          <TextBlock
-            FontWeight="SemiBold" Text="Runtime Trace &amp; Metrics"/>
-          <TextBlock
-            Classes="muted" Text="Lightweight Avalonia diagnostic metrics and logs will be added in Phase 4."/>
-        </StackPanel>
-      </Border>
+      <Panel IsVisible="{Binding IsConsoleView}">
+        <console:ConsoleView DataContext="{Binding Console}"/>
+      </Panel>
 
       <ScrollViewer
         Padding="10"
@@ -279,7 +273,7 @@
         </StackPanel>
       </DockPanel>
     </Border>
-    <!--  Zero-hit-test host for the persistent morphing ToolTip / HoverCard Popup  -->
+    <!--  Zero-hit-test host for the persistent morphing ToolTip Popup  -->
     <Panel
       Name="PART_ToolTipHost" Grid.Row="0"
       IsHitTestVisible="False"/>
