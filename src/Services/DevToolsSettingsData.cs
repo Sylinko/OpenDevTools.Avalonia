@@ -64,8 +64,6 @@ internal sealed class DevToolsSettingsData
 
     public bool? ConsoleCaptureUnobservedTaskExceptions { get; set; }
 
-    public bool? ConsoleAutoScroll { get; set; }
-
     public bool? ConsoleGroupDuplicates { get; set; }
 
     public bool? IsAccelerateBannerDismissed { get; set; }

@@ -44,7 +44,7 @@ internal partial class EventsView : DevUserControl<EventsViewModel>
     {
         if (EventsList.SelectedItem is not null)
         {
-            EventsList.ScrollIntoView(EventsList.SelectedItem);
+            ListBoxAssist.ScrollIntoView(EventsList, EventsList.SelectedItem);
         }
     }
 
@@ -64,59 +64,67 @@ internal partial class EventsView : DevUserControl<EventsViewModel>
         switch (request.TargetKind)
         {
             case TimelineContextTargetKind.LaneLegend when request.Lane is { } lane:
-                flyout.Items.Add(CreateItem(
-                    lane.IsEnabled ? $"Hide {lane.Label}" : $"Show {lane.Label}",
-                    lane.IsEnabled ? DevIconKind.EyeOff : DevIconKind.Eye,
-                    () => vm.ToggleLane(lane.Key)));
-                flyout.Items.Add(CreateItem(
-                    $"Solo {lane.Label}",
-                    DevIconKind.Target,
-                    () => vm.SoloLane(lane.Key)));
+                flyout.Items.Add(
+                    CreateItem(
+                        lane.IsEnabled ? $"Hide {lane.Label}" : $"Show {lane.Label}",
+                        lane.IsEnabled ? DevIconKind.EyeOff : DevIconKind.Eye,
+                        () => vm.ToggleLane(lane.Key)));
+                flyout.Items.Add(
+                    CreateItem(
+                        $"Solo {lane.Label}",
+                        DevIconKind.Target,
+                        () => vm.SoloLane(lane.Key)));
                 flyout.Items.Add(new Separator());
-                flyout.Items.Add(CreateItem(
-                    "Show All Categories",
-                    DevIconKind.Checks,
-                    vm.ShowAllLanes));
+                flyout.Items.Add(
+                    CreateItem(
+                        "Show All Categories",
+                        DevIconKind.Checks,
+                        vm.ShowAllLanes));
                 break;
 
             case TimelineContextTargetKind.Marker when request.Marker is { Tag: RecordedEventEntry entry }:
-                flyout.Items.Add(CreateItem(
-                    "Zoom Around Event (±50 ms)",
-                    DevIconKind.Search,
-                    () => vm.ZoomAroundEntry(entry, TimeSpan.FromMilliseconds(50))));
-                flyout.Items.Add(CreateItem(
-                    "Select Event",
-                    DevIconKind.Events,
-                    () =>
-                    {
-                        vm.SelectEntry(entry);
-                        if (EventsList.SelectedItem is not null)
+                flyout.Items.Add(
+                    CreateItem(
+                        "Zoom Around Event (±50 ms)",
+                        DevIconKind.Search,
+                        () => vm.ZoomAroundEntry(entry, TimeSpan.FromMilliseconds(50))));
+                flyout.Items.Add(
+                    CreateItem(
+                        "Select Event",
+                        DevIconKind.Events,
+                        () =>
                         {
-                            EventsList.ScrollIntoView(EventsList.SelectedItem);
-                        }
-                    }));
+                            vm.SelectEntry(entry);
+                            if (EventsList.SelectedItem is not null)
+                            {
+                                ListBoxAssist.ScrollIntoView(EventsList, EventsList.SelectedItem);
+                            }
+                        }));
                 flyout.Items.Add(new Separator());
-                flyout.Items.Add(CreateItem(
-                    "Locate Source",
-                    DevIconKind.Target,
-                    () => vm.LocateEntrySource(entry),
-                    isEnabled: entry.Source?.IsAlive == true));
+                flyout.Items.Add(
+                    CreateItem(
+                        "Locate Source",
+                        DevIconKind.Target,
+                        () => vm.LocateEntrySource(entry),
+                        isEnabled: entry.Source?.IsAlive == true));
                 if (entry.HandledBy is not null)
                 {
-                    flyout.Items.Add(CreateItem(
-                        "Locate Handler",
-                        DevIconKind.Target,
-                        () => vm.LocateEntryHandler(entry),
-                        isEnabled: entry.HandledBy.IsAlive));
+                    flyout.Items.Add(
+                        CreateItem(
+                            "Locate Handler",
+                            DevIconKind.Target,
+                            () => vm.LocateEntryHandler(entry),
+                            isEnabled: entry.HandledBy.IsAlive));
                 }
 
                 flyout.Items.Add(new Separator());
                 flyout.Items.Add(CreateItem("Filter by Event", DevIconKind.Sliders, () => vm.FilterByEntryEvent(entry)));
-                flyout.Items.Add(CreateItem(
-                    "Filter by Source",
-                    DevIconKind.Sliders,
-                    () => vm.FilterByEntrySource(entry),
-                    isEnabled: entry.Source is not null));
+                flyout.Items.Add(
+                    CreateItem(
+                        "Filter by Source",
+                        DevIconKind.Sliders,
+                        () => vm.FilterByEntrySource(entry),
+                        isEnabled: entry.Source is not null));
                 flyout.Items.Add(new Separator());
                 flyout.Items.Add(CreateItem("Copy Event for AI", DevIconKind.Copy, () => vm.CopyEntryForAi(entry)));
                 break;
@@ -149,10 +157,11 @@ internal partial class EventsView : DevUserControl<EventsViewModel>
                     flyout.Items.Add(new Separator());
                 }
 
-                flyout.Items.Add(CreateItem(
-                    vm.IsPaused ? "Resume Recording" : "Pause Recording",
-                    vm.IsPaused ? DevIconKind.Play : DevIconKind.Pause,
-                    () => vm.IsPaused = !vm.IsPaused));
+                flyout.Items.Add(
+                    CreateItem(
+                        vm.IsPaused ? "Resume Recording" : "Pause Recording",
+                        vm.IsPaused ? DevIconKind.Play : DevIconKind.Pause,
+                        () => vm.IsPaused = !vm.IsPaused));
                 flyout.Items.Add(CreateItem("Clear All Events", DevIconKind.Trash, () => vm.ClearCommand.Execute(null)));
                 break;
         }
@@ -195,9 +204,7 @@ internal partial class EventsView : DevUserControl<EventsViewModel>
         }
 
         var delta = e.GetPosition(this).X - _resizeStartX;
-        var nextWidth = string.Equals(columnKey, "Duration", StringComparison.Ordinal)
-            ? _resizeStartWidth - delta
-            : _resizeStartWidth + delta;
+        var nextWidth = string.Equals(columnKey, "Duration", StringComparison.Ordinal) ? _resizeStartWidth - delta : _resizeStartWidth + delta;
         SetColumnWidth(vm, columnKey, nextWidth);
         e.Handled = true;
     }

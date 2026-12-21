@@ -7,7 +7,8 @@ namespace OpenDevTools.Avalonia.Views.Elements;
 
 internal sealed record ElementEventsFilterState(
     EventTargetScope Scope,
-    FilterMatcherState TextFilter)
+    FilterMatcherState TextFilter
+)
 {
     public static ElementEventsFilterState Default { get; } = new(
         EventTargetScope.AllOnRoute,
@@ -71,6 +72,7 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
             () => openInGlobalEventsAction is not null);
         CopyFilteredForAiCommand = new RelayCommand(CopyFilteredForAi, () => Events.Count > 0);
         ClearAllEventsCommand = new RelayCommand(() => _session.EventRecorder.Clear());
+        ToggleAutoScrollCommand = new RelayCommand(() => IsAutoScrollEnabled = !IsAutoScrollEnabled);
 
         _session.EventRecorder.RecordingChanged += OnRecordingChanged;
         LifetimeDisposables.Add(Disposable.Create(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
@@ -115,15 +117,29 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
 
     public bool HasEvents => Events.Count > 0;
 
+    public bool IsAutoScrollEnabled
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(AutoScrollToolTip));
+            }
+        }
+    } = true;
+
+    public string AutoScrollToolTip => IsAutoScrollEnabled ? "Auto-scroll enabled (scroll up to pause)" : "Auto-scroll paused (click to follow tail)";
+
     public string SummaryText
     {
         get;
         private set => SetProperty(ref field, value);
     } = string.Empty;
 
-    public string EmptyHintText => _session.EventRecorder.Mode == EventRecorderMode.Off
-        ? "Event recorder is Off. Enable Smart or All mode in the Events tab or Settings to record events."
-        : Scope switch
+    public string EmptyHintText => _session.EventRecorder.Mode == EventRecorderMode.Off ?
+        "Event recorder is Off. Enable Smart or All mode in the Events tab or Settings to record events." :
+        Scope switch
         {
             EventTargetScope.SourceOnly => "No events originated directly on this element yet.",
             EventTargetScope.HandledHere => "No events were marked handled by this element yet.",
@@ -137,6 +153,8 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
     public RelayCommand CopyFilteredForAiCommand { get; }
 
     public ICommand ClearAllEventsCommand { get; }
+
+    public RelayCommand ToggleAutoScrollCommand { get; }
 
     public ElementEventsFilterState CaptureFilterState()
     {
@@ -177,7 +195,8 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         {
             if (Filter.HasActiveFilter)
             {
-                var searchText = $"{entry.RoutedEvent.OwnerType.Name}.{entry.RoutedEvent.Name} {entry.Source?.LastKnownDescription} {entry.HandledBy?.LastKnownDescription} {entry.PayloadSummary}";
+                var searchText =
+                    $"{entry.RoutedEvent.OwnerType.Name}.{entry.RoutedEvent.Name} {entry.Source?.LastKnownDescription} {entry.HandledBy?.LastKnownDescription} {entry.PayloadSummary}";
                 if (!Filter.Matches(searchText))
                 {
                     continue;
@@ -314,11 +333,9 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
 
     private RecordedEventRowViewModel CreateRow(RecordedEventEntry entry, long originTicks)
     {
-        var role = entry.HandledBy?.Matches(_target) == true
-            ? "Handled"
-            : entry.Source?.Matches(_target) == true
-                ? "Source"
-                : "Route";
+        var role = entry.HandledBy?.Matches(_target) == true ? "Handled"
+            : entry.Source?.Matches(_target) == true ? "Source"
+            : "Route";
         return new RecordedEventRowViewModel(entry, originTicks, role);
     }
 

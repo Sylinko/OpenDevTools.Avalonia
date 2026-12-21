@@ -599,14 +599,11 @@
                   FontWeight="SemiBold" Text="Display behavior"/>
                 <TextBlock
                   Classes="muted" FontSize="11"
-                  Text="Tail follow and duplicate coalescing"/>
+                  Text="Duplicate entry coalescing"/>
               </StackPanel>
               <StackPanel
                 Grid.Column="1" VerticalAlignment="Center"
                 Spacing="6">
-                <CheckBox
-                  Content="Follow tail by default"
-                  IsChecked="{Binding ConsoleAutoScroll, Mode=TwoWay}"/>
                 <CheckBox
                   Content="Group consecutive identical log entries"
                   IsChecked="{Binding ConsoleGroupDuplicates, Mode=TwoWay}"/>

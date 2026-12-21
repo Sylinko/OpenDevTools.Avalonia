@@ -300,12 +300,6 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetSetting(ref field, value);
     } = true;
 
-    public bool ConsoleAutoScroll
-    {
-        get;
-        set => SetSetting(ref field, value);
-    } = true;
-
     public bool ConsoleGroupDuplicates
     {
         get;
@@ -566,7 +560,6 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         ConsoleCaptureSystemTrace = _options.Console.CaptureSystemTrace;
         ConsoleCaptureStandardOutput = _options.Console.CaptureStandardOutput;
         ConsoleCaptureUnobservedTaskExceptions = _options.Console.CaptureUnobservedTaskExceptions;
-        ConsoleAutoScroll = _options.Console.AutoScroll;
         ConsoleGroupDuplicates = _options.Console.GroupConsecutiveDuplicates;
         IsAccelerateBannerDismissed = false;
     }
@@ -713,11 +706,6 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             ConsoleCaptureUnobservedTaskExceptions = captureTaskExceptions;
         }
 
-        if (data.ConsoleAutoScroll is { } consoleAutoScroll)
-        {
-            ConsoleAutoScroll = consoleAutoScroll;
-        }
-
         if (data.ConsoleGroupDuplicates is { } consoleGroupDuplicates)
         {
             ConsoleGroupDuplicates = consoleGroupDuplicates;
@@ -858,7 +846,6 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                         ConsoleCaptureSystemTrace = ConsoleCaptureSystemTrace,
                         ConsoleCaptureStandardOutput = ConsoleCaptureStandardOutput,
                         ConsoleCaptureUnobservedTaskExceptions = ConsoleCaptureUnobservedTaskExceptions,
-                        ConsoleAutoScroll = ConsoleAutoScroll,
                         ConsoleGroupDuplicates = ConsoleGroupDuplicates,
                         IsAccelerateBannerDismissed = IsAccelerateBannerDismissed,
                     };

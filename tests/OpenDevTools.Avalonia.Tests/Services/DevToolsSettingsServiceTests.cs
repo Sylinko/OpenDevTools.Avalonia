@@ -54,11 +54,12 @@ public class DevToolsSettingsServiceTests
     public void PersistSettingsFalse_PerformsZeroDiskIO()
     {
         var isolatedDir = Path.Combine(_tempDir, "should-not-exist");
-        using var service = new DevToolsSettingsService(new DevToolsOptions
-        {
-            SettingsDirectory = isolatedDir,
-            PersistSettings = false,
-        });
+        using var service = new DevToolsSettingsService(
+            new DevToolsOptions
+            {
+                SettingsDirectory = isolatedDir,
+                PersistSettings = false,
+            });
 
         service.Density = DevToolsDensity.Comfortable;
         service.AlternatingPropertyRows = false;
@@ -104,13 +105,14 @@ public class DevToolsSettingsServiceTests
         }
 
         // Reloading with different Options defaults must honor persisted user choices.
-        using (var second = new DevToolsSettingsService(new DevToolsOptions
-               {
-                   SettingsDirectory = _tempDir,
-                   SettingsProfile = "MyProject",
-                   ThemeVariant = ThemeVariant.Light,
-                   ShowImplementedInterfaces = true,
-               }))
+        using (var second = new DevToolsSettingsService(
+                   new DevToolsOptions
+                   {
+                       SettingsDirectory = _tempDir,
+                       SettingsProfile = "MyProject",
+                       ThemeVariant = ThemeVariant.Light,
+                       ShowImplementedInterfaces = true,
+                   }))
         {
             Assert.That(second.HasStorageWarning, Is.False);
             Assert.That(second.Theme, Is.EqualTo(DevToolsThemePreference.Dark));
@@ -244,18 +246,19 @@ public class DevToolsSettingsServiceTests
             first.SaveNow();
         }
 
-        using (var second = new DevToolsSettingsService(new DevToolsOptions
-               {
-                   SettingsDirectory = _tempDir,
-                   SettingsProfile = "EventRecorderProfile",
-                   EventRecorder = new EventRecorderOptions
+        using (var second = new DevToolsSettingsService(
+                   new DevToolsOptions
                    {
-                       InitialMode = EventRecorderMode.Smart,
-                       MaxEventCount = 10_000,
-                       MaxMemoryMegabytes = 16,
-                       CaptureHighFrequencyInSmartMode = false,
-                   },
-               }))
+                       SettingsDirectory = _tempDir,
+                       SettingsProfile = "EventRecorderProfile",
+                       EventRecorder = new EventRecorderOptions
+                       {
+                           InitialMode = EventRecorderMode.Smart,
+                           MaxEventCount = 10_000,
+                           MaxMemoryMegabytes = 16,
+                           CaptureHighFrequencyInSmartMode = false,
+                       },
+                   }))
         {
             Assert.Multiple(() =>
             {
@@ -293,7 +296,6 @@ public class DevToolsSettingsServiceTests
                 CaptureSystemTrace = false,
                 CaptureStandardOutput = true,
                 CaptureUnobservedTaskExceptions = false,
-                AutoScroll = false,
                 GroupConsecutiveDuplicates = false,
             },
         };
@@ -308,7 +310,6 @@ public class DevToolsSettingsServiceTests
                 Assert.That(first.ConsoleCaptureSystemTrace, Is.False);
                 Assert.That(first.ConsoleCaptureStandardOutput, Is.True);
                 Assert.That(first.ConsoleCaptureUnobservedTaskExceptions, Is.False);
-                Assert.That(first.ConsoleAutoScroll, Is.False);
                 Assert.That(first.ConsoleGroupDuplicates, Is.False);
             });
 
@@ -320,27 +321,26 @@ public class DevToolsSettingsServiceTests
             first.ConsoleCaptureSystemTrace = true;
             first.ConsoleCaptureStandardOutput = false;
             first.ConsoleCaptureUnobservedTaskExceptions = true;
-            first.ConsoleAutoScroll = true;
             first.ConsoleGroupDuplicates = true;
             first.SaveNow();
         }
 
-        using (var second = new DevToolsSettingsService(new DevToolsOptions
-               {
-                   SettingsDirectory = _tempDir,
-                   SettingsProfile = "ConsoleProfile",
-                   Console = new ConsoleOptions
+        using (var second = new DevToolsSettingsService(
+                   new DevToolsOptions
                    {
-                       MaxLogCount = 10_000,
-                       CaptureAvaloniaLogger = false,
-                       AvaloniaLoggerMinLevel = DevToolsLogLevel.Fatal,
-                       CaptureSystemTrace = false,
-                       CaptureStandardOutput = true,
-                       CaptureUnobservedTaskExceptions = false,
-                       AutoScroll = false,
-                       GroupConsecutiveDuplicates = false,
-                   },
-               }))
+                       SettingsDirectory = _tempDir,
+                       SettingsProfile = "ConsoleProfile",
+                       Console = new ConsoleOptions
+                       {
+                           MaxLogCount = 10_000,
+                           CaptureAvaloniaLogger = false,
+                           AvaloniaLoggerMinLevel = DevToolsLogLevel.Fatal,
+                           CaptureSystemTrace = false,
+                           CaptureStandardOutput = true,
+                           CaptureUnobservedTaskExceptions = false,
+                           GroupConsecutiveDuplicates = false,
+                       },
+                   }))
         {
             Assert.Multiple(() =>
             {
@@ -350,7 +350,6 @@ public class DevToolsSettingsServiceTests
                 Assert.That(second.ConsoleCaptureSystemTrace, Is.True);
                 Assert.That(second.ConsoleCaptureStandardOutput, Is.False);
                 Assert.That(second.ConsoleCaptureUnobservedTaskExceptions, Is.True);
-                Assert.That(second.ConsoleAutoScroll, Is.True);
                 Assert.That(second.ConsoleGroupDuplicates, Is.True);
             });
 
@@ -363,7 +362,6 @@ public class DevToolsSettingsServiceTests
                 Assert.That(second.ConsoleCaptureSystemTrace, Is.False);
                 Assert.That(second.ConsoleCaptureStandardOutput, Is.True);
                 Assert.That(second.ConsoleCaptureUnobservedTaskExceptions, Is.False);
-                Assert.That(second.ConsoleAutoScroll, Is.False);
                 Assert.That(second.ConsoleGroupDuplicates, Is.False);
             });
         }
@@ -381,12 +379,14 @@ public class DevToolsSettingsServiceTests
                 return;
             }
 
-            using var session = new DevToolsSession(app, new DevToolsOptions
-            {
-                SettingsDirectory = _tempDir,
-                SettingsProfile = "BannerTest",
-                PersistSettings = true,
-            });
+            using var session = new DevToolsSession(
+                app,
+                new DevToolsOptions
+                {
+                    SettingsDirectory = _tempDir,
+                    SettingsProfile = "BannerTest",
+                    PersistSettings = true,
+                });
             var window = new DevToolsWindow(session);
             try
             {
@@ -405,12 +405,13 @@ public class DevToolsSettingsServiceTests
                 Assert.That(session.Settings.IsAccelerateBannerDismissed, Is.True);
 
                 session.Settings.SaveNow();
-                using (var reloaded = new DevToolsSettingsService(new DevToolsOptions
-                       {
-                           SettingsDirectory = _tempDir,
-                           SettingsProfile = "BannerTest",
-                           PersistSettings = true,
-                       }))
+                using (var reloaded = new DevToolsSettingsService(
+                           new DevToolsOptions
+                           {
+                               SettingsDirectory = _tempDir,
+                               SettingsProfile = "BannerTest",
+                               PersistSettings = true,
+                           }))
                 {
                     Assert.That(reloaded.IsAccelerateBannerDismissed, Is.True);
                 }

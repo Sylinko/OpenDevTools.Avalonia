@@ -16,6 +16,15 @@
           <StackPanel
             DockPanel.Dock="Right" VerticalAlignment="Center"
             Orientation="Horizontal" Spacing="2">
+            <ToggleButton
+              Classes="dev-icon-btn" Width="22"
+              Height="22"
+              Command="{Binding ToggleAutoScrollCommand}"
+              IsChecked="{Binding IsAutoScrollEnabled, Mode=OneWay}"
+              ToolTip.Tip="{Binding AutoScrollToolTip}">
+              <controls:DevIcon
+                Kind="ArrowBarToDown" Size="12"/>
+            </ToggleButton>
             <Button
               Classes="dev-chip"
               Command="{Binding OpenInGlobalEventsCommand}"
@@ -87,8 +96,8 @@
     <!--  Virtualized Per-Element Event List  -->
     <Panel Grid.Row="1">
       <ListBox
-        Classes="dev-event-list"
-        controls:ListBoxAssist.AlternateRows="True"
+        Classes="dev-event-list" controls:ListBoxAssist.AlternateRows="True"
+        controls:ListBoxAssist.AutoScroll="{Binding IsAutoScrollEnabled, Mode=TwoWay}"
         ItemsSource="{Binding Events}"
         SelectedItem="{Binding SelectedEvent, Mode=TwoWay}">
         <ListBox.ItemTemplate>
@@ -117,8 +126,7 @@
                   </Border>
                   <TextBlock
                     Classes="dev-event-name" VerticalAlignment="Center"
-                    controls:ToolTipAssist.ShowWhenTrimmed="True"
-                    FontWeight="Medium"
+                    controls:ToolTipAssist.ShowWhenTrimmed="True" FontWeight="Medium"
                     Text="{Binding EventName}"
                     TextTrimming="CharacterEllipsis"/>
                 </DockPanel>

@@ -109,6 +109,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             }
         });
         ClearCommand = new RelayCommand(() => _session.EventRecorder.Clear());
+        ToggleAutoScrollCommand = new RelayCommand(() => IsAutoScrollEnabled = !IsAutoScrollEnabled);
         CopyFilteredForAiCommand = new RelayCommand(CopyFilteredForAi, () => FilteredEvents.Count > 0);
         CopySelectionForAiCommand = new RelayCommand(CopySelectionForAi, () => HasTimeRange && FilteredEvents.Count > 0);
         ClearTimeRangeCommand = new RelayCommand(() => SelectedTimeRange = null);
@@ -186,9 +187,9 @@ internal sealed class EventsViewModel : ActivatableViewModel
             }
 
             var spanMs = StopwatchHelper.TicksToTimeSpan(range.DurationTicks).TotalMilliseconds;
-            return spanMs >= 1000.0
-                ? $"Zoom: {(spanMs / 1000.0).ToString("0.00", CultureInfo.InvariantCulture)} s"
-                : $"Zoom: {spanMs.ToString("0.0", CultureInfo.InvariantCulture)} ms";
+            return spanMs >= 1000.0 ?
+                $"Zoom: {(spanMs / 1000.0).ToString("0.00", CultureInfo.InvariantCulture)} s" :
+                $"Zoom: {spanMs.ToString("0.0", CultureInfo.InvariantCulture)} ms";
         }
     }
 
@@ -217,6 +218,11 @@ internal sealed class EventsViewModel : ActivatableViewModel
         {
             if (SetProperty(ref field, value))
             {
+                if (value is not null && IsAutoScrollEnabled)
+                {
+                    IsAutoScrollEnabled = false;
+                }
+
                 _filterVersion++;
                 RaisePropertyChanged(nameof(HasTimeRange));
                 RaisePropertyChanged(nameof(TimeRangeLabel));
@@ -333,23 +339,35 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     public bool IsActivelyRecording => _session.EventRecorder.IsActivelyRecording;
 
-    public string PauseToolTip => IsActivelyRecording
-        ? "Stop recording"
-        : RecorderMode == EventRecorderMode.Off
-            ? "Start recording"
-            : "Resume recording";
+    public bool IsAutoScrollEnabled
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(AutoScrollToolTip));
+            }
+        }
+    } = true;
 
-    public string EmptyStateTitle => RecorderMode == EventRecorderMode.Off
-        ? "Event recorder is turned off"
-        : _totalSnapshotCount == 0
-            ? "No routed events recorded yet"
-            : "No events match current filters";
+    public string AutoScrollToolTip => IsAutoScrollEnabled ? "Auto-scroll enabled (scroll up to pause)" : "Auto-scroll paused (click to follow tail)";
+
+    public string PauseToolTip => IsActivelyRecording ? "Stop recording"
+        : RecorderMode == EventRecorderMode.Off ? "Start recording"
+        : "Resume recording";
+
+    public string EmptyStateTitle => RecorderMode == EventRecorderMode.Off ? "Event recorder is turned off"
+        : _totalSnapshotCount == 0 ? "No routed events recorded yet"
+        : "No events match current filters";
 
     public string EmptyStateDescription => RecorderMode == EventRecorderMode.Off
-        ? "Switch mode to Smart or All in the toolbar (or in Settings) to start capturing routed events."
-        : _totalSnapshotCount == 0
-            ? "Interact with the host window to capture routed events, tunnel/bubble routes, and handler attribution."
-            : "Adjust category toggles, search text, target pin, or clear the timeline range selection.";
+        ?
+        "Switch mode to Smart or All in the toolbar (or in Settings) to start capturing routed events." :
+        _totalSnapshotCount == 0 ?
+            "Interact with the host window to capture routed events, tunnel/bubble routes, and handler attribution."
+            :
+            "Adjust category toggles, search text, target pin, or clear the timeline range selection.";
 
     public bool ShowInput
     {
@@ -629,6 +647,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     public RelayCommand ResetSortCommand { get; }
 
+    public RelayCommand ToggleAutoScrollCommand { get; }
+
     public ICommand ResetColumnWidthsCommand { get; }
 
     public void ToggleSort(EventsSortColumn column)
@@ -637,9 +657,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         {
             if (SortColumn == EventsSortColumn.Time)
             {
-                var nextDirection = SortDirection == EventsSortDirection.Ascending
-                    ? EventsSortDirection.Descending
-                    : EventsSortDirection.Ascending;
+                var nextDirection = SortDirection == EventsSortDirection.Ascending ? EventsSortDirection.Descending : EventsSortDirection.Ascending;
                 ApplySort(EventsSortColumn.Time, nextDirection);
             }
             else
@@ -1300,9 +1318,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
         if (pinnedTarget is not null)
         {
-            var matchesPinned = pinnedObj is not null
-                ? entry.InvolvesTarget(pinnedObj)
-                : MatchesPinnedRef(entry, pinnedTarget);
+            var matchesPinned = pinnedObj is not null ? entry.InvolvesTarget(pinnedObj) : MatchesPinnedRef(entry, pinnedTarget);
             if (!matchesPinned)
             {
                 return false;
@@ -1311,7 +1327,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
         if (Filter.HasActiveFilter)
         {
-            var searchText = $"{entry.RoutedEvent.OwnerType.Name}.{entry.RoutedEvent.Name} {entry.Source?.LastKnownDescription} {entry.HandledBy?.LastKnownDescription} {entry.PayloadSummary}";
+            var searchText =
+                $"{entry.RoutedEvent.OwnerType.Name}.{entry.RoutedEvent.Name} {entry.Source?.LastKnownDescription} {entry.HandledBy?.LastKnownDescription} {entry.PayloadSummary}";
             if (!Filter.Matches(searchText))
             {
                 return false;
@@ -1490,12 +1507,10 @@ internal sealed class EventsViewModel : ActivatableViewModel
     {
         var duration = EventCategoryPalette.FormatDuration(entry.Duration);
         var source = entry.Source?.LastKnownDescription;
-        var summary = entry.IsCoalesced
-            ? $"{entry.RoutedEvent.Name} ×{entry.RepeatCount}  peak {duration} (span {EventCategoryPalette.FormatDuration(entry.SpanDuration)})"
-            : $"{entry.RoutedEvent.Name}  {duration}";
-        return string.IsNullOrEmpty(source)
-            ? summary
-            : $"{summary}  {source}";
+        var summary = entry.IsCoalesced ?
+            $"{entry.RoutedEvent.Name} ×{entry.RepeatCount}  peak {duration} (span {EventCategoryPalette.FormatDuration(entry.SpanDuration)})" :
+            $"{entry.RoutedEvent.Name}  {duration}";
+        return string.IsNullOrEmpty(source) ? summary : $"{summary}  {source}";
     }
 
     private void ApplySort(EventsSortColumn column, EventsSortDirection direction)
@@ -1770,12 +1785,12 @@ internal sealed class EventsViewModel : ActivatableViewModel
         var total = _session.EventRecorder.Count;
         var filtered = FilteredEvents.Count;
         var mb = _session.EventRecorder.EstimatedBytes / (1024.0 * 1024.0);
-        var memText = mb >= 0.1
-            ? $"{mb.ToString("0.0", CultureInfo.InvariantCulture)} MB"
-            : $"{(_session.EventRecorder.EstimatedBytes / 1024.0).ToString("0", CultureInfo.InvariantCulture)} KB";
-        TelemetrySummaryText = filtered == total
-            ? $"{total.ToString("N0", CultureInfo.InvariantCulture)} events, {memText}"
-            : $"{filtered.ToString("N0", CultureInfo.InvariantCulture)} / {total.ToString("N0", CultureInfo.InvariantCulture)} events, {memText}";
+        var memText = mb >= 0.1 ?
+            $"{mb.ToString("0.0", CultureInfo.InvariantCulture)} MB" :
+            $"{(_session.EventRecorder.EstimatedBytes / 1024.0).ToString("0", CultureInfo.InvariantCulture)} KB";
+        TelemetrySummaryText = filtered == total ?
+            $"{total.ToString("N0", CultureInfo.InvariantCulture)} events, {memText}" :
+            $"{filtered.ToString("N0", CultureInfo.InvariantCulture)} / {total.ToString("N0", CultureInfo.InvariantCulture)} events, {memText}";
     }
 
     private void RaiseRowCommandStates()
@@ -1852,8 +1867,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     private static string FormatRangeMs(double ms)
     {
-        return ms >= 1000.0
-            ? $"+{(ms / 1000.0).ToString("0.00", CultureInfo.InvariantCulture)}s"
-            : $"+{ms.ToString("0", CultureInfo.InvariantCulture)}ms";
+        return ms >= 1000.0 ?
+            $"+{(ms / 1000.0).ToString("0.00", CultureInfo.InvariantCulture)}s" :
+            $"+{ms.ToString("0", CultureInfo.InvariantCulture)}ms";
     }
 }

@@ -384,6 +384,7 @@
       <ListBox
         Name="ConsoleList" Classes="dev-console-list"
         controls:ListBoxAssist.AlternateRows="True"
+        controls:ListBoxAssist.AutoScroll="{Binding IsAutoScrollEnabled, Mode=TwoWay}"
         ItemsSource="{Binding Rows}"
         KeyDown="OnConsoleListKeyDown"
         SelectedItem="{Binding SelectedRow, Mode=TwoWay}">

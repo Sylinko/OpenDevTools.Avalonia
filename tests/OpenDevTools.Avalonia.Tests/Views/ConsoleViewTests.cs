@@ -545,14 +545,16 @@ public class ConsoleViewTests
                         new Vector(0, 1)));
                 Assert.That(vm.IsAutoScrollEnabled, Is.False);
 
-                // Toggling AutoScroll back ON must immediately request scroll to end.
-                var scrollRequests = 0;
-                vm.ScrollToEndRequested += (_, _) => scrollRequests++;
+                // Toggling AutoScroll back ON must immediately scroll back to the tail.
+                scrollViewer.Offset = new Vector(0, 0);
                 vm.ToggleAutoScrollCommand.Execute(null);
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                maxOffset = Math.Max(0.0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height);
                 Assert.Multiple(() =>
                 {
                     Assert.That(vm.IsAutoScrollEnabled, Is.True);
-                    Assert.That(scrollRequests, Is.EqualTo(1));
+                    Assert.That(scrollViewer.Offset.Y, Is.GreaterThanOrEqualTo(maxOffset - 8.0));
                 });
 
                 // Jumping to an earlier Find match must disengage AutoScroll so new logs do not yank user back.

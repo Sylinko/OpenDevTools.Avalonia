@@ -243,12 +243,6 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         set => Settings.ConsoleCaptureUnobservedTaskExceptions = value;
     }
 
-    public bool ConsoleAutoScroll
-    {
-        get => Settings.ConsoleAutoScroll;
-        set => Settings.ConsoleAutoScroll = value;
-    }
-
     public bool ConsoleGroupDuplicates
     {
         get => Settings.ConsoleGroupDuplicates;

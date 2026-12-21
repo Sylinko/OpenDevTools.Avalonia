@@ -48,12 +48,6 @@ public sealed class ConsoleOptions
     public bool CaptureUnobservedTaskExceptions { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the Console view automatically scrolls to newly arriving records
-    /// when no persisted user preference exists. Defaults to <c>true</c>.
-    /// </summary>
-    public bool AutoScroll { get; set; } = true;
-
-    /// <summary>
     /// Gets or sets a value indicating whether consecutive identical log records are coalesced into a single
     /// entry with a repeat counter when no persisted user preference exists. Defaults to <c>true</c>.
     /// </summary>

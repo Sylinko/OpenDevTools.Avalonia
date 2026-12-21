@@ -80,7 +80,7 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
     private long _lastAppliedSequenceId;
     private int _pendingDispatchFlag;
     private int _needsFullReset;
-    private bool _isAutoScrollEnabled;
+    private bool _isAutoScrollEnabled = true;
     private bool _isFindBarOpen;
     private string _findQuery = string.Empty;
     private bool _findCaseSensitive;
@@ -102,7 +102,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         LifetimeDisposables.Add(Disposable.Create(() => Filter.FilterChanged -= OnFilterChanged));
 
         _activeQuery = ConsoleLogQueryParser.Parse(string.Empty, false, false, false, null, Filter);
-        _isAutoScrollEnabled = _session.Settings.ConsoleAutoScroll;
 
         _filterDebouncer = new DebounceExecutor<DispatcherDebounceTimer>(ApplyFilterNow, FilterDebounceDelay);
         LifetimeDisposables.Add(_filterDebouncer);
@@ -121,15 +120,7 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         TogglePauseCommand = new RelayCommand(() => _session.LogCollector.IsPaused = !_session.LogCollector.IsPaused);
         ClearCommand = new RelayCommand(() => _session.LogCollector.Clear());
         CollapseAllCommand = new RelayCommand(CollapseAll, () => _expandedSequenceIds.Count > 0);
-        ToggleAutoScrollCommand = new RelayCommand(() =>
-        {
-            IsAutoScrollEnabled = !IsAutoScrollEnabled;
-            _session.Settings.ConsoleAutoScroll = IsAutoScrollEnabled;
-            if (IsAutoScrollEnabled && Rows.Count > 0)
-            {
-                ScrollToEndRequested?.Invoke(this, EventArgs.Empty);
-            }
-        });
+        ToggleAutoScrollCommand = new RelayCommand(() => IsAutoScrollEnabled = !IsAutoScrollEnabled);
         CopyFilteredCommand = new RelayCommand(CopyFiltered, () => Rows.Count > 0);
         ResetFiltersCommand = new RelayCommand(ResetFilters);
         ClearChipsCommand = new RelayCommand(ClearChips, () => FilterChips.Count > 0);
@@ -164,8 +155,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
     }
 
     public event EventHandler<ConsoleLogRowViewModel>? ScrollToRowRequested;
-
-    public event EventHandler? ScrollToEndRequested;
 
     public FilterMatcher Filter { get; }
 
@@ -360,11 +349,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
     public RelayCommand FindNextCommand { get; }
 
     public RelayCommand FindPreviousCommand { get; }
-
-    public void SetAutoScrollFromScrollGesture(bool enabled)
-    {
-        IsAutoScrollEnabled = enabled;
-    }
 
     public void SoloLevel(DevToolsLogLevel level)
     {
@@ -793,11 +777,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         RaiseAllLevelCounts();
         RaiseEmptyAndCommandStates();
         UpdateTelemetrySummary();
-
-        if (addedAny && _isAutoScrollEnabled)
-        {
-            ScrollToEndRequested?.Invoke(this, EventArgs.Empty);
-        }
     }
 
     private bool EvictRows(Span<long> maxEvictedByLevel, long highestEvictedVisibleSeq)
@@ -956,11 +935,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         RaiseEmptyAndCommandStates();
         RaiseFindStateChanged();
         UpdateTelemetrySummary();
-
-        if (_isAutoScrollEnabled && Rows.Count > 0)
-        {
-            ScrollToEndRequested?.Invoke(this, EventArgs.Empty);
-        }
     }
 
     private ConsoleLogRowViewModel CreateRow(DevToolsLogRecord record, bool initiallyExpanded) =>
