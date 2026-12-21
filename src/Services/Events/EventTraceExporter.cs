@@ -33,9 +33,15 @@ internal static class EventTraceExporter
         }
 
         var originTicks = entries[0].StartStopwatchTicks;
-        for (var i = 0; i < entries.Count; i++)
+        for (var i = 1; i < entries.Count; i++)
         {
-            var entry = entries[i];
+            if (entries[i].StartStopwatchTicks < originTicks)
+            {
+                originTicks = entries[i].StartStopwatchTicks;
+            }
+        }
+        foreach (var entry in entries)
+        {
             var relativeMs = StopwatchHelper.TicksToTimeSpan(entry.StartStopwatchTicks - originTicks).TotalMilliseconds;
             builder.Append("- `+");
             builder.Append(relativeMs.ToString("0.0", CultureInfo.InvariantCulture));

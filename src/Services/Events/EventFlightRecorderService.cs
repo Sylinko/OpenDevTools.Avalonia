@@ -203,9 +203,9 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
             }
         }
 
-        for (var i = 0; i < snapshot.Length; i++)
+        foreach (var evt in snapshot)
         {
-            EnsureEventSubscribed(snapshot[i]);
+            EnsureEventSubscribed(evt);
         }
     }
 
@@ -309,17 +309,28 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
         }
         else if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderMaxCount))
         {
-            ResizeRingBuffer(Math.Max(1, _settings.EventRecorderMaxCount));
+            var evicted = ResizeRingBuffer(Math.Max(1, _settings.EventRecorderMaxCount));
             RaiseTelemetryChanged();
+            if (evicted)
+            {
+                RecordingChanged?.Invoke(EventRecorderChangeKind.Appended, null);
+            }
         }
         else if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderMaxMemoryMegabytes))
         {
+            bool evicted;
             lock (_syncLock)
             {
+                var before = _count;
                 EnforceMemoryLimitLocked();
+                evicted = _count != before;
             }
 
             RaiseTelemetryChanged();
+            if (evicted)
+            {
+                RecordingChanged?.Invoke(EventRecorderChangeKind.Appended, null);
+            }
         }
     }
 
@@ -358,9 +369,9 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
             _eventSubscriptions.Clear();
         }
 
-        for (var i = 0; i < toDispose.Count; i++)
+        foreach (var dispose in toDispose)
         {
-            toDispose[i].Dispose();
+            dispose.Dispose();
         }
     }
 
@@ -406,9 +417,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
         // Format event payload strictly outside _syncLock to prevent re-entrancy deadlocks
         // when custom RoutedEventArgs formatters touch UI state or raise nested events.
-        var extractedPayload = needCreate
-            ? EventPayloadFormatter.Extract(e, sourceToExtract)
-            : default;
+        var extractedPayload = needCreate ? EventPayloadFormatter.Extract(e, sourceToExtract) : default;
 
         lock (_syncLock)
         {
@@ -437,7 +446,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
                 _inFlight.Add(active);
             }
 
-            if (active.Hops.Count > 0)
+            if (active.Hops.Count > 0 && active.LastHopRoute == e.Route)
             {
                 var prevIndex = active.Hops.Count - 1;
                 var prevDuration = Math.Max(0, nowTicks - active.LastHopStartTicks);
@@ -464,7 +473,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
                 else
                 {
                     var prevTargetHandled = active.LastTarget is Interactive prevInteractive &&
-                                            AvaloniaInternals.HasInstanceEventHandler(prevInteractive, routedEvent) == true;
+                        AvaloniaInternals.HasInstanceEventHandler(prevInteractive, routedEvent) == true;
                     if (prevTargetHandled)
                     {
                         var prevIndex = active.Hops.Count - 1;
@@ -496,13 +505,14 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     private void OnRouteFinished(RoutedEvent routedEvent, RoutedEventArgs e)
     {
-        var isFinalPhase = e.Route == RoutingStrategies.Direct ||
-                           e.Route == RoutingStrategies.Bubble ||
-                           (e.Route == RoutingStrategies.Tunnel && !routedEvent.RoutingStrategies.HasFlag(RoutingStrategies.Bubble));
+        var isFinalPhase =
+            e.Route == RoutingStrategies.Direct ||
+            e.Route == RoutingStrategies.Bubble ||
+            e.Route == RoutingStrategies.Tunnel && !routedEvent.RoutingStrategies.HasFlag(RoutingStrategies.Bubble);
 
         var nowTicks = Stopwatch.GetTimestamp();
-        RecordedEventEntry? emittedEntry = null;
-        var changeKind = EventRecorderChangeKind.Appended;
+        RecordedEventEntry? emittedEntry;
+        EventRecorderChangeKind changeKind;
 
         lock (_syncLock)
         {
@@ -681,15 +691,16 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
         _droppedCount++;
     }
 
-    private void ResizeRingBuffer(int newCapacity)
+    private bool ResizeRingBuffer(int newCapacity)
     {
         lock (_syncLock)
         {
             if (newCapacity == _ring.Length)
             {
-                return;
+                return false;
             }
 
+            var beforeCount = _count;
             var retainedCount = Math.Min(_count, newCapacity);
             var dropped = _count - retainedCount;
             var newRing = new RecordedEventEntry?[newCapacity];
@@ -713,6 +724,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
             _estimatedBytes = newEstimatedBytes;
             _droppedCount += dropped;
             EnforceMemoryLimitLocked();
+            return _count != beforeCount;
         }
     }
 
@@ -761,7 +773,8 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
         DateTimeOffset startTimestamp,
         long startStopwatchTicks,
         TrackedElementRef source,
-        EventPayloadSnapshot payload)
+        EventPayloadSnapshot payload
+    )
     {
         public RoutedEventArgs Args { get; } = args;
 

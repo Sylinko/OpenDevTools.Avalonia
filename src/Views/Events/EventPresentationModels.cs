@@ -603,38 +603,7 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
 
     private void RaiseAllChanged()
     {
-        RaisePropertyChanged(nameof(HasEntry));
-        RaisePropertyChanged(nameof(EventTitle));
-        RaisePropertyChanged(nameof(CategoryLabel));
-        RaisePropertyChanged(nameof(CategoryBrush));
-        RaisePropertyChanged(nameof(IsHandled));
-        RaisePropertyChanged(nameof(IsUnhandled));
-        RaisePropertyChanged(nameof(StatusText));
-        RaisePropertyChanged(nameof(DurationText));
-        RaisePropertyChanged(nameof(CoalescedSummaryText));
-        RaisePropertyChanged(nameof(IsSlow));
-        RaisePropertyChanged(nameof(TimestampText));
-        RaisePropertyChanged(nameof(RoutesText));
-        RaisePropertyChanged(nameof(RoutesToolTip));
-        RaisePropertyChanged(nameof(HasRepeat));
-        RaisePropertyChanged(nameof(RepeatText));
-        RaisePropertyChanged(nameof(HasPayload));
-        RaisePropertyChanged(nameof(PayloadSummary));
-        RaisePropertyChanged(nameof(SourceDescription));
-        RaisePropertyChanged(nameof(SourceToolTip));
-        RaisePropertyChanged(nameof(CanLocateSource));
-        RaisePropertyChanged(nameof(SourceLocationText));
-        RaisePropertyChanged(nameof(HasSourceLocation));
-        RaisePropertyChanged(nameof(CanGoToSource));
-        RaisePropertyChanged(nameof(HasHandledBy));
-        RaisePropertyChanged(nameof(HandledByDescription));
-        RaisePropertyChanged(nameof(HandledByToolTip));
-        RaisePropertyChanged(nameof(CanLocateHandledBy));
-        RaisePropertyChanged(nameof(HandledBySourceLocationText));
-        RaisePropertyChanged(nameof(HasHandledBySourceLocation));
-        RaisePropertyChanged(nameof(CanGoToHandledBySource));
-        RaisePropertyChanged(nameof(WaterfallHeaderText));
-        RaisePropertyChanged(nameof(HopCountText));
+        RaisePropertyChanged(string.Empty);
 
         LocateSourceCommand.RaiseCanExecuteChanged();
         GoToSourceCommand.RaiseCanExecuteChanged();

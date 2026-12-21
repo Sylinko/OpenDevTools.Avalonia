@@ -63,8 +63,9 @@ public class EventsViewTests
             try
             {
                 var range = timeline.BuildRangeFromPixels(x1: 144, x2: 344, plotLeft: 44, plotWidth: 400);
-                Assert.That(range.MinTicks, Is.EqualTo(1250));
-                Assert.That(range.MaxTicks, Is.EqualTo(1750));
+                Assert.That(range, Is.Not.Null);
+                Assert.That(range?.MinTicks, Is.EqualTo(1250));
+                Assert.That(range?.MaxTicks, Is.EqualTo(1750));
 
                 timeline.SelectedRange = range;
                 Assert.That(timeline.SelectedRange, Is.EqualTo(range));
@@ -1451,6 +1452,108 @@ public class EventsViewTests
                 {
                     Assert.That(vm.HasActiveFilterOptions, Is.False);
                     Assert.That(changed, Does.Contain(nameof(EventsViewModel.HasActiveFilterOptions)));
+                });
+            });
+        });
+    }
+
+    [Test]
+    public void TimelineStripControl_NarrowWidthRender_AndEmptyDomainDrag_DoNotThrowOrSelectRange()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var timeline = new TimelineStripControl
+            {
+                Width = 72,
+                Height = 76,
+                HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Left,
+                VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Top,
+                Lanes = EventCategoryPalette.EventTimelineLanes,
+                DomainStartTicks = 1000,
+                DomainEndTicks = 2000,
+            };
+
+            var hostWindow = new Window { Width = 100, Height = 100, Content = timeline };
+            hostWindow.Show();
+            hostWindow.UpdateLayout();
+            try
+            {
+                using var rtb = new RenderTargetBitmap(new PixelSize(72, 76), new Vector(96, 96));
+                Assert.DoesNotThrow(() => rtb.Render(timeline));
+
+                timeline.DomainStartTicks = 0;
+                timeline.DomainEndTicks = 0;
+                Assert.That(timeline.BuildRangeFromPixels(10, 50, plotLeft: 44, plotWidth: 28), Is.Null);
+
+                var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+                var leftDown = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+                timeline.RaiseEvent(new PointerPressedEventArgs(
+                    timeline,
+                    pointer,
+                    hostWindow,
+                    new Point(50, 30),
+                    timestamp: 1,
+                    leftDown,
+                    KeyModifiers.None,
+                    clickCount: 1));
+                timeline.RaiseEvent(new PointerReleasedEventArgs(
+                    timeline,
+                    pointer,
+                    hostWindow,
+                    new Point(65, 30),
+                    timestamp: 2,
+                    PointerPointProperties.None,
+                    KeyModifiers.None,
+                    MouseButton.Left));
+                Assert.That(timeline.SelectedRange, Is.Null);
+            }
+            finally
+            {
+                hostWindow.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void EventWaterfallViewModel_SwitchingToHandledWithoutTarget_UpdatesAndNotifies()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            WithSession(EventRecorderMode.All, session =>
+            {
+                using var waterfall = new EventWaterfallViewModel(
+                    session.SourceLocator,
+                    session.SourceNavigationService,
+                    () => null,
+                    null);
+
+                var changed = new List<string?>();
+                waterfall.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+                var now = DateTimeOffset.UtcNow;
+                var entry = new RecordedEventEntry(
+                    sequenceId: 1,
+                    startTimestamp: now,
+                    endTimestamp: now.AddMilliseconds(1),
+                    startStopwatchTicks: 100,
+                    endStopwatchTicks: 200,
+                    routedEvent: TestSlowEvent,
+                    category: EventCategory.Other,
+                    source: null,
+                    handledBy: null,
+                    finalRoute: RoutingStrategies.Direct,
+                    observedRoutes: RoutingStrategies.Direct,
+                    isHandled: true,
+                    payload: default,
+                    hops: []);
+
+                waterfall.SetEntry(entry);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(waterfall.IsHandledWithoutTarget, Is.True);
+                    Assert.That(
+                        changed.Any(name => string.IsNullOrEmpty(name) || name == nameof(EventWaterfallViewModel.IsHandledWithoutTarget)),
+                        Is.True);
                 });
             });
         });

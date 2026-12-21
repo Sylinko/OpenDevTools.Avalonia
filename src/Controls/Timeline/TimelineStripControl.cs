@@ -26,7 +26,7 @@ internal sealed class TimelineStripControl : Control
 
     private static readonly long MinZoomTicks = StopwatchHelper.TimeSpanToTicks(TimeSpan.FromMilliseconds(1));
     private static readonly Typeface LabelTypeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.Medium);
-    private static readonly Typeface MonoTypeface = new(new FontFamily("Cascadia Mono, Consolas, Menlo, monospace"), FontStyle.Normal, FontWeight.Medium);
+    private static readonly Typeface MonoTypeface = new(DevFonts.Monospace, FontStyle.Normal, FontWeight.Medium);
 
     public static readonly StyledProperty<IReadOnlyList<TimelineLaneInfo>?> LanesProperty =
         AvaloniaProperty.Register<TimelineStripControl, IReadOnlyList<TimelineLaneInfo>?>(nameof(Lanes));
@@ -558,9 +558,10 @@ internal sealed class TimelineStripControl : Control
         var viewSpan = Math.Max(1L, viewEnd - viewStart);
 
         var isHorizontal = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y);
+        var hasVerticalDelta = Math.Abs(e.Delta.Y) > 1e-6;
         var wantsZoom = WheelMode == TimelineWheelMode.Zoom
-            ? !e.KeyModifiers.HasFlag(KeyModifiers.Shift) && !isHorizontal
-            : e.KeyModifiers.HasFlag(KeyModifiers.Control);
+            ? !e.KeyModifiers.HasFlag(KeyModifiers.Shift) && !isHorizontal && hasVerticalDelta
+            : e.KeyModifiers.HasFlag(KeyModifiers.Control) && !isHorizontal && hasVerticalDelta;
 
         if (wantsZoom)
         {
@@ -571,7 +572,10 @@ internal sealed class TimelineStripControl : Control
         else
         {
             var delta = isHorizontal ? e.Delta.X : e.Delta.Y;
-            PanByFraction(-delta * 0.12);
+            if (Math.Abs(delta) > 1e-6)
+            {
+                PanByFraction(-delta * 0.12);
+            }
         }
 
         e.Handled = true;
@@ -581,6 +585,11 @@ internal sealed class TimelineStripControl : Control
     {
         base.OnPointerPressed(e);
         UpdateLaneLegendToolTip(null);
+
+        if (_dragMode != DragMode.None)
+        {
+            return;
+        }
 
         var point = e.GetCurrentPoint(this);
         var pos = point.Position;
@@ -675,6 +684,11 @@ internal sealed class TimelineStripControl : Control
             _dragStartViewport = ViewportRange.GetValueOrDefault();
             e.Pointer.Capture(this);
             e.Handled = true;
+            return;
+        }
+
+        if (DomainEndTicks <= DomainStartTicks)
+        {
             return;
         }
 
@@ -891,8 +905,13 @@ internal sealed class TimelineStripControl : Control
         }
     }
 
-    internal TimelineRange BuildRangeFromPixels(double x1, double x2, double plotLeft, double plotWidth)
+    internal TimelineRange? BuildRangeFromPixels(double x1, double x2, double plotLeft, double plotWidth)
     {
+        if (DomainEndTicks <= DomainStartTicks)
+        {
+            return null;
+        }
+
         var (viewStart, viewEnd) = GetEffectiveViewport(DomainStartTicks, DomainEndTicks);
         var viewSpan = Math.Max(1L, viewEnd - viewStart);
         var startTicks = MapXToTicks(Math.Min(x1, x2), viewStart, viewSpan, plotLeft, plotWidth);
@@ -1185,7 +1204,14 @@ internal sealed class TimelineStripControl : Control
 
             var ms = StopwatchHelper.TicksToTimeSpan(offset).TotalMilliseconds;
             var text = CreateMonoText(FormatRelativeTime(ms), 9.0, mutedBrush);
-            var drawX = Math.Clamp(x + 4.0, plotLeft + 4.0, plotLeft + plotWidth - text.Width - 2.0);
+            var minX = plotLeft + 4.0;
+            var maxX = plotLeft + plotWidth - text.Width - 2.0;
+            if (maxX < minX)
+            {
+                continue;
+            }
+
+            var drawX = Math.Clamp(x + 4.0, minX, maxX);
             context.DrawText(text, new Point(drawX, (RulerHeight - text.Height) * 0.5));
         }
     }

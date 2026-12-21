@@ -948,6 +948,88 @@ public class EventFlightRecorderTests
         Assert.That(ThrowingEventArgs.CallCount, Is.EqualTo(1));
     }
 
+    [Test]
+    public void EventPayloadFormatter_OverloadedIndexerDebuggerDisplay_AndSurrogatePairTruncation()
+    {
+        var indexerResult = EventPayloadFormatter.Extract(new OverloadedIndexerEventArgs(), null);
+        Assert.That(indexerResult.Summary, Is.Not.EqualTo("broken"));
+
+        var prefix = new string('a', 58);
+        var longText = prefix + "😀tail";
+        var truncated = EventPayloadFormatter.Extract(new LongSurrogateTextEventArgs(longText), null);
+        Assert.That(truncated.Summary, Is.Not.Null);
+        var summary = truncated.Summary ?? string.Empty;
+        Assert.Multiple(() =>
+        {
+            Assert.That(summary.EndsWith('…'), Is.True);
+            Assert.That(char.IsHighSurrogate(summary[^2]), Is.False);
+            Assert.That(summary, Is.EqualTo(prefix + "…"));
+        });
+    }
+
+    [Test]
+    public void EventTraceExporter_UsesMinimumStartStopwatchTicksAsOrigin()
+    {
+        var start = StopwatchHelper.TimeSpanToTicks(TimeSpan.FromMilliseconds(100));
+        var later = StopwatchHelper.TimeSpanToTicks(TimeSpan.FromMilliseconds(125));
+        var now = DateTimeOffset.UtcNow;
+
+        var newerEntry = new RecordedEventEntry(
+            sequenceId: 2,
+            startTimestamp: now.AddMilliseconds(25),
+            endTimestamp: now.AddMilliseconds(26),
+            startStopwatchTicks: later,
+            endStopwatchTicks: later + 10,
+            routedEvent: TestDirectEvent,
+            category: EventCategory.Other,
+            source: null,
+            handledBy: null,
+            finalRoute: RoutingStrategies.Direct,
+            observedRoutes: RoutingStrategies.Direct,
+            isHandled: false,
+            payload: default,
+            hops: []);
+        var olderEntry = new RecordedEventEntry(
+            sequenceId: 1,
+            startTimestamp: now,
+            endTimestamp: now.AddMilliseconds(1),
+            startStopwatchTicks: start,
+            endStopwatchTicks: start + 10,
+            routedEvent: TestDirectEvent,
+            category: EventCategory.Other,
+            source: null,
+            handledBy: null,
+            finalRoute: RoutingStrategies.Direct,
+            observedRoutes: RoutingStrategies.Direct,
+            isHandled: false,
+            payload: default,
+            hops: []);
+
+        var trace = EventTraceExporter.ExportTraceForAi([newerEntry, olderEntry]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(trace, Does.Contain("+25.0 ms"));
+            Assert.That(trace, Does.Contain("+0.0 ms"));
+            Assert.That(trace, Does.Not.Contain("+-"));
+        });
+    }
+
+    [DebuggerDisplay("{Item}")]
+    private sealed class OverloadedIndexerEventArgs : RoutedEventArgs
+    {
+        public string this[int index] => index.ToString();
+
+        public string this[string key] => key;
+
+        public string Label { get; } = "ok";
+    }
+
+    [DebuggerDisplay("{Text,nq}")]
+    private sealed class LongSurrogateTextEventArgs(string text) : RoutedEventArgs
+    {
+        public string Text { get; } = text;
+    }
+
     private sealed class ReentrantEventArgs : RoutedEventArgs
     {
         public static int ExtractDepthSeen;

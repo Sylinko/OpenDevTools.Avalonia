@@ -6,7 +6,6 @@ internal sealed class RecordedEventEntry
 {
     private EventRouteHop[] _hops;
     private long _totalProcessingTicks;
-    private long _maxEventDurationTicks;
     private Point? _firstPosition;
     private Point? _lastPosition;
     private Vector? _accumulatedWheelDelta;
@@ -47,7 +46,7 @@ internal sealed class RecordedEventEntry
         _hops = hops;
         var singleTicks = Math.Max(0, endStopwatchTicks - startStopwatchTicks);
         _totalProcessingTicks = singleTicks;
-        _maxEventDurationTicks = singleTicks;
+        MaxEventDurationTicks = singleTicks;
         EstimatedBytes = EstimateBytes(hops.Length, payload.Summary);
     }
 
@@ -61,9 +60,9 @@ internal sealed class RecordedEventEntry
 
     public long EndStopwatchTicks { get; private set; }
 
-    public long MaxEventDurationTicks => _maxEventDurationTicks;
+    public long MaxEventDurationTicks { get; private set; }
 
-    public TimeSpan MaxEventDuration => StopwatchHelper.TicksToTimeSpan(_maxEventDurationTicks);
+    public TimeSpan MaxEventDuration => StopwatchHelper.TicksToTimeSpan(MaxEventDurationTicks);
 
     public TimeSpan TotalProcessingDuration => StopwatchHelper.TicksToTimeSpan(_totalProcessingTicks);
 
@@ -109,9 +108,9 @@ internal sealed class RecordedEventEntry
             return true;
         }
 
-        for (var i = 0; i < _hops.Length; i++)
+        foreach (var hop in _hops)
         {
-            if (_hops[i].Target.Matches(target))
+            if (hop.Target.Matches(target))
             {
                 return true;
             }
@@ -143,9 +142,9 @@ internal sealed class RecordedEventEntry
         RepeatCount++;
         _totalProcessingTicks += singleTicks;
 
-        if (singleTicks > _maxEventDurationTicks)
+        if (singleTicks > MaxEventDurationTicks)
         {
-            _maxEventDurationTicks = singleTicks;
+            MaxEventDurationTicks = singleTicks;
             _hops = nextHops;
         }
 

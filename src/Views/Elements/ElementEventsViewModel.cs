@@ -27,7 +27,6 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
     private readonly object _target;
     private readonly DevToolsSession _session;
     private readonly Func<IClipboard?> _clipboardProvider;
-    private readonly Action<object>? _openInGlobalEventsAction;
     private readonly DispatcherTimer _refreshTimer;
     private readonly DispatcherTimer _copiedResetTimer;
 
@@ -50,7 +49,6 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         _target = target ?? throw new ArgumentNullException(nameof(target));
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _clipboardProvider = clipboardProvider ?? throw new ArgumentNullException(nameof(clipboardProvider));
-        _openInGlobalEventsAction = openInGlobalEventsAction;
 
         var state = initialFilterState ?? ElementEventsFilterState.Default;
         _scope = state.Scope;
@@ -58,7 +56,7 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         Filter = new FilterMatcher();
         Filter.ApplyState(state.TextFilter, notify: false);
         Filter.FilterChanged += OnFilterChanged;
-        LifetimeDisposables.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
+        LifetimeDisposables.Add(Disposable.Create(() => Filter.FilterChanged -= OnFilterChanged));
 
         Waterfall = new EventWaterfallViewModel(
             _session.SourceLocator,
@@ -84,13 +82,13 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         };
 
         OpenInGlobalEventsCommand = new RelayCommand(
-            () => _openInGlobalEventsAction?.Invoke(_target),
-            () => _openInGlobalEventsAction is not null);
+            () => openInGlobalEventsAction?.Invoke(_target),
+            () => openInGlobalEventsAction is not null);
         CopyFilteredForAiCommand = new RelayCommand(CopyFilteredForAi, () => Events.Count > 0);
         ClearAllEventsCommand = new RelayCommand(() => _session.EventRecorder.Clear());
 
         _session.EventRecorder.RecordingChanged += OnRecordingChanged;
-        LifetimeDisposables.Add(new ActionDisposable(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
+        LifetimeDisposables.Add(Disposable.Create(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
 
         if (isInitiallyActive)
         {
@@ -109,6 +107,7 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         {
             if (SetProperty(ref _scope, value))
             {
+                _epochOriginTicks = null;
                 _filterVersion++;
                 RefreshNow();
             }
@@ -181,15 +180,21 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         long originTicks;
         if (entries.Count > 0)
         {
-            if (_epochOriginTicks is { } lockedOrigin)
+            var minStartTicks = entries[0].StartStopwatchTicks;
+            for (var i = 1; i < entries.Count; i++)
             {
-                originTicks = lockedOrigin;
+                if (entries[i].StartStopwatchTicks < minStartTicks)
+                {
+                    minStartTicks = entries[i].StartStopwatchTicks;
+                }
             }
-            else
+
+            if (_epochOriginTicks is null || minStartTicks < _epochOriginTicks)
             {
-                originTicks = entries[0].StartStopwatchTicks;
-                _epochOriginTicks = originTicks;
+                _epochOriginTicks = minStartTicks;
             }
+
+            originTicks = _epochOriginTicks.Value;
         }
         else
         {
@@ -198,9 +203,8 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         }
 
         var filteredEntries = new List<RecordedEventEntry>(entries.Count);
-        for (var i = 0; i < entries.Count; i++)
+        foreach (var entry in entries)
         {
-            var entry = entries[i];
             if (Filter.HasActiveFilter)
             {
                 var searchText = $"{entry.RoutedEvent.OwnerType.Name}.{entry.RoutedEvent.Name} {entry.Source?.LastKnownDescription} {entry.HandledBy?.LastKnownDescription} {entry.PayloadSummary}";
@@ -221,10 +225,8 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         CopyFilteredForAiCommand.RaiseCanExecuteChanged();
     }
 
-    private void SyncEventsIncremental(IReadOnlyList<RecordedEventEntry> filteredEntries, long originTicks)
+    private void SyncEventsIncremental(List<RecordedEventEntry> filteredEntries, long originTicks)
     {
-        const int MaxIncrementalEvictions = 64;
-
         var previousSelectedId = SelectedEvent?.SequenceId;
         var forceRebuild = _filterVersion != _lastFilterVersion || _lastOriginTicks != originTicks;
         _lastFilterVersion = _filterVersion;
@@ -245,81 +247,10 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
             return;
         }
 
-        var canSyncIncrementally = !forceRebuild && Events.Count > 0;
-        if (canSyncIncrementally)
+        if (!forceRebuild && Events.Count > 0 &&
+            TrySyncEventsIncremental(filteredEntries, originTicks, previousSelectedId))
         {
-            var firstIncomingId = filteredEntries[0].SequenceId;
-            var removeCount = 0;
-            while (removeCount < Events.Count && Events[removeCount].SequenceId < firstIncomingId)
-            {
-                removeCount++;
-            }
-
-            if (removeCount > MaxIncrementalEvictions ||
-                (removeCount < Events.Count && Events[removeCount].SequenceId != firstIncomingId))
-            {
-                canSyncIncrementally = false;
-            }
-            else
-            {
-                for (var i = 0; i < removeCount; i++)
-                {
-                    Events.RemoveAt(0);
-                }
-
-                if (Events.Count > filteredEntries.Count)
-                {
-                    canSyncIncrementally = false;
-                }
-                else
-                {
-                    var existingCount = Events.Count;
-                    for (var i = 0; i < existingCount; i++)
-                    {
-                        if (Events[i].SequenceId != filteredEntries[i].SequenceId)
-                        {
-                            canSyncIncrementally = false;
-                            break;
-                        }
-                    }
-
-                    if (canSyncIncrementally)
-                    {
-                        if ((removeCount & 1) == 1)
-                        {
-                            for (var i = 0; i < existingCount; i++)
-                            {
-                                Events[i].IsAlternateRow = (i & 1) == 1;
-                            }
-                        }
-
-                        if (existingCount > 0)
-                        {
-                            var tailRow = Events[existingCount - 1];
-                            tailRow.RefreshFromEntry();
-                            if (ReferenceEquals(SelectedEvent, tailRow))
-                            {
-                                Waterfall.SetEntry(tailRow.Entry);
-                            }
-                        }
-
-                        for (var i = existingCount; i < filteredEntries.Count; i++)
-                        {
-                            var row = CreateRow(filteredEntries[i], originTicks);
-                            row.IsAlternateRow = (i & 1) == 1;
-                            Events.Add(row);
-                        }
-
-                        _lastOriginTicks = originTicks;
-                        if (previousSelectedId is { } id && (SelectedEvent is null || !Events.Contains(SelectedEvent)))
-                        {
-                            SelectedEvent = Events.FirstOrDefault(r => r.SequenceId == id);
-                        }
-
-                        return;
-                    }
-                }
-            }
+            return;
         }
 
         Events.Clear();
@@ -343,6 +274,80 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         }
     }
 
+    private bool TrySyncEventsIncremental(
+        List<RecordedEventEntry> filteredEntries,
+        long originTicks,
+        long? previousSelectedId)
+    {
+        const int MaxIncrementalEvictions = 64;
+
+        var firstIncomingId = filteredEntries[0].SequenceId;
+        var removeCount = 0;
+        while (removeCount < Events.Count && Events[removeCount].SequenceId < firstIncomingId)
+        {
+            removeCount++;
+        }
+
+        if (removeCount > MaxIncrementalEvictions ||
+            removeCount < Events.Count && Events[removeCount].SequenceId != firstIncomingId)
+        {
+            return false;
+        }
+
+        var remainingCount = Events.Count - removeCount;
+        if (remainingCount > filteredEntries.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < remainingCount; i++)
+        {
+            if (Events[removeCount + i].SequenceId != filteredEntries[i].SequenceId)
+            {
+                return false;
+            }
+        }
+
+        for (var i = 0; i < removeCount; i++)
+        {
+            Events.RemoveAt(0);
+        }
+
+        var existingCount = Events.Count;
+        if ((removeCount & 1) == 1)
+        {
+            for (var i = 0; i < existingCount; i++)
+            {
+                Events[i].IsAlternateRow = (i & 1) == 1;
+            }
+        }
+
+        if (existingCount > 0)
+        {
+            var tailRow = Events[existingCount - 1];
+            tailRow.RefreshFromEntry();
+            if (ReferenceEquals(SelectedEvent, tailRow))
+            {
+                Waterfall.SetEntry(tailRow.Entry);
+            }
+        }
+
+        for (var i = existingCount; i < filteredEntries.Count; i++)
+        {
+            var row = CreateRow(filteredEntries[i], originTicks);
+            row.IsAlternateRow = (i & 1) == 1;
+            Events.Add(row);
+        }
+
+        _lastOriginTicks = originTicks;
+        if (previousSelectedId is { } id && (SelectedEvent is null || !Events.Contains(SelectedEvent)))
+        {
+            SelectedEvent = Events.FirstOrDefault(r => r.SequenceId == id);
+        }
+
+        return true;
+    }
+
     private RecordedEventRowViewModel CreateRow(RecordedEventEntry entry, long originTicks)
     {
         var role = entry.HandledBy?.Matches(_target) == true
@@ -355,7 +360,7 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
 
     protected override void OnActivated(CompositeDisposable activeDisposables)
     {
-        activeDisposables.Add(new ActionDisposable(_refreshTimer.Stop));
+        activeDisposables.Add(Disposable.Create(_refreshTimer.Stop));
         _session.EventRecorder.SyncRegisteredEvents();
         RefreshNow();
     }

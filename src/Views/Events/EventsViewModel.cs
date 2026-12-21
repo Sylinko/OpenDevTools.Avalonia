@@ -70,6 +70,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
     private long _lastOriginTicks;
     private int _lastFilterVersion;
     private int _filterVersion;
+    private readonly HashSet<long> _coalescedSequenceIds = [];
     private List<RecordedEventEntry>? _cachedTimelineEntries;
     private TimelineMarker[]? _cachedTimelineMarkers;
 
@@ -84,7 +85,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
         Filter = new FilterMatcher();
         Filter.FilterChanged += OnFilterChanged;
-        LifetimeDisposables.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
+        LifetimeDisposables.Add(Disposable.Create(() => Filter.FilterChanged -= OnFilterChanged));
 
         Waterfall = new EventWaterfallViewModel(
             _session.SourceLocator,
@@ -153,7 +154,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         }
 
         _session.EventRecorder.RecordingChanged += OnRecordingChanged;
-        LifetimeDisposables.Add(new ActionDisposable(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
+        LifetimeDisposables.Add(Disposable.Create(() => _session.EventRecorder.RecordingChanged -= OnRecordingChanged));
         LifetimeDisposables.SubscribePropertyChanged(_session.EventRecorder, OnRecorderPropertyChanged);
         LifetimeDisposables.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
 
@@ -169,7 +170,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
     {
         get;
         private set => SetProperty(ref field, value);
-    } = [];
+    }
 
     public TimelineWheelMode TimelineWheelMode => _session.Settings.TimelineWheelMode;
 
@@ -557,7 +558,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             MinTimeColumnWidth,
             MaxTimeColumnWidth,
             w => _session.Settings.EventTimeColumnWidth = w);
-    } = DefaultTimeColumnWidth;
+    }
 
     public double EventColumnWidth
     {
@@ -569,7 +570,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             MinEventColumnWidth,
             MaxEventColumnWidth,
             w => _session.Settings.EventNameColumnWidth = w);
-    } = DefaultEventColumnWidth;
+    }
 
     public double SourceColumnWidth
     {
@@ -581,7 +582,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             MinSourceColumnWidth,
             MaxSourceColumnWidth,
             w => _session.Settings.EventSourceColumnWidth = w);
-    } = DefaultSourceColumnWidth;
+    }
 
     public double HandledByColumnWidth
     {
@@ -593,7 +594,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             MinHandledByColumnWidth,
             MaxHandledByColumnWidth,
             w => _session.Settings.EventHandledByColumnWidth = w);
-    } = DefaultHandledByColumnWidth;
+    }
 
     public double DurationColumnWidth
     {
@@ -605,7 +606,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             MinDurationColumnWidth,
             MaxDurationColumnWidth,
             w => _session.Settings.EventDurationColumnWidth = w);
-    } = DefaultDurationColumnWidth;
+    }
 
     public bool ShowSourceColumn
     {
@@ -918,9 +919,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
         var activeRange = SelectedTimeRange;
 
         var timelineEntries = new List<RecordedEventEntry>(snapshot.Count);
-        for (var i = 0; i < snapshot.Count; i++)
+        foreach (var entry in snapshot)
         {
-            var entry = snapshot[i];
             if (!MatchesNonTimeFilters(entry, pinnedTarget, pinnedObj))
             {
                 continue;
@@ -957,7 +957,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             {
                 var entry = timelineEntries[i];
                 var durationTicks = entry.MaxEventDurationTicks;
-                var severity = SlowThresholdTicks > 0 ? Math.Clamp((double)durationTicks / (SlowThresholdTicks * 3.0), 0.0, 1.0) : 0.0;
+                var severity = SlowThresholdTicks > 0 ? Math.Clamp(durationTicks / (SlowThresholdTicks * 3.0), 0.0, 1.0) : 0.0;
                 if (durationTicks >= SlowThresholdTicks && severity < 0.35)
                 {
                     severity = 0.35;
@@ -982,23 +982,21 @@ internal sealed class EventsViewModel : ActivatableViewModel
         long originTicks;
         if (snapshot.Count > 0)
         {
-            if (_epochOriginTicks is { } lockedOrigin)
+            var minStartTicks = snapshot[0].StartStopwatchTicks;
+            for (var i = 1; i < snapshot.Count; i++)
             {
-                originTicks = lockedOrigin;
-            }
-            else
-            {
-                originTicks = snapshot[0].StartStopwatchTicks;
-                for (var i = 1; i < snapshot.Count; i++)
+                if (snapshot[i].StartStopwatchTicks < minStartTicks)
                 {
-                    if (snapshot[i].StartStopwatchTicks < originTicks)
-                    {
-                        originTicks = snapshot[i].StartStopwatchTicks;
-                    }
+                    minStartTicks = snapshot[i].StartStopwatchTicks;
                 }
-
-                _epochOriginTicks = originTicks;
             }
+
+            if (_epochOriginTicks is null || minStartTicks < _epochOriginTicks)
+            {
+                _epochOriginTicks = minStartTicks;
+            }
+
+            originTicks = _epochOriginTicks.Value;
         }
         else
         {
@@ -1013,9 +1011,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
         if (activeRange is { } range)
         {
             filteredEntries = new List<RecordedEventEntry>(timelineEntries.Count);
-            for (var i = 0; i < timelineEntries.Count; i++)
+            foreach (var entry in timelineEntries)
             {
-                var entry = timelineEntries[i];
                 if (range.Contains(entry.StartStopwatchTicks, entry.EndStopwatchTicks))
                 {
                     filteredEntries.Add(entry);
@@ -1031,6 +1028,12 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
         TimelineDomainStartTicks = domainStart;
         TimelineDomainEndTicks = domainEnd;
+        if (ViewportRange is { } currentViewport &&
+            (domainEnd <= domainStart || ClampViewportRange(currentViewport) is null))
+        {
+            ViewportRange = null;
+        }
+
         TimelineMarkers = markers;
 
         SyncFilteredEventsIncremental(filteredEntries, originTicks);
@@ -1059,9 +1062,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
         if (activeRange is { } range)
         {
             filteredEntries = new List<RecordedEventEntry>(timelineEntries.Count);
-            for (var i = 0; i < timelineEntries.Count; i++)
+            foreach (var entry in timelineEntries)
             {
-                var entry = timelineEntries[i];
                 if (range.Contains(entry.StartStopwatchTicks, entry.EndStopwatchTicks))
                 {
                     filteredEntries.Add(entry);
@@ -1086,10 +1088,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
         UpdateTelemetrySummary();
     }
 
-    private void SyncFilteredEventsIncremental(IReadOnlyList<RecordedEventEntry> filteredEntries, long originTicks)
+    private void SyncFilteredEventsIncremental(List<RecordedEventEntry> filteredEntries, long originTicks)
     {
-        const int MaxIncrementalEvictions = 64;
-
         var previousSelectedId = SelectedEvent?.SequenceId;
         var forceRebuild = _filterVersion != _lastFilterVersion || _lastOriginTicks != originTicks;
         _lastFilterVersion = _filterVersion;
@@ -1106,88 +1106,13 @@ internal sealed class EventsViewModel : ActivatableViewModel
             return;
         }
 
-        var canSyncIncrementally = IsDefaultSort && !forceRebuild && FilteredEvents.Count > 0;
-        if (canSyncIncrementally)
+        if (IsDefaultSort && !forceRebuild && FilteredEvents.Count > 0 &&
+            TrySyncFilteredEventsIncremental(filteredEntries, originTicks, previousSelectedId))
         {
-            var firstIncomingId = filteredEntries[0].SequenceId;
-            // Causal ordering (StartStopwatchTicks) can place a higher SequenceId before a lower one,
-            // so search for an exact match within the head-eviction window rather than comparing IDs monotonically.
-            var maxSearch = Math.Min(MaxIncrementalEvictions, FilteredEvents.Count - 1);
-            var removeCount = -1;
-            for (var i = 0; i <= maxSearch; i++)
-            {
-                if (FilteredEvents[i].SequenceId == firstIncomingId)
-                {
-                    removeCount = i;
-                    break;
-                }
-            }
-
-            if (removeCount < 0)
-            {
-                canSyncIncrementally = false;
-            }
-            else
-            {
-                // Remove evicted head items.
-                for (var i = 0; i < removeCount; i++)
-                {
-                    FilteredEvents.RemoveAt(0);
-                }
-
-                // Verify remaining prefix aligns; refresh coalesced tail in place and append only new entries.
-                if (FilteredEvents.Count > filteredEntries.Count)
-                {
-                    canSyncIncrementally = false;
-                }
-                else
-                {
-                    var existingCount = FilteredEvents.Count;
-                    for (var i = 0; i < existingCount; i++)
-                    {
-                        if (FilteredEvents[i].SequenceId != filteredEntries[i].SequenceId)
-                        {
-                            canSyncIncrementally = false;
-                            break;
-                        }
-                    }
-
-                    if (canSyncIncrementally)
-                    {
-                        if ((removeCount & 1) == 1)
-                        {
-                            for (var i = 0; i < existingCount; i++)
-                            {
-                                FilteredEvents[i].IsAlternateRow = (i & 1) == 1;
-                            }
-                        }
-
-                        if (existingCount > 0)
-                        {
-                            var tailRow = FilteredEvents[existingCount - 1];
-                            tailRow.RefreshFromEntry();
-                            if (ReferenceEquals(SelectedEvent, tailRow))
-                            {
-                                Waterfall.SetEntry(tailRow.Entry);
-                            }
-                        }
-
-                        for (var i = existingCount; i < filteredEntries.Count; i++)
-                        {
-                            var row = new RecordedEventRowViewModel(filteredEntries[i], originTicks)
-                            {
-                                IsAlternateRow = (i & 1) == 1,
-                            };
-                            FilteredEvents.Add(row);
-                        }
-
-                        _lastOriginTicks = originTicks;
-                        EnsureSelectionValid(previousSelectedId);
-                        return;
-                    }
-                }
-            }
+            return;
         }
+
+        _coalescedSequenceIds.Clear();
 
         // Full rebuild path (initial load, filter change, origin shift, or large ring jump).
         FilteredEvents.Clear();
@@ -1222,6 +1147,104 @@ internal sealed class EventsViewModel : ActivatableViewModel
         }
     }
 
+    private bool TrySyncFilteredEventsIncremental(
+        List<RecordedEventEntry> filteredEntries,
+        long originTicks,
+        long? previousSelectedId)
+    {
+        const int MaxIncrementalEvictions = 64;
+
+        var firstIncomingId = filteredEntries[0].SequenceId;
+        // Causal ordering (StartStopwatchTicks) can place a higher SequenceId before a lower one,
+        // so search for an exact match within the head-eviction window rather than comparing IDs monotonically.
+        var maxSearch = Math.Min(MaxIncrementalEvictions, FilteredEvents.Count - 1);
+        var removeCount = -1;
+        for (var i = 0; i <= maxSearch; i++)
+        {
+            if (FilteredEvents[i].SequenceId == firstIncomingId)
+            {
+                removeCount = i;
+                break;
+            }
+        }
+
+        if (removeCount < 0)
+        {
+            return false;
+        }
+
+        var remainingCount = FilteredEvents.Count - removeCount;
+        if (remainingCount > filteredEntries.Count)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < remainingCount; i++)
+        {
+            if (FilteredEvents[removeCount + i].SequenceId != filteredEntries[i].SequenceId)
+            {
+                return false;
+            }
+        }
+
+        for (var i = 0; i < removeCount; i++)
+        {
+            FilteredEvents.RemoveAt(0);
+        }
+
+        var existingCount = FilteredEvents.Count;
+        if ((removeCount & 1) == 1)
+        {
+            for (var i = 0; i < existingCount; i++)
+            {
+                FilteredEvents[i].IsAlternateRow = (i & 1) == 1;
+            }
+        }
+
+        if (existingCount > 0)
+        {
+            var tailRow = FilteredEvents[existingCount - 1];
+            tailRow.RefreshFromEntry();
+            if (ReferenceEquals(SelectedEvent, tailRow))
+            {
+                Waterfall.SetEntry(tailRow.Entry);
+            }
+
+            if (_coalescedSequenceIds.Count > 0)
+            {
+                for (var i = 0; i < existingCount - 1; i++)
+                {
+                    var row = FilteredEvents[i];
+                    if (!_coalescedSequenceIds.Contains(row.SequenceId))
+                    {
+                        continue;
+                    }
+
+                    row.RefreshFromEntry();
+                    if (ReferenceEquals(SelectedEvent, row))
+                    {
+                        Waterfall.SetEntry(row.Entry);
+                    }
+                }
+            }
+        }
+
+        _coalescedSequenceIds.Clear();
+
+        for (var i = existingCount; i < filteredEntries.Count; i++)
+        {
+            var row = new RecordedEventRowViewModel(filteredEntries[i], originTicks)
+            {
+                IsAlternateRow = (i & 1) == 1,
+            };
+            FilteredEvents.Add(row);
+        }
+
+        _lastOriginTicks = originTicks;
+        EnsureSelectionValid(previousSelectedId);
+        return true;
+    }
+
     private void ClearSelectionIfNeeded()
     {
         if (SelectedEvent is null && SelectedTimelineMarkerTag is null)
@@ -1254,11 +1277,11 @@ internal sealed class EventsViewModel : ActivatableViewModel
         }
 
         RecordedEventRowViewModel? match = null;
-        for (var i = 0; i < FilteredEvents.Count; i++)
+        foreach (var row in FilteredEvents)
         {
-            if (FilteredEvents[i].SequenceId == targetId)
+            if (row.SequenceId == targetId)
             {
-                match = FilteredEvents[i];
+                match = row;
                 break;
             }
         }
@@ -1277,7 +1300,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     protected override void OnActivated(CompositeDisposable activeDisposables)
     {
-        activeDisposables.Add(new ActionDisposable(_refreshTimer.Stop));
+        activeDisposables.Add(Disposable.Create(_refreshTimer.Stop));
         _session.EventRecorder.SyncRegisteredEvents();
         RefreshNow();
     }
@@ -1358,9 +1381,9 @@ internal sealed class EventsViewModel : ActivatableViewModel
             return true;
         }
 
-        for (var i = 0; i < entry.Hops.Count; i++)
+        foreach (var hop in entry.Hops)
         {
-            if (ReferenceEquals(entry.Hops[i].Target, target))
+            if (ReferenceEquals(hop.Target, target))
             {
                 return true;
             }
@@ -1724,6 +1747,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             _epochOriginTicks = null;
             _cachedTimelineEntries = null;
             _cachedTimelineMarkers = null;
+            _coalescedSequenceIds.Clear();
             using (BeginFilterBatch(forceRefresh: true))
             {
                 SelectedTimeRange = null;
@@ -1731,6 +1755,11 @@ internal sealed class EventsViewModel : ActivatableViewModel
             }
 
             return;
+        }
+
+        if (kind == EventRecorderChangeKind.Coalesced && entry is not null)
+        {
+            _coalescedSequenceIds.Add(entry.SequenceId);
         }
 
         if (kind == EventRecorderChangeKind.StateChanged)

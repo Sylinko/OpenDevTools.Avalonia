@@ -246,7 +246,7 @@ internal static class EventPayloadFormatter
         var builder = new StringBuilder(Math.Min(text.Text.Length, MaxTextLength) + 4);
         builder.Append('"');
         var truncated = false;
-        for (var i = 0; i < text.Text.Length; i++)
+        foreach (var ch in text.Text)
         {
             if (builder.Length - 1 >= MaxTextLength)
             {
@@ -254,7 +254,6 @@ internal static class EventPayloadFormatter
                 break;
             }
 
-            var ch = text.Text[i];
             switch (ch)
             {
                 case '\r':
@@ -270,7 +269,7 @@ internal static class EventPayloadFormatter
                     builder.Append("\\\"");
                     break;
                 case '\\':
-                    builder.Append("\\\\");
+                    builder.Append(@"\\");
                     break;
                 default:
                     if (char.IsControl(ch))
@@ -406,7 +405,17 @@ internal static class EventPayloadFormatter
             return default;
         }
 
-        var formatter = FallbackCache.GetOrAdd(type, BuildFallbackFormatter);
+        Func<RoutedEventArgs, string?> formatter;
+        try
+        {
+            formatter = FallbackCache.GetOrAdd(type, BuildFallbackFormatter);
+        }
+        catch
+        {
+            FallbackCache[type] = static _ => null;
+            return default;
+        }
+
         string? summary;
         try
         {
@@ -451,7 +460,7 @@ internal static class EventPayloadFormatter
                     return null;
                 }
 
-                return Truncate(SanitizeText(raw), MaxFallbackLength);
+                return SanitizeAndTruncate(raw, MaxFallbackLength);
             };
         }
 
@@ -459,7 +468,8 @@ internal static class EventPayloadFormatter
         var properties = CollectSafeScalarProperties(type);
         if (properties.Length > 0)
         {
-            return args => FormatScalarProperties(args, properties);
+            var disabledProperties = new bool[properties.Length];
+            return args => FormatScalarProperties(args, properties, disabledProperties);
         }
 
         return static _ => null;
@@ -525,6 +535,7 @@ internal static class EventPayloadFormatter
         }
 
         var compiledParts = parts.ToArray();
+        var disabledParts = new bool[compiledParts.Length];
         formatter = args =>
         {
             var builder = new StringBuilder(48);
@@ -537,14 +548,22 @@ internal static class EventPayloadFormatter
                 }
                 else if (part.Getter is not null)
                 {
-                    try
-                    {
-                        var val = part.Getter(args);
-                        builder.Append(FormatDebuggerValue(val, part.NoQuotes, part.UseHex));
-                    }
-                    catch
+                    if (disabledParts[p])
                     {
                         builder.Append('?');
+                    }
+                    else
+                    {
+                        try
+                        {
+                            var val = part.Getter(args);
+                            builder.Append(FormatDebuggerValue(val, part.NoQuotes, part.UseHex));
+                        }
+                        catch
+                        {
+                            disabledParts[p] = true;
+                            builder.Append('?');
+                        }
                     }
                 }
 
@@ -554,8 +573,8 @@ internal static class EventPayloadFormatter
                 }
             }
 
-            var result = SanitizeText(builder.ToString());
-            return string.IsNullOrWhiteSpace(result) ? null : Truncate(result, MaxFallbackLength);
+            var raw = builder.ToString();
+            return string.IsNullOrWhiteSpace(raw) ? null : SanitizeAndTruncate(raw, MaxFallbackLength);
         };
 
         return true;
@@ -691,7 +710,7 @@ internal static class EventPayloadFormatter
             if (isMethodCall)
             {
                 var method = FindInstanceMethod(currentType, memberName);
-                if (method is null || method.ReturnType == typeof(void))
+                if (method is null || method.ReturnType == typeof(void) || method.ReturnType.IsByRefLike || method.ReturnType.IsByRef)
                 {
                     return false;
                 }
@@ -704,7 +723,12 @@ internal static class EventPayloadFormatter
             var property = FindInstanceProperty(currentType, memberName);
             if (property is not null)
             {
-                accessors[i] = target => property.GetValue(target);
+                if (property.PropertyType.IsByRefLike || property.PropertyType.IsByRef)
+                {
+                    return false;
+                }
+
+                accessors[i] = property.GetValue;
                 currentType = property.PropertyType;
                 continue;
             }
@@ -712,7 +736,12 @@ internal static class EventPayloadFormatter
             var field = FindInstanceField(currentType, memberName);
             if (field is not null)
             {
-                accessors[i] = target => field.GetValue(target);
+                if (field.FieldType.IsByRefLike || field.FieldType.IsByRef)
+                {
+                    return false;
+                }
+
+                accessors[i] = field.GetValue;
                 currentType = field.FieldType;
                 continue;
             }
@@ -722,15 +751,15 @@ internal static class EventPayloadFormatter
 
         getter = target =>
         {
-            object? current = target;
-            for (var i = 0; i < accessors.Length; i++)
+            var current = (object?)target;
+            foreach (var accessor in accessors)
             {
                 if (current is null)
                 {
                     return null;
                 }
 
-                current = accessors[i](current);
+                current = accessor(current);
             }
 
             return current;
@@ -763,10 +792,15 @@ internal static class EventPayloadFormatter
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
         for (var current = type; current is not null; current = current.BaseType)
         {
-            var prop = current.GetProperty(name, flags);
-            if (prop is not null && prop.CanRead && prop.GetIndexParameters().Length == 0)
+            var props = current.GetProperties(flags);
+            foreach (var prop in props)
             {
-                return prop;
+                if (string.Equals(prop.Name, name, StringComparison.Ordinal) &&
+                    prop.CanRead &&
+                    prop.GetIndexParameters().Length == 0)
+                {
+                    return prop;
+                }
             }
         }
 
@@ -812,9 +846,8 @@ internal static class EventPayloadFormatter
         for (var current = type; current is not null && current != typeof(RoutedEventArgs) && current != typeof(EventArgs) && current != typeof(object); current = current.BaseType)
         {
             var props = current.GetProperties(flags);
-            for (var i = 0; i < props.Length; i++)
+            foreach (var prop in props)
             {
-                var prop = props[i];
                 if (!prop.CanRead || prop.GetMethod?.IsPublic != true || prop.GetIndexParameters().Length > 0)
                 {
                     continue;
@@ -838,13 +871,18 @@ internal static class EventPayloadFormatter
         return unwrapped.IsEnum || SafeScalarTypes.Contains(unwrapped);
     }
 
-    private static string? FormatScalarProperties(RoutedEventArgs args, PropertyInfo[] properties)
+    private static string? FormatScalarProperties(RoutedEventArgs args, PropertyInfo[] properties, bool[] disabledProperties)
     {
         var builder = new StringBuilder();
         var written = 0;
 
         for (var i = 0; i < properties.Length && written < MaxScalarProperties; i++)
         {
+            if (disabledProperties[i])
+            {
+                continue;
+            }
+
             var prop = properties[i];
             object? value;
             try
@@ -853,6 +891,7 @@ internal static class EventPayloadFormatter
             }
             catch
             {
+                disabledProperties[i] = true;
                 continue;
             }
 
@@ -877,7 +916,7 @@ internal static class EventPayloadFormatter
             }
         }
 
-        return written == 0 ? null : Truncate(SanitizeText(builder.ToString()), MaxFallbackLength);
+        return written == 0 ? null : SanitizeAndTruncate(builder.ToString(), MaxFallbackLength);
     }
 
     private static string FormatDebuggerValue(object? value, bool noQuotes, bool useHex)
@@ -889,7 +928,7 @@ internal static class EventPayloadFormatter
 
         if (value is string text)
         {
-            var sanitized = SanitizeText(text);
+            var sanitized = SanitizeAndTruncate(text, MaxFallbackLength);
             return noQuotes ? sanitized : $"\"{sanitized}\"";
         }
 
@@ -934,7 +973,7 @@ internal static class EventPayloadFormatter
     {
         return value switch
         {
-            string s => $"\"{Truncate(SanitizeText(s), 20)}\"",
+            string s => $"\"{SanitizeAndTruncate(s, 20)}\"",
             char c => $"'{FormatControlChar(c)}'",
             bool b => b ? "True" : "False",
             Size size => FormatSize(size),
@@ -946,43 +985,129 @@ internal static class EventPayloadFormatter
         };
     }
 
-    private static string SanitizeText(string text)
+    private static string SanitizeAndTruncate(string text, int maxLength)
     {
-        if (string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(text) || maxLength <= 0)
         {
             return string.Empty;
         }
 
-        var builder = new StringBuilder(text.Length);
+        var needsSanitize = false;
+        if (text.Length <= maxLength)
+        {
+            foreach (var ch in text)
+            {
+                if (ch is '\r' or '\n' or '\t' || char.IsControl(ch))
+                {
+                    needsSanitize = true;
+                    break;
+                }
+            }
+
+            if (!needsSanitize)
+            {
+                return text;
+            }
+        }
+
+        var limit = Math.Max(0, maxLength - 1);
+        var builder = new StringBuilder(Math.Min(text.Length, maxLength) + 4);
+        var truncated = false;
+
         for (var i = 0; i < text.Length; i++)
         {
             var ch = text[i];
+            if (builder.Length >= maxLength)
+            {
+                truncated = true;
+                break;
+            }
+
             switch (ch)
             {
                 case '\r':
+                    if (builder.Length + 2 > maxLength)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
                     builder.Append("\\r");
                     break;
                 case '\n':
+                    if (builder.Length + 2 > maxLength)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
                     builder.Append("\\n");
                     break;
                 case '\t':
+                    if (builder.Length + 2 > maxLength)
+                    {
+                        truncated = true;
+                        break;
+                    }
+
                     builder.Append("\\t");
                     break;
                 default:
                     if (char.IsControl(ch))
                     {
+                        if (builder.Length + 6 > maxLength)
+                        {
+                            truncated = true;
+                            break;
+                        }
+
                         builder.Append("\\u");
                         builder.Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
                     }
                     else
                     {
-                        builder.Append(ch);
+                        if (char.IsHighSurrogate(ch) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                        {
+                            if (builder.Length + 2 > maxLength)
+                            {
+                                truncated = true;
+                                break;
+                            }
+
+                            builder.Append(ch);
+                            builder.Append(text[++i]);
+                        }
+                        else
+                        {
+                            builder.Append(ch);
+                        }
                     }
 
                     break;
             }
+
+            if (truncated)
+            {
+                break;
+            }
         }
 
+        if (!truncated)
+        {
+            return builder.ToString();
+        }
+
+        while (builder.Length > limit && builder.Length > 0)
+        {
+            builder.Length--;
+        }
+
+        if (builder.Length > 0 && char.IsHighSurrogate(builder[^1]))
+        {
+            builder.Length--;
+        }
+
+        builder.Append('…');
         return builder.ToString();
     }
 
@@ -996,11 +1121,6 @@ internal static class EventPayloadFormatter
             _ when char.IsControl(ch) => $"\\u{(int)ch:x4}",
             _ => ch.ToString(),
         };
-    }
-
-    private static string Truncate(string text, int maxLength)
-    {
-        return text.Length <= maxLength ? text : string.Concat(text.AsSpan(0, Math.Max(0, maxLength - 1)), "…");
     }
 
     private static void AppendDeltaVector(StringBuilder parts, string label, Vector delta)
