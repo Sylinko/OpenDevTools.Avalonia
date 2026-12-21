@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -22,6 +23,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     private static readonly TimeSpan SaveDebounceDelay = TimeSpan.FromMilliseconds(300);
 
     private readonly DevToolsOptions _options;
+    private readonly string? _fallbackWarning;
     private readonly object _saveLock = new();
     private readonly object _writeLock = new();
     private Timer? _saveTimer;
@@ -30,7 +32,6 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     private long _editVersion;
     private bool _hasPendingSave;
     private bool _isDisposed;
-    private string? _fallbackWarning;
 
     public DevToolsSettingsService(DevToolsOptions options)
     {
@@ -623,7 +624,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         double defaultValue,
         double min,
         double max,
-        [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+        [CallerMemberName] string? propertyName = null)
     {
         var clamped = Math.Clamp(double.IsFinite(value) ? value : defaultValue, min, max);
         if (Math.Abs(backingField - clamped) < 0.01)
@@ -636,7 +637,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         MarkSettingChanged();
     }
 
-    private void SetSetting<T>(ref T backingField, T value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+    private void SetSetting<T>(ref T backingField, T value, [CallerMemberName] string? propertyName = null)
     {
         if (SetProperty(ref backingField, value, propertyName))
         {

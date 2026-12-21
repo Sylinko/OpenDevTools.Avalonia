@@ -58,7 +58,7 @@ internal partial class PropertyAddressBar : DevUserControl<PropertiesExplorerVie
             return;
         }
 
-        if (e.Source is Visual source && source is not Button && source.DataContext is not PropertiesExplorerViewModel.AddressBreadcrumbSegment)
+        if (e.Source is Visual { DataContext: not PropertiesExplorerViewModel.AddressBreadcrumbSegment } and not Button)
         {
             // Only enter edit mode when clicking empty area inside the address bar box.
             if (e.Source is Border or Panel or ScrollViewer or ItemsControl)

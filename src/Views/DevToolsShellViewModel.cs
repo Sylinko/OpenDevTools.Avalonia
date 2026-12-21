@@ -54,7 +54,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         ];
 
         _session.ChangeLedger.EntriesChanged += OnChangeLedgerEntriesChanged;
-        _subscriptions.Add(new ActionDisposable(() => _session.ChangeLedger.EntriesChanged -= OnChangeLedgerEntriesChanged));
+        _subscriptions.Add(Disposable.Create(() => _session.ChangeLedger.EntriesChanged -= OnChangeLedgerEntriesChanged));
 
         SpeedPresets =
         [
@@ -99,8 +99,8 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         Clock.PropertyChanged += OnClockPropertyChanged;
         Window.ActualThemeVariantChanged += OnWindowActualThemeChanged;
 
-        _subscriptions.Add(new ActionDisposable(() => Clock.PropertyChanged -= OnClockPropertyChanged));
-        _subscriptions.Add(new ActionDisposable(() => Window.ActualThemeVariantChanged -= OnWindowActualThemeChanged));
+        _subscriptions.Add(Disposable.Create(() => Clock.PropertyChanged -= OnClockPropertyChanged));
+        _subscriptions.Add(Disposable.Create(() => Window.ActualThemeVariantChanged -= OnWindowActualThemeChanged));
         _subscriptions.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
 
         ApplyThemePreference();

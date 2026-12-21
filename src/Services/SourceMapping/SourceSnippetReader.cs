@@ -287,7 +287,6 @@ internal sealed class SourceSnippetReader
                     if (commentEnd < 0)
                     {
                         builder.Append(lineSpan[col..]);
-                        col = lineSpan.Length;
                         break;
                     }
 

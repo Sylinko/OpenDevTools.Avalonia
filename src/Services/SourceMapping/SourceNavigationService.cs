@@ -338,6 +338,10 @@ internal sealed class SourceNavigationService : ISourceNavigationService
 
                 break;
             }
+            case ExternalEditorKind.AutoDetect:
+            case ExternalEditorKind.SystemDefault:
+            default:
+                break;
         }
 
         return new ExternalEditorLaunchSpec(file, string.Empty, UseShellExecute: true, "System Default");
@@ -366,7 +370,7 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             FileName = spec.FileName,
             UseShellExecute = spec.UseShellExecute,
         };
-        if (spec.ArgumentList is { Count: > 0 } argList && !spec.UseShellExecute)
+        if (spec is { ArgumentList: { Count: > 0 } argList, UseShellExecute: false })
         {
             foreach (var arg in argList)
             {
@@ -389,9 +393,9 @@ internal sealed class SourceNavigationService : ISourceNavigationService
 
     private static bool ContainsControlCharacters(string value)
     {
-        for (var i = 0; i < value.Length; i++)
+        foreach (var ch in value)
         {
-            if (value[i] is '\r' or '\n' or '\0')
+            if (ch is '\r' or '\n' or '\0')
             {
                 return true;
             }
@@ -492,7 +496,7 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         return null;
     }
 
-    private static IReadOnlyList<string> GetAncestorProcessNames()
+    private static List<string> GetAncestorProcessNames()
     {
         try
         {

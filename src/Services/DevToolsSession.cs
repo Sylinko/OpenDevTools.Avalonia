@@ -61,11 +61,11 @@ internal sealed class DevToolsSession : IDisposable
             if (Application.ApplicationLifetime is IControlledApplicationLifetime controlled)
             {
                 controlled.Exit += OnApplicationExit;
-                _disposables.Add(new ActionDisposable(() => controlled.Exit -= OnApplicationExit));
+                _disposables.Add(Disposable.Create(() => controlled.Exit -= OnApplicationExit));
             }
 
             PickerService.ScreenshotRequested += OnScreenshotRequested;
-            _disposables.Add(new ActionDisposable(() => PickerService.ScreenshotRequested -= OnScreenshotRequested));
+            _disposables.Add(Disposable.Create(() => PickerService.ScreenshotRequested -= OnScreenshotRequested));
         }
         catch
         {
@@ -175,7 +175,9 @@ internal sealed class DevToolsSession : IDisposable
         }
 
         _isDisposed = true;
+        // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
         EventRecorder?.SetDevToolsWindowOpen(false);
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (PickerService is not null)
         {
             PickerService.IsHotKeysActive = false;

@@ -94,7 +94,7 @@ public class ClockIsolationTests
         public IDisposable Subscribe(IObserver<TimeSpan> observer)
         {
             _observers.Add(observer);
-            return new ActionDisposable(() => _observers.Remove(observer));
+            return Disposable.Create(() => _observers.Remove(observer));
         }
 
         public void Pulse(TimeSpan time)

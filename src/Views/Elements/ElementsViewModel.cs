@@ -50,7 +50,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
         TreeFilter = new FilterMatcher();
         TreeFilter.FilterChanged += OnTreeFilterChanged;
-        LifetimeDisposables.Add(new ActionDisposable(() => TreeFilter.FilterChanged -= OnTreeFilterChanged));
+        LifetimeDisposables.Add(Disposable.Create(() => TreeFilter.FilterChanged -= OnTreeFilterChanged));
 
         SelectTreeModeCommand = new RelayCommand<ElementsTreeMode>(SetTreeMode);
         SelectDetailsTabCommand = new RelayCommand<ElementsDetailsTab>(tab => SelectedDetailsTab = tab);
@@ -68,8 +68,8 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
         _session.PickerService.VisualSelected += OnPickerVisualSelected;
         _session.PickerService.ValueFramesFreezeRequested += OnValueFramesFreezeRequested;
-        LifetimeDisposables.Add(new ActionDisposable(() => _session.PickerService.VisualSelected -= OnPickerVisualSelected));
-        LifetimeDisposables.Add(new ActionDisposable(() => _session.PickerService.ValueFramesFreezeRequested -= OnValueFramesFreezeRequested));
+        LifetimeDisposables.Add(Disposable.Create(() => _session.PickerService.VisualSelected -= OnPickerVisualSelected));
+        LifetimeDisposables.Add(Disposable.Create(() => _session.PickerService.ValueFramesFreezeRequested -= OnValueFramesFreezeRequested));
         LifetimeDisposables.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
 
         RebuildTree();

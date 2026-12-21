@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 
 namespace OpenDevTools.Avalonia.Common;
@@ -24,6 +25,7 @@ internal sealed class FilterMatcher : ObservableObject
     private Regex? _compiledRegex;
     private bool _hasRegexError;
 
+    [AllowNull]
     public string FilterText
     {
         get => _filterText;
@@ -111,7 +113,7 @@ internal sealed class FilterMatcher : ObservableObject
 
     public void ApplyState(FilterMatcherState state, bool notify = true)
     {
-        var normalizedText = state.FilterText ?? string.Empty;
+        var normalizedText = state.FilterText;
         var textChanged = !string.Equals(_filterText, normalizedText, StringComparison.Ordinal);
         var caseChanged = _useCaseSensitive != state.UseCaseSensitive;
         var wholeWordChanged = _useWholeWord != state.UseWholeWord;

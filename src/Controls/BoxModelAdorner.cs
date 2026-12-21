@@ -3,8 +3,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Controls;
 

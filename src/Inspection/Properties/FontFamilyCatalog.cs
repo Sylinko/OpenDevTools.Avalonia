@@ -219,17 +219,25 @@ internal sealed class FontFamilyCatalog
         public static Metadata Unavailable { get; } = new(false, null, []);
     }
 
-    internal abstract class Item
+    internal abstract class Item(
+        FontFamilyCatalog? catalog,
+        string fontFamilyName,
+        FontFamily fontFamily,
+        string displayName,
+        bool isMissing = false,
+        bool isCustom = false,
+        bool canPreview = true
+    )
     {
-        public string FontFamilyName { get; }
+        public string FontFamilyName { get; } = fontFamilyName.Trim();
 
-        public FontFamily FontFamily { get; }
+        public FontFamily FontFamily { get; } = fontFamily;
 
-        public string DisplayName { get; }
+        public string DisplayName { get; } = displayName.Trim();
 
-        public bool IsMissing { get; }
+        public bool IsMissing { get; } = isMissing;
 
-        public bool IsCustom { get; }
+        public bool IsCustom { get; } = isCustom;
 
         public FontFamily PreviewFontFamily
         {
@@ -276,36 +284,10 @@ internal sealed class FontFamilyCatalog
             }
         }
 
-        private readonly FontFamilyCatalog? _catalog;
-        private string[] _normalizedSearchNames;
-        private FontFamily _previewFontFamily;
+        private string[] _normalizedSearchNames = NormalizeNames([fontFamilyName, displayName]);
+        private FontFamily _previewFontFamily = isMissing || (isCustom && !canPreview) ? FontFamily.Default : fontFamily;
         private string? _typographicFamilyName;
-        private MetadataState _metadataState;
-
-        protected Item(
-            FontFamilyCatalog? catalog,
-            string fontFamilyName,
-            FontFamily fontFamily,
-            string displayName,
-            bool isMissing = false,
-            bool isCustom = false,
-            bool canPreview = true)
-        {
-            _catalog = catalog;
-            FontFamilyName = fontFamilyName.Trim();
-            FontFamily = fontFamily;
-            DisplayName = displayName.Trim();
-            IsMissing = isMissing;
-            IsCustom = isCustom;
-            _previewFontFamily = isMissing || (isCustom && !canPreview) ? FontFamily.Default : fontFamily;
-
-            _normalizedSearchNames = NormalizeNames([fontFamilyName, displayName]);
-            _metadataState = isMissing || (isCustom && !canPreview)
-                ? MetadataState.Failed
-                : isCustom
-                    ? MetadataState.Loaded
-                    : MetadataState.NotLoaded;
-        }
+        private MetadataState _metadataState = isMissing || (isCustom && !canPreview) ? MetadataState.Failed : isCustom ? MetadataState.Loaded : MetadataState.NotLoaded;
 
         public bool Matches(string normalizedQuery)
         {
@@ -340,9 +322,7 @@ internal sealed class FontFamilyCatalog
                 normalizedSearchNames.Add(normalizedName);
             }
 
-            _typographicFamilyName = string.IsNullOrWhiteSpace(metadata.TypographicFamilyName)
-                ? null
-                : metadata.TypographicFamilyName.Trim();
+            _typographicFamilyName = string.IsNullOrWhiteSpace(metadata.TypographicFamilyName) ? null : metadata.TypographicFamilyName.Trim();
             _normalizedSearchNames = normalizedSearchNames.ToArray();
             _metadataState = MetadataState.Loaded;
         }
@@ -353,7 +333,7 @@ internal sealed class FontFamilyCatalog
             _metadataState = MetadataState.Failed;
         }
 
-        private void EnsureMetadata() => _catalog?.EnsureMetadata(this);
+        private void EnsureMetadata() => catalog?.EnsureMetadata(this);
     }
 
     private sealed class CatalogItem(

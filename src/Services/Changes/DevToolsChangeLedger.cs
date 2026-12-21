@@ -4,17 +4,12 @@ using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Services.Changes;
 
-internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutationRecorder
+internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : ObservableObject, IPropertyMutationRecorder
 {
-    private readonly ISourceLocator _sourceLocator;
+    private readonly ISourceLocator _sourceLocator = sourceLocator ?? throw new ArgumentNullException(nameof(sourceLocator));
     private readonly object _sync = new();
     private readonly List<ChangeEntry> _entries = [];
     private int _revertDepth;
-
-    public DevToolsChangeLedger(ISourceLocator sourceLocator)
-    {
-        _sourceLocator = sourceLocator ?? throw new ArgumentNullException(nameof(sourceLocator));
-    }
 
     public IReadOnlyList<ChangeEntry> Entries
     {
@@ -36,7 +31,7 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
                 var count = 0;
                 foreach (var entry in _entries)
                 {
-                    if (entry.IsPending && entry.IsTargetAlive)
+                    if (entry is { IsPending: true, IsTargetAlive: true })
                     {
                         count++;
                     }
@@ -563,17 +558,12 @@ internal sealed class DevToolsChangeLedger : ObservableObject, IPropertyMutation
     {
         if (isStyleClass)
         {
-            if (record.MutationKind == PropertyMutationKind.StyleClassAdd && record.OldValue is true)
+            return record switch
             {
-                return true;
-            }
-
-            if (record.MutationKind == PropertyMutationKind.StyleClassRemove && record.OldValue is false)
-            {
-                return true;
-            }
-
-            return false;
+                { MutationKind: PropertyMutationKind.StyleClassAdd, OldValue: true } or
+                { MutationKind: PropertyMutationKind.StyleClassRemove, OldValue: false } => true,
+                _ => false
+            };
         }
 
         if (record.MutationKind == PropertyMutationKind.ClearValue)

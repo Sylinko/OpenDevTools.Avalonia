@@ -50,12 +50,12 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         if (AvaloniaInternals.GetKeyboardDevice() is { } keyboard)
         {
             keyboard.PropertyChanged += OnKeyboardPropertyChanged;
-            _subscriptions.Add(new ActionDisposable(() => keyboard.PropertyChanged -= OnKeyboardPropertyChanged));
+            _subscriptions.Add(Disposable.Create(() => keyboard.PropertyChanged -= OnKeyboardPropertyChanged));
             UpdateFocusedElement();
         }
 
         _rootRegistry.RootsChanged += OnRootsChanged;
-        _subscriptions.Add(new ActionDisposable(() => _rootRegistry.RootsChanged -= OnRootsChanged));
+        _subscriptions.Add(Disposable.Create(() => _rootRegistry.RootsChanged -= OnRootsChanged));
     }
 
     public bool IsHotKeysActive

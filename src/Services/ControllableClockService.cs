@@ -116,13 +116,13 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
 
         if (_isDisposed)
         {
-            return ActionDisposable.Empty;
+            return Disposable.Empty;
         }
 
         _observers.Add(observer);
         EnsureSubscribedToRealClock();
 
-        return new ActionDisposable(() =>
+        return Disposable.Create(() =>
         {
             _observers.Remove(observer);
             if (_observers.Count == 0)

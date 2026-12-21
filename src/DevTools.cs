@@ -25,7 +25,7 @@ public static class DevTools
 
         if (Design.IsDesignMode)
         {
-            return ActionDisposable.Empty;
+            return Disposable.Empty;
         }
 
         Dispatcher.UIThread.VerifyAccess();

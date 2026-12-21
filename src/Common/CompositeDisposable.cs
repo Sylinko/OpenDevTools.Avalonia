@@ -26,9 +26,9 @@ internal sealed class CompositeDisposable : IDisposable
         }
     }
 
-    public void Add(Action onDispose)
+    public void Add(Action dispose)
     {
-        Add(new ActionDisposable(onDispose));
+        Add(Disposable.Create(dispose));
     }
 
     public void SubscribePropertyChanged(INotifyPropertyChanged source, PropertyChangedEventHandler handler)

@@ -15,16 +15,10 @@ internal sealed record ChangePromptOptions(
     bool IncludeSourceSnippet = true,
     bool IncludeOriginDetails = true);
 
-internal sealed class ChangeExportService
+internal sealed class ChangeExportService(IXamlValueSerializer serializer, SourceSnippetReader snippetReader)
 {
-    private readonly IXamlValueSerializer _serializer;
-    private readonly SourceSnippetReader _snippetReader;
-
-    public ChangeExportService(IXamlValueSerializer serializer, SourceSnippetReader snippetReader)
-    {
-        _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
-        _snippetReader = snippetReader ?? throw new ArgumentNullException(nameof(snippetReader));
-    }
+    private readonly IXamlValueSerializer _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
+    private readonly SourceSnippetReader _snippetReader = snippetReader ?? throw new ArgumentNullException(nameof(snippetReader));
 
     public IReadOnlyDictionary<Guid, ChangeConflictGroup> DetectConflicts(IReadOnlyList<ChangeEntry> entries)
     {
@@ -794,7 +788,7 @@ internal sealed class ChangeExportService
 
     private static string GetEffectivePropertyName(ChangeEntry entry)
     {
-        if (entry.IsAttached && entry.AvaloniaProperty is { } ap)
+        if (entry is { IsAttached: true, AvaloniaProperty: { } ap })
         {
             var dotIndex = entry.PropertyName.IndexOf('.');
             var baseName = dotIndex >= 0 ? entry.PropertyName[(dotIndex + 1)..] : entry.PropertyName;
@@ -806,7 +800,7 @@ internal sealed class ChangeExportService
 
     private static string GetUnprefixedPropertyName(ChangeEntry entry)
     {
-        if (entry.IsAttached && entry.AvaloniaProperty is not null)
+        if (entry is { IsAttached: true, AvaloniaProperty: not null })
         {
             var dotIndex = entry.PropertyName.IndexOf('.');
             return dotIndex >= 0 ? entry.PropertyName[(dotIndex + 1)..] : entry.PropertyName;

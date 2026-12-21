@@ -139,7 +139,7 @@ internal static class AvaloniaInternals
     {
         var listener = new ClassesChangedAdapter(onChanged);
         classes.AddListener(listener);
-        return new ActionDisposable(() => classes.RemoveListener(listener));
+        return Disposable.Create(() => classes.RemoveListener(listener));
     }
 
     public static IDisposable SubscribeCollectionChanged(
@@ -147,7 +147,7 @@ internal static class AvaloniaInternals
         NotifyCollectionChangedEventHandler handler)
     {
         source.CollectionChanged += handler;
-        return new ActionDisposable(() => source.CollectionChanged -= handler);
+        return Disposable.Create(() => source.CollectionChanged -= handler);
     }
 
     public static bool? HasInstanceEventHandler(Interactive target, RoutedEvent routedEvent)

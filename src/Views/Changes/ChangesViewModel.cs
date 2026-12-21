@@ -27,9 +27,6 @@ internal enum ChangesPreviewTab
 internal sealed class ChangeItemViewModel : ObservableObject
 {
     private readonly DevToolsChangeLedger _ledger;
-    private readonly ChangeExportService _exportService;
-    private readonly Action<string, string> _copyText;
-    private readonly Action<ChangeItemViewModel> _focusCallback;
     private readonly Action _selectionChangedCallback;
     private readonly Action<object> _locateElementCallback;
     private bool _isSyncingSelection;
@@ -49,9 +46,6 @@ internal sealed class ChangeItemViewModel : ObservableObject
         Entry = entry;
         ShowElementLabel = showElementLabel;
         _ledger = ledger;
-        _exportService = exportService;
-        _copyText = copyText;
-        _focusCallback = focusCallback;
         _selectionChangedCallback = selectionChangedCallback;
         _locateElementCallback = locateElementCallback;
 
@@ -80,9 +74,9 @@ internal sealed class ChangeItemViewModel : ObservableObject
         }
 
         ToggleDoneCommand = new RelayCommand(ToggleDone);
-        CopyXamlCommand = new RelayCommand(() => _copyText(_exportService.FormatEntryXaml(Entry), "Copied XAML"));
+        CopyXamlCommand = new RelayCommand(() => copyText(exportService.FormatEntryXaml(Entry), "Copied XAML"));
         RevertCommand = new RelayCommand(() => _ledger.Revert(Entry), () => CanRevert);
-        FocusCommand = new RelayCommand(() => _focusCallback(this));
+        FocusCommand = new RelayCommand(() => focusCallback(this));
         LocateElementCommand = new RelayCommand(LocateElement, () => CanLocateElement);
     }
 
@@ -339,8 +333,6 @@ internal sealed class ChangeGroupViewModel : ObservableObject
     private readonly ChangeExportService _exportService;
     private readonly ISourceNavigationService _sourceNavigator;
     private readonly Action<string, string> _copyText;
-    private readonly Action<ChangeGroupViewModel> _focusCallback;
-    private readonly Action<object> _locateElementCallback;
     private readonly Action<string, bool> _expandedChangedCallback;
     private readonly Action _selectionChangedCallback;
     private bool _isSyncingSelection;
@@ -377,11 +369,9 @@ internal sealed class ChangeGroupViewModel : ObservableObject
         _exportService = exportService;
         _sourceNavigator = sourceNavigator;
         _copyText = copyText;
-        _focusCallback = focusCallback;
-        _locateElementCallback = locateElementCallback;
         _expandedChangedCallback = expandedChangedCallback;
         _selectionChangedCallback = selectionChangedCallback;
-        Items = new ObservableCollection<ChangeItemViewModel>(items);
+        Items = [.. items];
 
         var rootRef = rootTarget is not null ? new WeakReference<object>(rootTarget) : null;
         CanLocateElement = rootRef is not null;
@@ -409,13 +399,13 @@ internal sealed class ChangeGroupViewModel : ObservableObject
         {
             if (rootRef is not null && rootRef.TryGetTarget(out var target))
             {
-                _locateElementCallback(target);
+                locateElementCallback(target);
             }
         }, () => CanLocateElement);
         MarkGroupDoneCommand = new RelayCommand(ToggleGroupDone);
         RevertGroupCommand = new RelayCommand(RevertGroup, () => CanRevertGroup);
         CopyGroupXamlCommand = new RelayCommand(CopyGroupXaml);
-        FocusGroupCommand = new RelayCommand(() => _focusCallback(this));
+        FocusGroupCommand = new RelayCommand(() => focusCallback(this));
     }
 
     public string Key { get; }
@@ -558,7 +548,7 @@ internal sealed class ChangeGroupViewModel : ObservableObject
         }
 
         var text = !string.IsNullOrEmpty(location.FilePath)
-            ? (location.LineNumber > 0 ? $"{location.FilePath}:{location.LineNumber}" : location.FilePath)
+            ? location.LineNumber > 0 ? $"{location.FilePath}:{location.LineNumber}" : location.FilePath
             : location.DisplayText;
         _copyText(text, "Copied path");
     }
@@ -605,7 +595,7 @@ internal sealed class ChangeGroupViewModel : ObservableObject
         ISourceNavigationService navigator)
     {
         var prefix = isUsingAncestorSource
-            ? (string.IsNullOrEmpty(ancestorDescription) ? "Nearest ancestor source: " : $"No direct source — via {ancestorDescription}: ")
+            ? string.IsNullOrEmpty(ancestorDescription) ? "Nearest ancestor source: " : $"No direct source — via {ancestorDescription}: "
             : string.Empty;
         var detail = canOpen
             ? navigator.GetOpenActionLabel(location)
@@ -645,10 +635,10 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
         Filter = new FilterMatcher();
         Filter.FilterChanged += OnFilterChanged;
-        LifetimeDisposables.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
+        LifetimeDisposables.Add(Disposable.Create(() => Filter.FilterChanged -= OnFilterChanged));
 
         _session.ChangeLedger.EntriesChanged += OnLedgerEntriesChanged;
-        LifetimeDisposables.Add(new ActionDisposable(() => _session.ChangeLedger.EntriesChanged -= OnLedgerEntriesChanged));
+        LifetimeDisposables.Add(Disposable.Create(() => _session.ChangeLedger.EntriesChanged -= OnLedgerEntriesChanged));
 
         _feedbackTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1800) };
         _feedbackTimer.Tick += OnFeedbackTimerTick;
@@ -1131,7 +1121,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
             if (!map.TryGetValue(key, out var bucket))
             {
                 var title = loc is not null ? loc.FileName : "No XAML source";
-                var customLink = loc is not null ? (loc.FilePath ?? loc.SourceUri?.ToString()) : null;
+                var customLink = loc is not null ? loc.FilePath ?? loc.SourceUri?.ToString() : null;
                 var groupLoc = loc is not null ? loc with { LineNumber = 0, LinePosition = 0 } : null;
                 bucket = new GroupBucket(key, title, null, groupLoc, IsUsingAncestorSource: false, null, null, [], customLink);
                 map[key] = bucket;
@@ -1465,7 +1455,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
             ChangesPreviewTab.AiPrompt => AiPromptText,
             ChangesPreviewTab.Xaml => XamlSnippetsText,
             ChangesPreviewTab.Source => ActiveSourceLocation is { } loc
-                ? (!string.IsNullOrEmpty(loc.FilePath) ? (loc.LineNumber > 0 ? $"{loc.FilePath}:{loc.LineNumber}" : loc.FilePath) : loc.DisplayText)
+                ? !string.IsNullOrEmpty(loc.FilePath) ? loc.LineNumber > 0 ? $"{loc.FilePath}:{loc.LineNumber}" : loc.FilePath : loc.DisplayText
                 : string.Empty,
             _ => string.Empty,
         };
@@ -1487,7 +1477,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
         }
 
         var text = !string.IsNullOrEmpty(location.FilePath)
-            ? (location.LineNumber > 0 ? $"{location.FilePath}:{location.LineNumber}" : location.FilePath)
+            ? location.LineNumber > 0 ? $"{location.FilePath}:{location.LineNumber}" : location.FilePath
             : location.DisplayText;
         CopyTextWithFeedback(text, "Copied path");
     }
