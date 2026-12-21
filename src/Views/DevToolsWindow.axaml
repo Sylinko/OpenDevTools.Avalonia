@@ -3,8 +3,8 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:changes="using:OpenDevTools.Avalonia.Views.Changes"
   xmlns:controls="using:OpenDevTools.Avalonia.Controls" xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements"
   xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:settings="using:OpenDevTools.Avalonia.Views.Settings"
-  xmlns:views="using:OpenDevTools.Avalonia.Views"
-  Title="OpenDevTools for Avalonia" x:DataType="views:DevToolsShellViewModel">
+  xmlns:views="using:OpenDevTools.Avalonia.Views" Title="OpenDevTools for Avalonia"
+  x:DataType="views:DevToolsShellViewModel" ToolTip.ServiceEnabled="False">
   <Window.Styles>
     <SimpleTheme/>
     <StyleInclude Source="avares://OpenDevTools.Avalonia/Assets/Theme.axaml"/>
@@ -29,8 +29,7 @@
       <Grid>
         <HyperlinkButton
           Classes="dev-banner-link" HorizontalAlignment="Center"
-          VerticalAlignment="Center"
-          Content="Try the new Avalonia Dev Tools - now available in Accelerate."
+          VerticalAlignment="Center" Content="Try the new Avalonia Dev Tools - now available in Accelerate."
           NavigateUri="https://avaloniaui.net/accelerate"/>
         <Button
           Classes="dev-banner-close" Width="20"
@@ -280,5 +279,9 @@
         </StackPanel>
       </DockPanel>
     </Border>
+    <!--  Zero-hit-test host for the persistent morphing ToolTip / HoverCard Popup  -->
+    <Panel
+      Name="PART_ToolTipHost" Grid.Row="0"
+      IsHitTestVisible="False"/>
   </Grid>
 </Window>

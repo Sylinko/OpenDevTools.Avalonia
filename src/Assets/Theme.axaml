@@ -1360,10 +1360,22 @@
     <Setter Property="Width" Value="64"/>
   </Style>
 
-  <Style Selector="ToolTip TextBlock.accent">
+  <Style Selector="Border.dev-tooltip-shadow">
+    <Setter Property="BoxShadow" Value="{DynamicResource DevPopupShadow}"/>
+    <Setter Property="CornerRadius" Value="6"/>
+  </Style>
+  <Style Selector="controls|DevToolTipSurface">
+    <Setter Property="Background" Value="{DynamicResource DevPopupBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="TextElement.FontSize" Value="11.5"/>
+  </Style>
+  <Style Selector="ToolTip TextBlock.accent, controls|DevToolTipSurface TextBlock.accent">
     <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
   </Style>
-  <Style Selector="ToolTip TextBlock.warn">
+  <Style Selector="ToolTip TextBlock.warn, controls|DevToolTipSurface TextBlock.warn">
     <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
   </Style>
   <Style Selector="TextBlock.mono">
