@@ -279,6 +279,97 @@ public class DevToolsSettingsServiceTests
     }
 
     [Test]
+    public void ConsoleSettings_RespectOptionsDefaults_Clamp_AndPersistAcrossReload()
+    {
+        var initialOptions = new DevToolsOptions
+        {
+            SettingsDirectory = _tempDir,
+            SettingsProfile = "ConsoleProfile",
+            Console = new ConsoleOptions
+            {
+                MaxLogCount = 25_000,
+                CaptureAvaloniaLogger = false,
+                AvaloniaLoggerMinLevel = DevToolsLogLevel.Error,
+                CaptureSystemTrace = false,
+                CaptureStandardOutput = true,
+                CaptureUnobservedTaskExceptions = false,
+                AutoScroll = false,
+                GroupConsecutiveDuplicates = false,
+            },
+        };
+
+        using (var first = new DevToolsSettingsService(initialOptions))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.ConsoleMaxLogCount, Is.EqualTo(25_000));
+                Assert.That(first.ConsoleCaptureAvaloniaLogger, Is.False);
+                Assert.That(first.ConsoleAvaloniaLoggerMinLevel, Is.EqualTo(DevToolsLogLevel.Error));
+                Assert.That(first.ConsoleCaptureSystemTrace, Is.False);
+                Assert.That(first.ConsoleCaptureStandardOutput, Is.True);
+                Assert.That(first.ConsoleCaptureUnobservedTaskExceptions, Is.False);
+                Assert.That(first.ConsoleAutoScroll, Is.False);
+                Assert.That(first.ConsoleGroupDuplicates, Is.False);
+            });
+
+            first.ConsoleMaxLogCount = 10; // Clamped to min.
+            Assert.That(first.ConsoleMaxLogCount, Is.EqualTo(DevToolsSettingsService.MinConsoleMaxLogCount));
+            first.ConsoleMaxLogCount = 2_000;
+            first.ConsoleCaptureAvaloniaLogger = true;
+            first.ConsoleAvaloniaLoggerMinLevel = DevToolsLogLevel.Debug;
+            first.ConsoleCaptureSystemTrace = true;
+            first.ConsoleCaptureStandardOutput = false;
+            first.ConsoleCaptureUnobservedTaskExceptions = true;
+            first.ConsoleAutoScroll = true;
+            first.ConsoleGroupDuplicates = true;
+            first.SaveNow();
+        }
+
+        using (var second = new DevToolsSettingsService(new DevToolsOptions
+               {
+                   SettingsDirectory = _tempDir,
+                   SettingsProfile = "ConsoleProfile",
+                   Console = new ConsoleOptions
+                   {
+                       MaxLogCount = 10_000,
+                       CaptureAvaloniaLogger = false,
+                       AvaloniaLoggerMinLevel = DevToolsLogLevel.Fatal,
+                       CaptureSystemTrace = false,
+                       CaptureStandardOutput = true,
+                       CaptureUnobservedTaskExceptions = false,
+                       AutoScroll = false,
+                       GroupConsecutiveDuplicates = false,
+                   },
+               }))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(second.ConsoleMaxLogCount, Is.EqualTo(2_000));
+                Assert.That(second.ConsoleCaptureAvaloniaLogger, Is.True);
+                Assert.That(second.ConsoleAvaloniaLoggerMinLevel, Is.EqualTo(DevToolsLogLevel.Debug));
+                Assert.That(second.ConsoleCaptureSystemTrace, Is.True);
+                Assert.That(second.ConsoleCaptureStandardOutput, Is.False);
+                Assert.That(second.ConsoleCaptureUnobservedTaskExceptions, Is.True);
+                Assert.That(second.ConsoleAutoScroll, Is.True);
+                Assert.That(second.ConsoleGroupDuplicates, Is.True);
+            });
+
+            second.ResetToDefaults();
+            Assert.Multiple(() =>
+            {
+                Assert.That(second.ConsoleMaxLogCount, Is.EqualTo(10_000));
+                Assert.That(second.ConsoleCaptureAvaloniaLogger, Is.False);
+                Assert.That(second.ConsoleAvaloniaLoggerMinLevel, Is.EqualTo(DevToolsLogLevel.Fatal));
+                Assert.That(second.ConsoleCaptureSystemTrace, Is.False);
+                Assert.That(second.ConsoleCaptureStandardOutput, Is.True);
+                Assert.That(second.ConsoleCaptureUnobservedTaskExceptions, Is.False);
+                Assert.That(second.ConsoleAutoScroll, Is.False);
+                Assert.That(second.ConsoleGroupDuplicates, Is.False);
+            });
+        }
+    }
+
+    [Test]
     public void DismissBannerCommand_PersistsState_AndResetToDefaultsRestoresVisibility()
     {
         AvaloniaTestFixture.RunOnUIThread(() =>

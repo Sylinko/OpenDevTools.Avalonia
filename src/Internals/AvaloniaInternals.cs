@@ -6,9 +6,6 @@ using Avalonia.Animation;
 using Avalonia.Collections;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
-using Avalonia.Interactivity;
-using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Common;
 
 namespace OpenDevTools.Avalonia.Internals;
 
@@ -20,8 +17,12 @@ internal static class AvaloniaInternals
 {
     private const int DevToolsWalkFastPathLimit = 16;
 
-    private static readonly ConditionalWeakTable<object, object> KnownHostObjects = new();
+    private static readonly ConditionalWeakTable<object, object> ObjectOwnershipCache = new();
     private static readonly object HostMarker = new();
+    private static readonly object DevToolsMarker = new();
+
+    [ThreadStatic]
+    private static Stack<Visual>? s_markStack;
 
     private static readonly FieldInfo? InteractiveEventHandlersField =
         typeof(Interactive).GetField("_eventHandlers", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -206,31 +207,74 @@ internal static class AvaloniaInternals
     /// </summary>
     public static bool IsHostEventTarget(object? obj)
     {
-        if (obj is null || obj is IDevToolsRoot)
+        if (obj is null)
         {
             return false;
         }
 
-        if (TryResolveLiveRootTopLevel(obj, out var rootTopLevel, out var isDevTools))
+        if (TryGetKnownOwnership(obj, out var isDevTools))
         {
-            if (isDevTools)
-            {
-                return false;
-            }
-
-            if (rootTopLevel is not null)
-            {
-                if (!KnownHostObjects.TryGetValue(obj, out _))
-                {
-                    KnownHostObjects.AddOrUpdate(obj, HostMarker);
-                }
-
-                return true;
-            }
+            return !isDevTools;
         }
 
-        // Detached fallback: only elements previously observed under a host TopLevel are accepted.
-        return KnownHostObjects.TryGetValue(obj, out _);
+        return TryResolveOwnership(obj, out isDevTools) && !isDevTools;
+    }
+
+    public static void MarkDevToolsSubtree(Visual? root)
+    {
+        if (root is null)
+        {
+            return;
+        }
+
+        var stack = s_markStack ??= new Stack<Visual>();
+        try
+        {
+            stack.Push(root);
+            while (stack.Count > 0)
+            {
+                var current = stack.Pop();
+                if (!ObjectOwnershipCache.TryGetValue(current, out var existing) ||
+                    !ReferenceEquals(existing, DevToolsMarker))
+                {
+                    ObjectOwnershipCache.AddOrUpdate(current, DevToolsMarker);
+                }
+
+                var children = current.VisualChildren;
+                foreach (var child in children)
+                {
+                    stack.Push(child);
+                }
+            }
+        }
+        finally
+        {
+            stack.Clear();
+        }
+    }
+
+    public static bool TryGetKnownOwnership(object? obj, out bool isDevTools)
+    {
+        if (obj is null)
+        {
+            isDevTools = false;
+            return false;
+        }
+
+        if (obj is IDevToolsRoot || IsDevToolsAssemblyType(obj.GetType()))
+        {
+            isDevTools = true;
+            return true;
+        }
+
+        if (ObjectOwnershipCache.TryGetValue(obj, out var marker))
+        {
+            isDevTools = ReferenceEquals(marker, DevToolsMarker);
+            return true;
+        }
+
+        isDevTools = false;
+        return false;
     }
 
     public static bool DoesBelongToDevTools(object? obj)
@@ -240,17 +284,18 @@ internal static class AvaloniaInternals
             return false;
         }
 
-        if (obj is IDevToolsRoot)
+        if (TryGetKnownOwnership(obj, out var isDevTools))
         {
-            return true;
+            return isDevTools;
         }
 
-        return TryResolveLiveRootTopLevel(obj, out _, out var isDevTools) && isDevTools;
+        return TryResolveOwnership(obj, out isDevTools) && isDevTools;
     }
 
-    private static bool TryResolveLiveRootTopLevel(object obj, out TopLevel? rootTopLevel, out bool isDevTools)
+    private static bool IsDevToolsAssemblyType(Type type) => type.Assembly == typeof(AvaloniaInternals).Assembly;
+
+    private static bool TryResolveOwnership(object obj, out bool isDevTools)
     {
-        rootTopLevel = null;
         isDevTools = false;
 
         HashSet<object>? visited = null;
@@ -270,24 +315,34 @@ internal static class AvaloniaInternals
 
             steps++;
 
+            if (TryGetKnownOwnership(current, out var ancestorIsDevTools))
+            {
+                ObjectOwnershipCache.TryAdd(obj, ancestorIsDevTools ? DevToolsMarker : HostMarker);
+                isDevTools = ancestorIsDevTools;
+                return true;
+            }
+
+            if (current is StyledElement { DataContext: { } dc } && IsDevToolsAssemblyType(dc.GetType()))
+            {
+                ObjectOwnershipCache.TryAdd(obj, DevToolsMarker);
+                isDevTools = true;
+                return true;
+            }
+
             switch (current)
             {
-                case IDevToolsRoot devToolsRoot:
-                    isDevTools = true;
-                    rootTopLevel = devToolsRoot as TopLevel;
-                    return true;
                 case PopupRoot popupRoot:
                     current = (object?)GetPopupParentTopLevel(popupRoot) ?? popupRoot.Parent;
                     continue;
                 case TopLevel topLevel:
-                    rootTopLevel = topLevel;
                     isDevTools = topLevel is IDevToolsRoot;
+                    ObjectOwnershipCache.TryAdd(obj, isDevTools ? DevToolsMarker : HostMarker);
                     return true;
                 case Visual visual:
-                    current = visual.GetVisualParent() ?? visual.Parent;
+                    current = visual.GetVisualParent() ?? visual.Parent ?? visual.TemplatedParent;
                     continue;
                 case StyledElement styledElement:
-                    current = styledElement.Parent;
+                    current = styledElement.Parent ?? styledElement.TemplatedParent;
                     continue;
                 default:
                     return false;

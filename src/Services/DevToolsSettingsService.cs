@@ -3,8 +3,6 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Avalonia.Threading;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Trees;
 
@@ -16,6 +14,8 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     public const int MaxEventRecorderMaxCount = 200_000;
     public const int MinEventRecorderMaxMemoryMegabytes = 0;
     public const int MaxEventRecorderMaxMemoryMegabytes = 512;
+    public const int MinConsoleMaxLogCount = 100;
+    public const int MaxConsoleMaxLogCount = 200_000;
 
     private const string DefaultFolderName = "OpenDevTools.Avalonia";
     private const string GlobalSettingsFileName = "settings.json";
@@ -25,8 +25,8 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     private readonly DevToolsOptions _options;
     private readonly string? _fallbackWarning;
-    private readonly object _saveLock = new();
-    private readonly object _writeLock = new();
+    private readonly Lock _saveLock = new();
+    private readonly Lock _writeLock = new();
     private readonly DebounceExecutor<ThreadPoolDebounceTimer> _saveDebouncer;
     private bool _isLoading;
     private bool _hasPendingLocalEdits;
@@ -39,9 +39,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         _options = options ?? throw new ArgumentNullException(nameof(options));
 
         IsPersistenceEnabled = options.PersistSettings;
-        ProfileDisplayName = string.IsNullOrWhiteSpace(options.SettingsProfile)
-            ? "Global (shared)"
-            : options.SettingsProfile.Trim();
+        ProfileDisplayName = string.IsNullOrWhiteSpace(options.SettingsProfile) ? "Global (shared)" : options.SettingsProfile.Trim();
 
         if (IsPersistenceEnabled)
         {
@@ -254,6 +252,65 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             DevToolsColumnDefaults.MinEventDurationWidth,
             DevToolsColumnDefaults.MaxEventDurationWidth);
     } = DevToolsColumnDefaults.DefaultEventDurationWidth;
+
+    public int ConsoleMaxLogCount
+    {
+        get;
+        set
+        {
+            var clamped = Math.Clamp(value, MinConsoleMaxLogCount, MaxConsoleMaxLogCount);
+            if (field == clamped)
+            {
+                return;
+            }
+
+            field = clamped;
+            RaisePropertyChanged();
+            MarkSettingChanged();
+        }
+    } = 10_000;
+
+    public bool ConsoleCaptureAvaloniaLogger
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = true;
+
+    public DevToolsLogLevel ConsoleAvaloniaLoggerMinLevel
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = DevToolsLogLevel.Warning;
+
+    public bool ConsoleCaptureSystemTrace
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = true;
+
+    public bool ConsoleCaptureStandardOutput
+    {
+        get;
+        set => SetSetting(ref field, value);
+    }
+
+    public bool ConsoleCaptureUnobservedTaskExceptions
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = true;
+
+    public bool ConsoleAutoScroll
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = true;
+
+    public bool ConsoleGroupDuplicates
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = true;
 
     public bool IsAccelerateBannerDismissed
     {
@@ -488,9 +545,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         CustomEditorCommand = string.Empty;
         CustomEditorArguments = "\"{file}:{line}:{column}\"";
         CustomEditorUrlTemplate = "vscode://file/{file}:{line}:{column}";
-        EventRecorderMode = Enum.IsDefined(_options.EventRecorder.InitialMode)
-            ? _options.EventRecorder.InitialMode
-            : EventRecorderMode.Smart;
+        EventRecorderMode = Enum.IsDefined(_options.EventRecorder.InitialMode) ? _options.EventRecorder.InitialMode : EventRecorderMode.Smart;
         EventRecorderMaxCount = Math.Clamp(_options.EventRecorder.MaxEventCount, MinEventRecorderMaxCount, MaxEventRecorderMaxCount);
         EventRecorderMaxMemoryMegabytes = Math.Clamp(
             _options.EventRecorder.MaxMemoryMegabytes,
@@ -503,6 +558,16 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         EventSourceColumnWidth = DevToolsColumnDefaults.DefaultEventSourceWidth;
         EventHandledByColumnWidth = DevToolsColumnDefaults.DefaultEventHandledByWidth;
         EventDurationColumnWidth = DevToolsColumnDefaults.DefaultEventDurationWidth;
+        ConsoleMaxLogCount = Math.Clamp(_options.Console.MaxLogCount, MinConsoleMaxLogCount, MaxConsoleMaxLogCount);
+        ConsoleCaptureAvaloniaLogger = _options.Console.CaptureAvaloniaLogger;
+        ConsoleAvaloniaLoggerMinLevel = Enum.IsDefined(_options.Console.AvaloniaLoggerMinLevel) ?
+            _options.Console.AvaloniaLoggerMinLevel :
+            DevToolsLogLevel.Warning;
+        ConsoleCaptureSystemTrace = _options.Console.CaptureSystemTrace;
+        ConsoleCaptureStandardOutput = _options.Console.CaptureStandardOutput;
+        ConsoleCaptureUnobservedTaskExceptions = _options.Console.CaptureUnobservedTaskExceptions;
+        ConsoleAutoScroll = _options.Console.AutoScroll;
+        ConsoleGroupDuplicates = _options.Console.GroupConsecutiveDuplicates;
         IsAccelerateBannerDismissed = false;
     }
 
@@ -616,6 +681,46 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         if (data.EventDurationColumnWidth is { } eventDurationWidth)
         {
             EventDurationColumnWidth = eventDurationWidth;
+        }
+
+        if (data.ConsoleMaxLogCount is { } consoleMaxLogCount)
+        {
+            ConsoleMaxLogCount = consoleMaxLogCount;
+        }
+
+        if (data.ConsoleCaptureAvaloniaLogger is { } captureAvaloniaLogger)
+        {
+            ConsoleCaptureAvaloniaLogger = captureAvaloniaLogger;
+        }
+
+        if (data.ConsoleAvaloniaLoggerMinLevel is { } avaloniaMinLevel && Enum.IsDefined(avaloniaMinLevel))
+        {
+            ConsoleAvaloniaLoggerMinLevel = avaloniaMinLevel;
+        }
+
+        if (data.ConsoleCaptureSystemTrace is { } captureSystemTrace)
+        {
+            ConsoleCaptureSystemTrace = captureSystemTrace;
+        }
+
+        if (data.ConsoleCaptureStandardOutput is { } captureStdOut)
+        {
+            ConsoleCaptureStandardOutput = captureStdOut;
+        }
+
+        if (data.ConsoleCaptureUnobservedTaskExceptions is { } captureTaskExceptions)
+        {
+            ConsoleCaptureUnobservedTaskExceptions = captureTaskExceptions;
+        }
+
+        if (data.ConsoleAutoScroll is { } consoleAutoScroll)
+        {
+            ConsoleAutoScroll = consoleAutoScroll;
+        }
+
+        if (data.ConsoleGroupDuplicates is { } consoleGroupDuplicates)
+        {
+            ConsoleGroupDuplicates = consoleGroupDuplicates;
         }
 
         if (data.IsAccelerateBannerDismissed is { } dismissed)
@@ -747,6 +852,14 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                         EventSourceColumnWidth = EventSourceColumnWidth,
                         EventHandledByColumnWidth = EventHandledByColumnWidth,
                         EventDurationColumnWidth = EventDurationColumnWidth,
+                        ConsoleMaxLogCount = ConsoleMaxLogCount,
+                        ConsoleCaptureAvaloniaLogger = ConsoleCaptureAvaloniaLogger,
+                        ConsoleAvaloniaLoggerMinLevel = ConsoleAvaloniaLoggerMinLevel,
+                        ConsoleCaptureSystemTrace = ConsoleCaptureSystemTrace,
+                        ConsoleCaptureStandardOutput = ConsoleCaptureStandardOutput,
+                        ConsoleCaptureUnobservedTaskExceptions = ConsoleCaptureUnobservedTaskExceptions,
+                        ConsoleAutoScroll = ConsoleAutoScroll,
+                        ConsoleGroupDuplicates = ConsoleGroupDuplicates,
                         IsAccelerateBannerDismissed = IsAccelerateBannerDismissed,
                     };
                 }
@@ -859,7 +972,8 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         }
 
         var sanitized = builder.ToString().Trim('.', '_');
-        if (sanitized.Length == 0 || wasModified || sanitized.Length > MaxSanitizedProfileLength || !string.Equals(sanitized, trimmed, StringComparison.Ordinal))
+        if (sanitized.Length == 0 || wasModified || sanitized.Length > MaxSanitizedProfileLength
+            || !string.Equals(sanitized, trimmed, StringComparison.Ordinal))
         {
             if (sanitized.Length > MaxSanitizedProfileLength)
             {

@@ -52,6 +52,22 @@ internal sealed class DevToolsSettingsData
 
     public double? EventDurationColumnWidth { get; set; }
 
+    public int? ConsoleMaxLogCount { get; set; }
+
+    public bool? ConsoleCaptureAvaloniaLogger { get; set; }
+
+    public DevToolsLogLevel? ConsoleAvaloniaLoggerMinLevel { get; set; }
+
+    public bool? ConsoleCaptureSystemTrace { get; set; }
+
+    public bool? ConsoleCaptureStandardOutput { get; set; }
+
+    public bool? ConsoleCaptureUnobservedTaskExceptions { get; set; }
+
+    public bool? ConsoleAutoScroll { get; set; }
+
+    public bool? ConsoleGroupDuplicates { get; set; }
+
     public bool? IsAccelerateBannerDismissed { get; set; }
 }
 
