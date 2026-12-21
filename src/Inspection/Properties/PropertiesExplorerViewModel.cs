@@ -21,8 +21,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public const double MinValueColumnWidth = DevToolsColumnDefaults.MinPropertyValueWidth;
     public const double MaxValueColumnWidth = DevToolsColumnDefaults.MaxPropertyValueWidth;
 
-    private readonly Stack<string> _backStack = new();
-    private readonly Stack<string> _forwardStack = new();
+    private readonly Stack<NavigationHistoryEntry> _backStack = new();
+    private readonly Stack<NavigationHistoryEntry> _forwardStack = new();
     private readonly HashSet<PropertyEntryKey> _pinnedKeys;
     private readonly Func<bool> _showImplementedInterfacesProvider;
 
@@ -275,6 +275,43 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         SyncNavigationDerivedState();
     }
 
+    public void OpenAuxiliaryTarget(PropertyPaneViewModel sourcePane, object? target, string displayLabel)
+    {
+        if (_isDisposed || target is null)
+        {
+            return;
+        }
+
+        var sourceIndex = NavigationFrames.IndexOf(sourcePane);
+        if (sourceIndex < 0)
+        {
+            return;
+        }
+
+        PushBackSnapshot();
+        _forwardStack.Clear();
+
+        TrimFramesAfter(sourceIndex);
+
+        var nextSegment = new PropertyPathSegment(PropertyPathSegmentKind.Property, displayLabel, displayLabel);
+        var nextPath = new List<PropertyPathSegment>(sourcePane.PathFromRoot.Count + 1);
+        nextPath.AddRange(sourcePane.PathFromRoot);
+        nextPath.Add(nextSegment);
+
+        var nextPane = new PropertyPaneViewModel(
+            this,
+            target,
+            nextSegment,
+            nextPath,
+            isCloseable: true,
+            sourcePane.CaptureFilterState().ForChildPane());
+
+        NavigationFrames.Add(nextPane);
+        AddressError = null;
+        IsEditingAddress = false;
+        SyncNavigationDerivedState();
+    }
+
     public void NavigateToFrame(int frameIndex)
     {
         if (_isDisposed || frameIndex < 0 || frameIndex >= NavigationFrames.Count - 1)
@@ -319,11 +356,15 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var currentPath = AddressText;
-        var targetPath = _backStack.Pop();
-        if (TryApplyPath(targetPath, out var backError))
+        var currentEntry = CaptureCurrentHistoryEntry();
+        var targetEntry = _backStack.Pop();
+        if (TryRestoreHistoryEntry(targetEntry, out var backError))
         {
-            _forwardStack.Push(currentPath);
+            if (currentEntry is not null)
+            {
+                _forwardStack.Push(currentEntry);
+            }
+
             AddressError = null;
             IsEditingAddress = false;
         }
@@ -342,11 +383,15 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var currentPath = AddressText;
-        var targetPath = _forwardStack.Pop();
-        if (TryApplyPath(targetPath, out var forwardError))
+        var currentEntry = CaptureCurrentHistoryEntry();
+        var targetEntry = _forwardStack.Pop();
+        if (TryRestoreHistoryEntry(targetEntry, out var forwardError))
         {
-            _backStack.Push(currentPath);
+            if (currentEntry is not null)
+            {
+                _backStack.Push(currentEntry);
+            }
+
             AddressError = null;
             IsEditingAddress = false;
         }
@@ -365,6 +410,7 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
             return false;
         }
 
+        var previousEntry = CaptureCurrentHistoryEntry();
         var previousPath = AddressText;
         if (!TryApplyPath(pathText, out var error))
         {
@@ -372,9 +418,9 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
             return false;
         }
 
-        if (!string.Equals(previousPath, AddressText, StringComparison.Ordinal))
+        if (!string.Equals(previousPath, AddressText, StringComparison.Ordinal) && previousEntry is not null)
         {
-            _backStack.Push(previousPath);
+            _backStack.Push(previousEntry);
             _forwardStack.Clear();
         }
 
@@ -451,10 +497,75 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
     private void PushBackSnapshot()
     {
-        if (!string.IsNullOrEmpty(AddressText))
+        if (CaptureCurrentHistoryEntry() is { } entry)
         {
-            _backStack.Push(AddressText);
+            _backStack.Push(entry);
         }
+    }
+
+    private NavigationHistoryEntry? CaptureCurrentHistoryEntry()
+    {
+        if (NavigationFrames.Count == 0)
+        {
+            return null;
+        }
+
+        var frames = new List<NavigationHistoryFrame>(NavigationFrames.Count);
+        foreach (var frame in NavigationFrames)
+        {
+            frames.Add(new NavigationHistoryFrame(frame.Segment, frame.Target, frame.CaptureFilterState()));
+        }
+
+        return new NavigationHistoryEntry(AddressText, frames);
+    }
+
+    private bool TryRestoreHistoryEntry(NavigationHistoryEntry entry, out string? error)
+    {
+        if (!string.IsNullOrEmpty(entry.AddressPath) && TryApplyPath(entry.AddressPath, out error))
+        {
+            return true;
+        }
+
+        if (entry.Frames.Count == 0)
+        {
+            error = "History entry is empty.";
+            return false;
+        }
+
+        var sharedCount = 0;
+        var maxShared = Math.Min(NavigationFrames.Count, entry.Frames.Count);
+        while (sharedCount < maxShared &&
+               ReferenceEquals(NavigationFrames[sharedCount].Target, entry.Frames[sharedCount].Target) &&
+               NavigationFrames[sharedCount].Segment == entry.Frames[sharedCount].Segment)
+        {
+            sharedCount++;
+        }
+
+        TrimFramesAfter(Math.Max(0, sharedCount - 1));
+
+        var pathSoFar = new List<PropertyPathSegment>(entry.Frames.Count);
+        for (var i = 0; i < sharedCount; i++)
+        {
+            pathSoFar.Add(entry.Frames[i].Segment);
+        }
+
+        for (var i = sharedCount; i < entry.Frames.Count; i++)
+        {
+            var frame = entry.Frames[i];
+            pathSoFar.Add(frame.Segment);
+            var pane = new PropertyPaneViewModel(
+                this,
+                frame.Target,
+                frame.Segment,
+                pathSoFar.ToList(),
+                isCloseable: i > 0,
+                frame.FilterState);
+            NavigationFrames.Add(pane);
+        }
+
+        UpdateAddressTextOnly();
+        error = null;
+        return true;
     }
 
     private bool TryApplyPath(string pathText, out string? error)
@@ -557,4 +668,13 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         bool ShowSeparator,
         bool IsCurrent,
         ICommand SelectCommand);
+
+    private sealed record NavigationHistoryFrame(
+        PropertyPathSegment Segment,
+        object Target,
+        PropertyPaneFilterState FilterState);
+
+    private sealed record NavigationHistoryEntry(
+        string AddressPath,
+        IReadOnlyList<NavigationHistoryFrame> Frames);
 }

@@ -1,19 +1,29 @@
 using Avalonia.Controls.Primitives;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Common;
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties;
 
 internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 {
+    public static readonly DirectProperty<PropertyPaneView, PropertyPaneViewModel?> ViewModelProperty =
+        AvaloniaProperty.RegisterDirect<PropertyPaneView, PropertyPaneViewModel?>(
+            nameof(ViewModel),
+            o => o.ViewModel);
+
+    protected override DirectPropertyBase<PropertyPaneViewModel?> ViewModelPropertyCore => ViewModelProperty;
+
     private const double StickyHeaderHeight = 24.0;
     private const double RowHorizontalMarginAndGap = 14.0;
-    private const double RowMinActionsWidth = 84.0;
+    private const double RowMinActionsWidth = 88.0;
     private const double ValueActionsGap = 6.0;
 
+    private readonly CollectionReorderDragHandler _dragReorderHandler;
     private ScrollViewer? _listScrollViewer;
     private bool _isDraggingResizer;
     private Point _resizerDragStart;
@@ -26,6 +36,15 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     public PropertyPaneView()
     {
         InitializeComponent();
+        _dragReorderHandler = new CollectionReorderDragHandler(
+            PropertyList,
+            PropertyListHost,
+            () => ViewModel,
+            () => _listScrollViewer ?? PropertyList.FindDescendantOfType<ScrollViewer>(),
+            ReorderInsertionIndicator,
+            ReorderDragPreview,
+            ReorderPreviewIndex,
+            ReorderPreviewValue);
         PropertyList.Loaded += OnPropertyListLoaded;
         PropertyList.Unloaded += OnPropertyListUnloaded;
         PropertyList.SizeChanged += OnPropertyListSizeChanged;
@@ -40,9 +59,20 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     protected override void OnViewModelAttached(PropertyPaneViewModel viewModel, CompositeDisposable subscriptions)
     {
         viewModel.ScrollToEntryRequested += OnScrollToEntryRequested;
-        subscriptions.Add(() => viewModel.ScrollToEntryRequested -= OnScrollToEntryRequested);
+        viewModel.ItemAdded += OnItemAdded;
+        subscriptions.Add(() =>
+        {
+            _dragReorderHandler.CancelDrag();
+            AddItemButton?.Flyout?.Hide();
+            viewModel.ScrollToEntryRequested -= OnScrollToEntryRequested;
+            viewModel.ItemAdded -= OnItemAdded;
+        });
         subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
-        subscriptions.SubscribeCollectionChanged(viewModel.VisibleEntries, (_, _) => QueueStickyHeaderSync());
+        subscriptions.SubscribeCollectionChanged(viewModel.VisibleEntries, (_, _) =>
+        {
+            _dragReorderHandler.CancelDrag();
+            QueueStickyHeaderSync();
+        });
 
         UpdateColumnResizerPosition();
         QueueStickyHeaderSync();
@@ -50,9 +80,108 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(PropertyPaneViewModel.NameColumnWidth) or nameof(PropertyPaneViewModel.ValueColumnWidth))
+        if (e.PropertyName is
+            nameof(PropertyPaneViewModel.NameColumnWidth) or
+            nameof(PropertyPaneViewModel.ValueColumnWidth) or
+            nameof(PropertyPaneViewModel.IsSingleColumnElements) or
+            nameof(PropertyPaneViewModel.IsShowingContainerElements) or
+            nameof(PropertyPaneViewModel.ShowDeferredEvaluatePrompt) or
+            nameof(PropertyPaneViewModel.ShowEmptyElementsState))
         {
             UpdateColumnResizerPosition();
+            QueueStickyHeaderSync();
+        }
+    }
+
+    private void OnItemAdded(object? sender, EventArgs e)
+    {
+        AddItemButton?.Flyout?.Hide();
+    }
+
+    private void OnAddFlyoutOpened(object? sender, EventArgs e)
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+
+        ViewModel.PrepareAddDraft();
+        if (AddFlyoutContent is not null)
+        {
+            AddFlyoutContent.RemoveHandler(KeyDownEvent, OnAddFlyoutKeyDown);
+            AddFlyoutContent.AddHandler(KeyDownEvent, OnAddFlyoutKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
+        }
+
+        if ((sender as Flyout)?.Content is Visual root)
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    var firstTextBox = root.GetVisualDescendants()
+                        .OfType<TextBox>()
+                        .FirstOrDefault(tb => tb is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true });
+                    if (firstTextBox is not null)
+                    {
+                        firstTextBox.Focus();
+                        firstTextBox.SelectAll();
+                        return;
+                    }
+
+                    var firstInput = root.GetVisualDescendants()
+                        .OfType<InputElement>()
+                        .FirstOrDefault(el => el is ComboBox or CheckBox && el is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true, Focusable: true });
+                    firstInput?.Focus();
+                },
+                DispatcherPriority.Input);
+        }
+    }
+
+    private void OnAddFlyoutClosed(object? sender, EventArgs e)
+    {
+        AddFlyoutContent?.RemoveHandler(KeyDownEvent, OnAddFlyoutKeyDown);
+        ViewModel?.ClearAddDraft();
+    }
+
+    private void OnDragHandlePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not PropertyEntry entry)
+        {
+            return;
+        }
+
+        _dragReorderHandler.BeginPotentialDrag(entry, e);
+    }
+
+    private void OnAddFlyoutCancelClick(object? sender, RoutedEventArgs e)
+    {
+        AddItemButton?.Flyout?.Hide();
+    }
+
+    private void OnAddFlyoutKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            AddItemButton?.Flyout?.Hide();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter && ViewModel is { CanAddItem: true } pane)
+        {
+            var sourceVisual = e.Source as Visual;
+            if (sourceVisual?.FindAncestorOfType<ComboBox>(includeSelf: true) is not null ||
+                sourceVisual?.FindAncestorOfType<Button>(includeSelf: true) is not null)
+            {
+                return;
+            }
+
+            if (e.Source is Control sourceControl && DataValidationErrors.GetHasErrors(sourceControl))
+            {
+                return;
+            }
+
+            pane.TryAddItem();
+            e.Handled = true;
         }
     }
 
@@ -77,6 +206,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
     private void OnPropertyListUnloaded(object? sender, EventArgs e)
     {
+        _dragReorderHandler.CancelDrag();
         DetachListScrollViewer();
     }
 
@@ -94,6 +224,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     private void OnListScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         UpdateStickyGroupHeader();
+        _dragReorderHandler.OnViewportScrolled();
     }
 
     private void QueueStickyHeaderSync()
@@ -117,6 +248,14 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     {
         if (ViewModel is null || StickyGroupHeader is null || StickyGroupHeaderText is null)
         {
+            return;
+        }
+
+        if (ViewModel.IsShowingContainerElements)
+        {
+            StickyGroupHeader.IsVisible = false;
+            StickyGroupHeader.RenderTransform = null;
+            UpdateColumnResizerPosition();
             return;
         }
 
@@ -192,23 +331,29 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     private void UpdateColumnResizerPosition()
     {
         var nameWidth = ViewModel?.NameColumnWidth ?? PropertiesExplorerViewModel.DefaultNameColumnWidth;
+        var isSingleColumn = ViewModel?.IsSingleColumnElements is true;
+        var isListHidden = ViewModel is null or { ShowDeferredEvaluatePrompt: true } or { ShowEmptyElementsState: true } ||
+            ViewModel.VisibleEntries.Count == 0;
         var topMargin = StickyGroupHeader?.IsVisible is true ? GetStickyHeaderHeight() : 0.0;
 
         if (ColumnResizer is not null)
         {
+            ColumnResizer.IsVisible = !isSingleColumn && !isListHidden;
             // Align the 7px hit strip centered over the 6px gap between Name (x = 6 + nameWidth) and Value.
             ColumnResizer.Margin = new Thickness(6.0 + nameWidth - 0.5, topMargin, 0, 0);
         }
 
         if (ValueColumnResizer is not null)
         {
-            var renderedValueWidth = GetRenderedValueColumnWidth(nameWidth);
+            ValueColumnResizer.IsVisible = !isListHidden;
+            var renderedValueWidth = GetRenderedValueColumnWidth(nameWidth, isSingleColumn);
+            var leftBase = isSingleColumn ? 6.0 : 12.0 + nameWidth;
             // Align the 7px hit strip centered over the 6px gap between Value and Actions.
-            ValueColumnResizer.Margin = new Thickness(12.0 + nameWidth + renderedValueWidth - 0.5, topMargin, 0, 0);
+            ValueColumnResizer.Margin = new Thickness(leftBase + renderedValueWidth - 0.5, topMargin, 0, 0);
         }
     }
 
-    private double GetRenderedValueColumnWidth(double nameWidth)
+    private double GetRenderedValueColumnWidth(double nameWidth, bool isSingleColumn)
     {
         var valueWidth = ViewModel?.ValueColumnWidth ?? PropertiesExplorerViewModel.DefaultValueColumnWidth;
         var viewportWidth = GetListViewportWidth();
@@ -217,7 +362,9 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
             return valueWidth;
         }
 
-        var panelWidth = Math.Max(0.0, viewportWidth - nameWidth - RowHorizontalMarginAndGap);
+        var panelWidth = isSingleColumn
+            ? Math.Max(0.0, viewportWidth - 8.0)
+            : Math.Max(0.0, viewportWidth - nameWidth - RowHorizontalMarginAndGap);
         return Math.Max(60.0, Math.Min(valueWidth, panelWidth - RowMinActionsWidth - ValueActionsGap));
     }
 
@@ -445,7 +592,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
         _isDraggingValueResizer = true;
         _valueResizerDragStart = e.GetPosition(this);
-        _valueResizerStartWidth = GetRenderedValueColumnWidth(pane.NameColumnWidth);
+        _valueResizerStartWidth = GetRenderedValueColumnWidth(pane.NameColumnWidth, pane.IsSingleColumnElements);
         ValueColumnResizer.Classes.Add("dragging");
         e.Pointer.Capture(ValueColumnResizer);
         e.Handled = true;
@@ -460,12 +607,13 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
         var deltaX = e.GetPosition(this).X - _valueResizerDragStart.X;
         var viewportWidth = GetListViewportWidth();
+        var horizontalOffset = pane.IsSingleColumnElements ? 8.0 : pane.NameColumnWidth + RowHorizontalMarginAndGap;
         var maxLiveWidth = viewportWidth > 0
             ? Math.Max(
                 PropertiesExplorerViewModel.MinValueColumnWidth,
                 Math.Min(
                     PropertiesExplorerViewModel.MaxValueColumnWidth,
-                    viewportWidth - pane.NameColumnWidth - RowHorizontalMarginAndGap - RowMinActionsWidth - ValueActionsGap))
+                    viewportWidth - horizontalOffset - RowMinActionsWidth - ValueActionsGap))
             : PropertiesExplorerViewModel.MaxValueColumnWidth;
 
         pane.ValueColumnWidth = Math.Clamp(_valueResizerStartWidth + deltaX, PropertiesExplorerViewModel.MinValueColumnWidth, maxLiveWidth);
@@ -523,7 +671,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
     private void OnPropertyListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (ViewModel is not { SelectedEntry: { CanDrillIn: true } selected } pane)
+        if (ViewModel is not { SelectedEntry: { } selected } pane)
         {
             return;
         }
@@ -533,7 +681,24 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
             return;
         }
 
-        if (e.Key is Key.Enter or Key.Right)
+        if (e.KeyModifiers == KeyModifiers.Alt && selected.IsReorderable)
+        {
+            if (e.Key == Key.Up && selected.MoveUpCommand.CanExecute(null))
+            {
+                selected.MoveUpCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.Down && selected.MoveDownCommand.CanExecute(null))
+            {
+                selected.MoveDownCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
+        }
+
+        if (e.Key is Key.Enter or Key.Right && selected.CanDrillIn)
         {
             pane.RequestOpenEntry(selected);
             e.Handled = true;
@@ -548,7 +713,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         }
 
         return source.GetSelfAndVisualAncestors().Any(v =>
-            v is TextBox or CheckBox or ComboBox or Button or ToggleButton or AutoCompleteBox or Controls.FontFamilyPicker);
+            v is TextBox or CheckBox or ComboBox or Button or ToggleButton or AutoCompleteBox or FontFamilyPicker);
     }
 
     private static PropertyEntry? FindEntryFromSource(Visual? source)

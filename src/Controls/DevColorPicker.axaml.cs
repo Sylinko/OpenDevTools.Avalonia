@@ -7,6 +7,13 @@ namespace OpenDevTools.Avalonia.Controls;
 
 internal partial class DevColorPicker : DevUserControl<DevColorPickerViewModel>
 {
+    public static readonly DirectProperty<DevColorPicker, DevColorPickerViewModel?> ViewModelProperty =
+        AvaloniaProperty.RegisterDirect<DevColorPicker, DevColorPickerViewModel?>(
+            nameof(ViewModel),
+            o => o.ViewModel);
+
+    protected override DirectPropertyBase<DevColorPickerViewModel?>? ViewModelPropertyCore => ViewModelProperty;
+
     public DevColorPicker()
     {
         InitializeComponent();

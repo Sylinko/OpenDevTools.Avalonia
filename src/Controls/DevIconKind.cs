@@ -58,4 +58,5 @@ internal enum DevIconKind
     ArrowDown,
     Target,
     Origin,
+    GripVertical,
 }

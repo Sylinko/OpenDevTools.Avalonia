@@ -7,12 +7,14 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Trees;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views.Elements;
+using OpenDevTools.Avalonia.Views.Elements.Properties;
 using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Inspection;
@@ -531,6 +533,181 @@ public class PropertiesExplorerTests
     }
 
     [Test]
+    public void ContainerPane_SwitchesSections_SortsThreeState_BlocksReorder_AndInspectsComplexKey()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var list = new List<string> { "Charlie", "Alpha", "Bravo" };
+            using var explorer = CreateExplorer(list, "Items");
+            var pane = explorer.NavigationFrames[0];
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsContainerPane, Is.True);
+                Assert.That(pane.IsShowingContainerElements, Is.True);
+                Assert.That(pane.VisibleEntries.All(e => e.Kind == PropertyEntryKind.CollectionItem), Is.True);
+                Assert.That(pane.VisibleEntries.All(e => !e.ShowGroupHeader), Is.True);
+            });
+
+            // Switch to Properties section: only container object properties appear.
+            pane.SwitchToPropertiesCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.IsShowingObjectProperties, Is.True);
+                Assert.That(pane.VisibleEntries.Any(e => e.Name == nameof(List<string>.Count)), Is.True);
+                Assert.That(pane.VisibleEntries.Any(e => e.Kind == PropertyEntryKind.CollectionItem), Is.False);
+            });
+
+            pane.SwitchToElementsCommand.Execute(null);
+            Assert.That(pane.VisibleEntries.Select(e => e.Value), Is.EqualTo(new[] { "Charlie", "Alpha", "Bravo" }));
+
+            // Three-state Value sort: Ascending -> Descending -> None; reorder disabled while sorted.
+            pane.SortByValueCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.VisibleEntries.Select(e => e.Value), Is.EqualTo(new[] { "Alpha", "Bravo", "Charlie" }));
+                Assert.That(pane.VisibleEntries.All(e => e.IsReorderBlockedByView), Is.True);
+                Assert.That(pane.VisibleEntries.All(e => !e.CanMoveUp && !e.CanMoveDown), Is.True);
+            });
+
+            pane.SortByValueCommand.Execute(null);
+            Assert.That(pane.VisibleEntries.Select(e => e.Value), Is.EqualTo(new[] { "Charlie", "Bravo", "Alpha" }));
+
+            pane.SortByValueCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pane.VisibleEntries.Select(e => e.Value), Is.EqualTo(new[] { "Charlie", "Alpha", "Bravo" }));
+                Assert.That(pane.VisibleEntries.All(e => !e.IsReorderBlockedByView), Is.True);
+            });
+
+            // Filtering also blocks reorder.
+            pane.Filter.FilterText = "Alpha";
+            Assert.That(pane.VisibleEntries.All(e => e.IsReorderBlockedByView), Is.True);
+
+            // Complex Dictionary key supports InspectKeyCommand.
+            var dict = new ResourceDictionary
+            {
+                [typeof(Button)] = "ButtonStyle",
+            };
+            using var dictExplorer = CreateExplorer(dict, "Resources");
+            var dictPane = dictExplorer.NavigationFrames[0];
+            var typeKeyEntry = dictPane.VisibleEntries.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(typeKeyEntry.Name, Is.EqualTo("typeof(Button)"));
+                Assert.That(typeKeyEntry.CanInspectKey, Is.True);
+            });
+
+            typeKeyEntry.InspectKeyCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(dictExplorer.NavigationFrames, Has.Count.EqualTo(2));
+                Assert.That(dictExplorer.CurrentFrame?.Target, Is.EqualTo(typeof(Button)));
+            });
+        });
+    }
+
+    [Test]
+    public void ContainerPane_ScopesAddButton_AndReordersAtomically()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var ledger = new DevToolsChangeLedger(new CompositeSourceLocator([]));
+            var list = new List<string> { "Zero", "One", "Two", "Three" };
+            using var explorer = CreateExplorer(list, "Items", ledger);
+            var pane = explorer.NavigationFrames[0];
+
+            // ShowAddItemButton is true only in Elements section of mutable containers.
+            Assert.That(pane.ShowAddItemButton, Is.True);
+            pane.SwitchToPropertiesCommand.Execute(null);
+            Assert.That(pane.ShowAddItemButton, Is.False);
+            pane.SwitchToElementsCommand.Execute(null);
+            Assert.That(pane.ShowAddItemButton, Is.True);
+
+            // Dictionary behaves identically for Add button scoping.
+            var dict = new Dictionary<string, int> { ["a"] = 1 };
+            using var dictExplorer = CreateExplorer(dict, "Dict");
+            var dictPane = dictExplorer.NavigationFrames[0];
+            Assert.That(dictPane.ShowAddItemButton, Is.True);
+            dictPane.SwitchToPropertiesCommand.Execute(null);
+            Assert.That(dictPane.ShowAddItemButton, Is.False);
+
+            // Non-growable containers never show Add button.
+            using var arrayExplorer = CreateExplorer(new[] { 1, 2 }, "Array");
+            Assert.That(arrayExplorer.NavigationFrames[0].ShowAddItemButton, Is.False);
+            using var readOnlyExplorer = CreateExplorer(new System.Collections.ObjectModel.ReadOnlyCollection<int>([1, 2]), "ReadOnly");
+            Assert.That(readOnlyExplorer.NavigationFrames[0].ShowAddItemButton, Is.False);
+
+            // Empty mutable list keeps column header and Add button visible on Elements (including when filtered).
+            using var emptyExplorer = CreateExplorer(new List<string>(), "Empty");
+            var emptyPane = emptyExplorer.NavigationFrames[0];
+            Assert.Multiple(() =>
+            {
+                Assert.That(emptyPane.ShowContainerColumnHeader, Is.True);
+                Assert.That(emptyPane.ShowAddItemButton, Is.True);
+            });
+            emptyPane.Filter.FilterText = "missing";
+            Assert.Multiple(() =>
+            {
+                Assert.That(emptyPane.ShowContainerColumnHeader, Is.True);
+                Assert.That(emptyPane.ShowAddItemButton, Is.True);
+            });
+            emptyPane.Filter.FilterText = string.Empty;
+            emptyPane.SwitchToPropertiesCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(emptyPane.ShowContainerColumnHeader, Is.False);
+                Assert.That(emptyPane.ShowAddItemButton, Is.False);
+            });
+
+            // Unevaluated Deferred sequence hides column header.
+            using var deferredExplorer = CreateExplorer(Enumerable.Range(0, 5).Select(i => i), "Deferred");
+            Assert.That(deferredExplorer.NavigationFrames[0].ShowContainerColumnHeader, Is.False);
+
+            // MoveCollectionItemTo performs atomic single move + single ledger entry.
+            var movedDown = pane.MoveCollectionItemTo(pane.VisibleEntries[0], 2);
+            Assert.Multiple(() =>
+            {
+                Assert.That(movedDown, Is.True);
+                Assert.That(list, Is.EqualTo(new[] { "One", "Two", "Zero", "Three" }));
+                Assert.That(pane.VisibleEntries.Select(e => e.Value), Is.EqualTo(new[] { "One", "Two", "Zero", "Three" }));
+                Assert.That(ledger.Entries, Has.Count.EqualTo(1));
+                Assert.That(ledger.Entries[0].LastMutationKind, Is.EqualTo(PropertyMutationKind.CollectionMove));
+            });
+
+            var movedUp = pane.MoveCollectionItemTo(pane.VisibleEntries[2], 0);
+            Assert.Multiple(() =>
+            {
+                Assert.That(movedUp, Is.True);
+                Assert.That(list, Is.EqualTo(new[] { "Zero", "One", "Two", "Three" }));
+                Assert.That(ledger.Entries, Has.Count.EqualTo(2));
+                Assert.That(ledger.Entries[1].LastMutationKind, Is.EqualTo(PropertyMutationKind.CollectionMove));
+            });
+
+            // Reorder blocked when sorted or filtered.
+            pane.SortByValueCommand.Execute(null);
+            Assert.That(pane.MoveCollectionItemTo(pane.VisibleEntries[0], 2), Is.False);
+            pane.SortByValueCommand.Execute(null);
+            pane.SortByValueCommand.Execute(null);
+            pane.Filter.FilterText = "Zero";
+            Assert.That(pane.MoveCollectionItemTo(pane.VisibleEntries[0], 1), Is.False);
+
+            // Pure insertion-to-target index helper.
+            Assert.Multiple(() =>
+            {
+                Assert.That(OpenDevTools.Avalonia.Views.Elements.Properties.CollectionReorderDragHandler.ComputeTargetIndex(0, 0), Is.EqualTo(0));
+                Assert.That(OpenDevTools.Avalonia.Views.Elements.Properties.CollectionReorderDragHandler.ComputeTargetIndex(0, 1), Is.EqualTo(0));
+                Assert.That(OpenDevTools.Avalonia.Views.Elements.Properties.CollectionReorderDragHandler.ComputeTargetIndex(0, 2), Is.EqualTo(1));
+                Assert.That(OpenDevTools.Avalonia.Views.Elements.Properties.CollectionReorderDragHandler.ComputeTargetIndex(0, 4), Is.EqualTo(3));
+                Assert.That(OpenDevTools.Avalonia.Views.Elements.Properties.CollectionReorderDragHandler.ComputeTargetIndex(2, 0), Is.EqualTo(0));
+                Assert.That(OpenDevTools.Avalonia.Views.Elements.Properties.CollectionReorderDragHandler.ComputeTargetIndex(2, 2), Is.EqualTo(2));
+                Assert.That(OpenDevTools.Avalonia.Views.Elements.Properties.CollectionReorderDragHandler.ComputeTargetIndex(2, 3), Is.EqualTo(2));
+                Assert.That(OpenDevTools.Avalonia.Views.Elements.Properties.CollectionReorderDragHandler.ComputeTargetIndex(2, 4), Is.EqualTo(3));
+            });
+        });
+    }
+
+    [Test]
     public void PropertyPaneViewModel_ShowOnlyModified_RebuildsWhenLedgerChangesExternally()
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
@@ -560,6 +737,205 @@ public class PropertiesExplorerTests
             ledger.Revert(entry);
 
             Assert.That(pane.VisibleEntries.Any(e => e.Name == nameof(Control.Width)), Is.False);
+        });
+    }
+
+    [Test]
+    public void NavigationHistory_SupportsAuxiliaryKeyAndSetDrillIn_BackAndForward()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var dict = new ResourceDictionary
+            {
+                [typeof(Button)] = "Btn",
+            };
+            using var dictExplorer = CreateExplorer(dict, "Resources");
+            var dictPane = dictExplorer.NavigationFrames[0];
+            dictPane.VisibleEntries.Single().InspectKeyCommand.Execute(null);
+            Assert.That(dictExplorer.CurrentFrame?.Target, Is.EqualTo(typeof(Button)));
+
+            dictExplorer.GoBackCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(dictExplorer.AddressError, Is.Null);
+                Assert.That(dictExplorer.CurrentFrame?.Target, Is.SameAs(dict));
+            });
+
+            dictExplorer.GoForwardCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(dictExplorer.AddressError, Is.Null);
+                Assert.That(dictExplorer.CurrentFrame?.Target, Is.EqualTo(typeof(Button)));
+            });
+
+            var set = new HashSet<Button> { new() { Name = "SetBtn" } };
+            using var setExplorer = CreateExplorer(set, "Buttons");
+            var setPane = setExplorer.NavigationFrames[0];
+            var setEntry = setPane.VisibleEntries.Single();
+            setEntry.OpenEntryCommand.Execute(null);
+            Assert.That(setExplorer.CurrentFrame?.Target, Is.InstanceOf<Button>());
+            setExplorer.GoBackCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(setExplorer.AddressError, Is.Null);
+                Assert.That(setExplorer.CurrentFrame?.Target, Is.SameAs(set));
+            });
+            setExplorer.GoForwardCommand.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(setExplorer.AddressError, Is.Null);
+                Assert.That(setExplorer.CurrentFrame?.Target, Is.InstanceOf<Button>());
+            });
+        });
+    }
+
+    [Test]
+    public void ContainerPane_CanPin_FilterBarCount_FocusAvaloniaProperty_AndPathCulture()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var list = new List<string> { "one" };
+            using var explorer = CreateExplorer(list, "Items");
+            var pane = explorer.NavigationFrames[0];
+            Assert.That(pane.VisibleEntries[0].CanPin, Is.False);
+            pane.SwitchToPropertiesCommand.Execute(null);
+            Assert.That(pane.VisibleEntries.First(e => e.Name == nameof(List<string>.Count)).CanPin, Is.True);
+
+            using var buttonExplorer = CreateExplorer(new Button(), "Btn");
+            var buttonPane = buttonExplorer.NavigationFrames[0];
+            var filterBarCountNotified = false;
+            buttonPane.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(PropertyPaneViewModel.ShowFilterBarCount))
+                {
+                    filterBarCountNotified = true;
+                }
+            };
+            Assert.That(buttonPane.ShowFilterBarCount, Is.True);
+            buttonExplorer.Mode = PropertiesExplorerMode.Columns;
+            Assert.Multiple(() =>
+            {
+                Assert.That(buttonPane.ShowFilterBarCount, Is.False);
+                Assert.That(filterBarCountNotified, Is.True);
+            });
+
+            var styles = new global::Avalonia.Styling.Styles();
+            using var stylesExplorer = CreateExplorer(styles, "Styles");
+            var stylesPane = stylesExplorer.NavigationFrames[0];
+            Assert.That(stylesPane.IsShowingContainerElements, Is.True);
+            stylesPane.FocusAvaloniaProperty(StyledElement.NameProperty);
+            // Styles is AvaloniaObject; FocusAvaloniaProperty switches to Properties section even if property isn't registered.
+            Assert.That(stylesPane.IsShowingObjectProperties, Is.True);
+
+            var previousCulture = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+                var decimalDict = new Dictionary<double, string> { [1.5] = "one-half", [15.0] = "fifteen" };
+                var token = PropertyPathResolver.FormatDictionaryKeyToken(1.5);
+                Assert.That(token, Is.EqualTo("[\"1.5\"]"));
+                Assert.That(PropertyPathResolver.TryResolve(new { Map = decimalDict }, "Root", $"Map{token}", out var chain, out var err), Is.True, err);
+                Assert.That(chain[^1].Target, Is.EqualTo("one-half"));
+
+                var dottedDict = new Dictionary<string, string> { ["a.b"] = "dotted" };
+                Assert.That(PropertyPathResolver.TryResolve(new { Map = dottedDict }, "Root", "Map[a.b]", out var dotChain, out var dotErr), Is.True, dotErr);
+                Assert.That(dotChain[^1].Target, Is.EqualTo("dotted"));
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = previousCulture;
+            }
+        });
+    }
+
+    [Test]
+    public void DraftValueEntry_ClearsOnTypeSwitch_AndDispose_AndCollectionChangeDoesNotDoubleRebuild()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var oc = new System.Collections.ObjectModel.ObservableCollection<object> { "first" };
+            using var explorer = CreateExplorer(oc, "Items");
+            var pane = explorer.NavigationFrames[0];
+
+            pane.PrepareAddDraft();
+            var firstDraft = pane.DraftValueEntry;
+            Assert.That(firstDraft, Is.Not.Null);
+            pane.NewItemText = "stale";
+            if (pane.AddableTypes.Count > 1)
+            {
+                pane.SelectedAddType = pane.AddableTypes[1];
+                Assert.That(pane.NewItemText, Is.Empty);
+                Assert.That(pane.DraftValueEntry, Is.Not.SameAs(firstDraft));
+            }
+
+            pane.NewItemText = "added";
+            Assert.That(pane.TryAddItem(), Is.True);
+            var changedCount = 0;
+            pane.VisibleEntries.CollectionChanged += (_, _) => changedCount++;
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.That(changedCount, Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public void PropertyPaneView_ViewModelDirectProperty_NotifiesBindingsOnDataContextSwap()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            using var explorer1 = CreateExplorer(new List<string> { "Alpha" }, "List1");
+            using var explorer2 = CreateExplorer(new List<string> { "Beta" }, "List2");
+            var view = new PropertyPaneView();
+            var window = new Window
+            {
+                Width = 480,
+                Height = 280,
+                Content = view,
+            };
+
+            var notifications = new List<PropertyPaneViewModel?>();
+            view.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == PropertyPaneView.ViewModelProperty)
+                {
+                    notifications.Add(view.ViewModel);
+                }
+            };
+
+            try
+            {
+                view.DataContext = explorer1.NavigationFrames[0];
+                window.Show();
+                window.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var host1 = view.GetVisualDescendants().OfType<PropertyRowEditorHost>().FirstOrDefault();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(view.ViewModel, Is.SameAs(explorer1.NavigationFrames[0]));
+                    Assert.That(notifications, Has.Count.EqualTo(1));
+                    Assert.That(notifications[0], Is.SameAs(explorer1.NavigationFrames[0]));
+                    Assert.That(host1, Is.Not.Null);
+                    Assert.That(host1?.Explorer, Is.SameAs(explorer1));
+                });
+
+                view.DataContext = explorer2.NavigationFrames[0];
+                window.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var host2 = view.GetVisualDescendants().OfType<PropertyRowEditorHost>().FirstOrDefault();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(view.ViewModel, Is.SameAs(explorer2.NavigationFrames[0]));
+                    Assert.That(notifications, Has.Count.EqualTo(2));
+                    Assert.That(notifications[1], Is.SameAs(explorer2.NavigationFrames[0]));
+                    Assert.That(host2, Is.Not.Null);
+                    Assert.That(host2?.Explorer, Is.SameAs(explorer2));
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
         });
     }
 

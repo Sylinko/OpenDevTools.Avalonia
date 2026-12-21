@@ -81,6 +81,7 @@ internal sealed class DevIcon : Control
             [DevIconKind.ArrowDown] = "M12 5l0 14 M18 13l-6 6 M6 13l6 6",
             [DevIconKind.Target] = "M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0 -10 0 M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0",
             [DevIconKind.Origin] = "M12 12m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+            [DevIconKind.GripVertical] = "M9 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M9 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M9 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M15 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0",
         };
 
     static DevIcon()

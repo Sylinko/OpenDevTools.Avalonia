@@ -1,4 +1,7 @@
+using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.VisualTree;
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties;
@@ -137,6 +140,28 @@ internal sealed class PropertyRowEditorHost : Decorator
                 return (success, error);
             });
 
-        Child = provider.CreateInlineEditor(context);
+        var editor = provider.CreateInlineEditor(context);
+        if (!entry.ShowKeyColumn && entry.IsReadOnly && editor is TextBox)
+        {
+            var textBlock = new SelectableTextBlock
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Text = entry.SummaryText,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            textBlock.Classes.Add("dev-prop-name");
+            if (entry.Value is null)
+            {
+                textBlock.Classes.Add("muted");
+            }
+
+            ToolTipAssist.SetShowWhenTrimmed(textBlock, true);
+            ToolTip.SetTip(textBlock, entry.ValueToolTip);
+
+            Child = textBlock;
+            return;
+        }
+
+        Child = editor;
     }
 }

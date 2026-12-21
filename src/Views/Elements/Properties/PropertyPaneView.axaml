@@ -1,8 +1,8 @@
 <UserControl
   x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.PropertyPaneView" xmlns="https://github.com/avaloniaui"
-  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
-  xmlns:props="using:OpenDevTools.Avalonia.Inspection.Properties" xmlns:views="using:OpenDevTools.Avalonia.Views.Elements.Properties"
-  x:DataType="props:PropertyPaneViewModel">
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:collections="using:OpenDevTools.Avalonia.Inspection.Properties.Collections"
+  xmlns:controls="using:OpenDevTools.Avalonia.Controls" xmlns:props="using:OpenDevTools.Avalonia.Inspection.Properties"
+  xmlns:views="using:OpenDevTools.Avalonia.Views.Elements.Properties" x:DataType="props:PropertyPaneViewModel">
 
   <DockPanel>
     <!--  Pane Header (shown in Columns mode; hidden in Drill-In to avoid duplicate bar)  -->
@@ -14,20 +14,10 @@
         <StackPanel
           DockPanel.Dock="Right" VerticalAlignment="Center"
           Orientation="Horizontal" Spacing="4">
-          <Border
-            Padding="4,0" VerticalAlignment="Center"
-            Background="{DynamicResource DevWarnTintBrush}"
-            BorderBrush="{DynamicResource DevWarnBorderBrush}"
-            BorderThickness="1" CornerRadius="2"
-            IsVisible="{Binding ShowReadOnlyBadge}">
-            <TextBlock
-              FontSize="10"
-              Foreground="{DynamicResource DevWarnBrush}"
-              Text="ReadOnly"/>
-          </Border>
           <TextBlock
-            Classes="muted" VerticalAlignment="Center"
+            Classes="muted mono" VerticalAlignment="Center"
             FontSize="10.5"
+            IsVisible="{Binding !IsContainerPane}"
             Text="{Binding CountText}"/>
           <Button
             Classes="dev-icon-btn" Width="22"
@@ -57,9 +47,72 @@
       </DockPanel>
     </Border>
 
+    <!--  Container Section Switcher & Capability Header  -->
+    <Border
+      Classes="dev-container-bar" DockPanel.Dock="Top"
+      IsVisible="{Binding IsContainerPane}">
+      <DockPanel LastChildFill="False">
+        <controls:SegmentedControl
+          DockPanel.Dock="Left" VerticalAlignment="Center"
+          SelectedOption="{Binding SelectedContainerSectionOption, Mode=TwoWay}">
+          <controls:SegmentedControlItem Value="{x:Static collections:ContainerViewSection.Elements}">
+            <StackPanel
+              Orientation="Horizontal" Spacing="5">
+              <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding ElementsTabLabel}"/>
+              <TextBlock
+                Classes="muted mono" VerticalAlignment="Center"
+                FontSize="10"
+                Text="{Binding ElementsTabCountText}"/>
+            </StackPanel>
+          </controls:SegmentedControlItem>
+          <controls:SegmentedControlItem Value="{x:Static collections:ContainerViewSection.Properties}">
+            <StackPanel
+              Orientation="Horizontal" Spacing="5">
+              <TextBlock
+                VerticalAlignment="Center" Text="Properties"/>
+              <TextBlock
+                Classes="muted mono" VerticalAlignment="Center"
+                FontSize="10"
+                Text="{Binding PropertiesTabCountText}"/>
+            </StackPanel>
+          </controls:SegmentedControlItem>
+        </controls:SegmentedControl>
+
+        <StackPanel
+          DockPanel.Dock="Right" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="4">
+          <Border
+            Classes="dev-badge"
+            IsVisible="{Binding ShowUnorderedBadge}"
+            ToolTip.Tip="Iteration order is not guaranteed; items cannot be reordered">
+            <TextBlock Text="Unordered"/>
+          </Border>
+          <Border
+            Classes="dev-badge"
+            IsVisible="{Binding ShowFixedSizeBadge}"
+            ToolTip.Tip="Length is fixed; existing elements can be modified in place">
+            <TextBlock Text="Fixed size"/>
+          </Border>
+          <Border
+            Classes="dev-badge accent"
+            IsVisible="{Binding ShowDeferredBadge}"
+            ToolTip.Tip="Enumerating this sequence may execute code; evaluate explicitly">
+            <TextBlock Text="Deferred"/>
+          </Border>
+          <Border
+            Classes="dev-badge warn"
+            IsVisible="{Binding ShowReadOnlyBadge}">
+            <TextBlock Text="Read-only"/>
+          </Border>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
     <!--  Filter & Options Toolbar  -->
     <Border
-      DockPanel.Dock="Top" Padding="6,3"
+      DockPanel.Dock="Top" Padding="6,3,4,3"
       Background="{DynamicResource DevHeaderBrush}"
       BorderBrush="{DynamicResource DevBorderBrush}"
       BorderThickness="0,0,0,1">
@@ -67,7 +120,7 @@
         ColumnDefinitions="*,Auto" ColumnSpacing="4">
         <controls:FilterTextBox
           x:Name="PaneFilterBox" Grid.Column="0"
-          PlaceholderText="Filter properties..."
+          PlaceholderText="{Binding FilterPlaceholderText}"
           Text="{Binding Filter.FilterText, Mode=TwoWay}"
           UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
           UseRegexFilter="{Binding Filter.UseRegex}"
@@ -75,31 +128,16 @@
         <StackPanel
           Grid.Column="1" VerticalAlignment="Center"
           Orientation="Horizontal" Spacing="2">
-          <Border
-            Padding="4,0" VerticalAlignment="Center"
-            Background="{DynamicResource DevWarnTintBrush}"
-            BorderBrush="{DynamicResource DevWarnBorderBrush}"
-            BorderThickness="1" CornerRadius="2">
-            <Border.IsVisible>
-              <MultiBinding Converter="{x:Static BoolConverters.And}">
-                <Binding Path="!ShowPaneHeader"/>
-                <Binding Path="ShowReadOnlyBadge"/>
-              </MultiBinding>
-            </Border.IsVisible>
-            <TextBlock
-              FontSize="10"
-              Foreground="{DynamicResource DevWarnBrush}"
-              Text="ReadOnly"/>
-          </Border>
           <TextBlock
-            Classes="muted" Margin="2,0"
+            Classes="muted mono" Margin="2,0"
             VerticalAlignment="Center" FontSize="10.5"
-            IsVisible="{Binding !ShowPaneHeader}"
+            IsVisible="{Binding ShowFilterBarCount}"
             Text="{Binding CountText}"/>
           <Button
             Classes="dev-icon-btn" Width="24"
             Height="24"
             Classes.active="{Binding HasCustomFilterOptions}"
+            IsVisible="{Binding IsShowingObjectProperties}"
             ToolTip.Tip="Filter options">
             <controls:DevIcon
               Kind="Sliders" Size="14"/>
@@ -154,97 +192,201 @@
       </Grid>
     </Border>
 
-    <!--  Collection / Dictionary Add Bar  -->
+    <!--  Sortable Container Column Header  -->
     <Border
-      DockPanel.Dock="Top" Padding="6,4"
-      Background="{DynamicResource DevHeaderBrush}"
-      BorderBrush="{DynamicResource DevBorderBrush}"
-      BorderThickness="0,0,0,1"
-      IsVisible="{Binding ShowAddBar}">
-      <StackPanel Spacing="3">
-        <!--  Collection Add Row  -->
-        <Grid
-          ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4"
-          IsVisible="{Binding CanAddCollectionItem}">
-          <ComboBox
-            Classes="dev-inline-combo" Grid.Column="0"
-            MaxWidth="130"
-            ItemsSource="{Binding AddableTypes}"
-            SelectedItem="{Binding SelectedAddType, Mode=TwoWay}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="props:InstantiableTypeOption">
+      Classes="dev-container-col-header" DockPanel.Dock="Top"
+      IsVisible="{Binding ShowContainerColumnHeader}">
+      <DockPanel LastChildFill="True">
+        <Button
+          x:Name="AddItemButton" Classes="dev-primary-btn compact"
+          DockPanel.Dock="Right" Margin="4,0,6,0"
+          VerticalAlignment="Center"
+          IsVisible="{Binding ShowAddItemButton}"
+          ToolTip.Tip="{Binding AddDialogTitle}">
+          <controls:DevIcon
+            Kind="Plus" Size="12"/>
+          <Button.Flyout>
+            <Flyout
+              Closed="OnAddFlyoutClosed" Opened="OnAddFlyoutOpened"
+              Placement="BottomEdgeAlignedRight">
+              <StackPanel
+                x:Name="AddFlyoutContent" Width="296"
+                Margin="2" Spacing="8">
                 <TextBlock
-                  FontSize="11"
-                  Text="{Binding DisplayName}"/>
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <TextBox
-            Classes="dev-inline-input" Grid.Column="1"
-            PlaceholderText="Optional value (Enter)"
-            Text="{Binding NewItemText, Mode=TwoWay}"/>
-          <Button
-            Classes="dev-small-btn" Grid.Column="2"
-            Command="{Binding AddCollectionItemCommand}">
-            <StackPanel
-              Orientation="Horizontal" Spacing="3">
-              <controls:DevIcon
-                Kind="Plus" Size="11"/>
-              <TextBlock
-                VerticalAlignment="Center" Text="Add"/>
-            </StackPanel>
-          </Button>
-        </Grid>
+                  FontSize="12" FontWeight="SemiBold"
+                  Text="{Binding AddDialogTitle}"/>
 
-        <!--  Dictionary Add Row  -->
-        <Grid
-          ColumnDefinitions="90,Auto,*,Auto" ColumnSpacing="4"
-          IsVisible="{Binding CanAddDictionaryEntry}">
-          <TextBox
-            Classes="dev-inline-input" Grid.Column="0"
-            PlaceholderText="Key"
-            Text="{Binding NewDictionaryKeyText, Mode=TwoWay}"/>
-          <ComboBox
-            Classes="dev-inline-combo" Grid.Column="1"
-            MaxWidth="110"
-            ItemsSource="{Binding AddableTypes}"
-            SelectedItem="{Binding SelectedAddType, Mode=TwoWay}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="props:InstantiableTypeOption">
+                <StackPanel
+                  IsVisible="{Binding IsDictionaryPane}"
+                  Spacing="3">
+                  <StackPanel
+                    Orientation="Horizontal" Spacing="6">
+                    <TextBlock
+                      Classes="dev-label" Text="Key"/>
+                    <TextBlock
+                      Classes="muted mono" VerticalAlignment="Center"
+                      FontSize="10"
+                      Text="{Binding KeyTypeDisplayName}"/>
+                  </StackPanel>
+                  <TextBox
+                    Classes="dev-inline-input"
+                    PlaceholderText="{Binding AddKeyPlaceholderText}"
+                    Text="{Binding NewDictionaryKeyText, Mode=TwoWay}"/>
+                </StackPanel>
+
+                <StackPanel
+                  IsVisible="{Binding ShowAddTypeSelector}"
+                  Spacing="3">
+                  <TextBlock
+                    Classes="dev-label" Text="Type"/>
+                  <ComboBox
+                    Classes="dev-inline-combo" HorizontalAlignment="Stretch"
+                    ItemsSource="{Binding AddableTypes}"
+                    SelectedItem="{Binding SelectedAddType, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="props:InstantiableTypeOption">
+                        <TextBlock
+                          FontSize="11"
+                          Text="{Binding DisplayName}"/>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="3">
+                  <TextBlock
+                    Classes="dev-label" Text="Value"/>
+                  <views:PropertyRowEditorHost
+                    Entry="{Binding DraftValueEntry}"
+                    Explorer="{Binding Explorer}"
+                    IsVisible="{Binding ShowDraftValueEditor}"/>
+                  <TextBox
+                    Classes="dev-inline-input"
+                    IsVisible="{Binding ShowAddTextFallback}"
+                    PlaceholderText="{Binding AddValuePlaceholderText}"
+                    Text="{Binding NewItemText, Mode=TwoWay}"/>
+                </StackPanel>
+
                 <TextBlock
-                  FontSize="11"
-                  Text="{Binding DisplayName}"/>
-              </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
-          <TextBox
-            Classes="dev-inline-input" Grid.Column="2"
-            PlaceholderText="Value (optional)"
-            Text="{Binding NewItemText, Mode=TwoWay}"/>
-          <Button
-            Classes="dev-small-btn" Grid.Column="3"
-            Command="{Binding AddDictionaryEntryCommand}">
-            <StackPanel
-              Orientation="Horizontal" Spacing="3">
-              <controls:DevIcon
-                Kind="Plus" Size="11"/>
-              <TextBlock
-                VerticalAlignment="Center" Text="Add"/>
-            </StackPanel>
-          </Button>
-        </Grid>
+                  FontSize="10.5"
+                  Foreground="{DynamicResource DevWarnBrush}"
+                  IsVisible="{Binding HasMutationError}"
+                  Text="{Binding MutationError}"
+                  TextWrapping="Wrap"/>
 
+                <StackPanel
+                  HorizontalAlignment="Right" Orientation="Horizontal"
+                  Spacing="6">
+                  <Button
+                    Classes="dev-small-btn" Click="OnAddFlyoutCancelClick"
+                    Content="Cancel"/>
+                  <Button
+                    Classes="dev-primary-btn"
+                    Command="{Binding AddCollectionItemCommand}"
+                    Content="Add"/>
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+
+        <Panel>
+          <!--  Two-column header (Indexed / Map / Deferred)  -->
+          <Grid
+            Margin="6,0,2,0" ColumnDefinitions="Auto,*"
+            ColumnSpacing="6"
+            IsVisible="{Binding ShowSecondaryColumnHeader}">
+            <Button
+              Classes="dev-col-header" Grid.Column="0"
+              Width="{Binding NameColumnWidth}"
+              Classes.sorted="{Binding IsKeySorted}"
+              Command="{Binding SortByKeyCommand}"
+              ToolTip.Tip="Click to toggle sort (ascending, descending, original order)">
+              <DockPanel LastChildFill="True">
+                <controls:DevIcon
+                  DockPanel.Dock="Right" VerticalAlignment="Center"
+                  IsVisible="{Binding IsKeySorted}"
+                  Kind="{Binding KeySortIconKind}"
+                  Size="10"/>
+                <TextBlock
+                  Classes="dev-label" VerticalAlignment="Center"
+                  Text="{Binding PrimaryColumnHeaderText}"/>
+              </DockPanel>
+            </Button>
+            <Button
+              Classes="dev-col-header" Grid.Column="1"
+              Classes.sorted="{Binding IsValueSorted}"
+              Command="{Binding SortByValueCommand}"
+              ToolTip.Tip="Click to toggle sort (ascending, descending, original order)">
+              <DockPanel LastChildFill="True">
+                <controls:DevIcon
+                  DockPanel.Dock="Right" VerticalAlignment="Center"
+                  IsVisible="{Binding IsValueSorted}"
+                  Kind="{Binding ValueSortIconKind}"
+                  Size="10"/>
+                <TextBlock
+                  Classes="dev-label" VerticalAlignment="Center"
+                  Text="Value"/>
+              </DockPanel>
+            </Button>
+          </Grid>
+
+          <!--  Single-column header (Set)  -->
+          <Button
+            Classes="dev-col-header" Margin="6,0,2,0"
+            Classes.sorted="{Binding IsKeySorted}"
+            Command="{Binding SortByKeyCommand}"
+            IsVisible="{Binding IsSingleColumnElements}"
+            ToolTip.Tip="Click to toggle sort (ascending, descending, original order)">
+            <DockPanel LastChildFill="True">
+              <controls:DevIcon
+                DockPanel.Dock="Right" VerticalAlignment="Center"
+                IsVisible="{Binding IsKeySorted}"
+                Kind="{Binding KeySortIconKind}"
+                Size="10"/>
+              <TextBlock
+                Classes="dev-label" VerticalAlignment="Center"
+                Text="{Binding PrimaryColumnHeaderText}"/>
+            </DockPanel>
+          </Button>
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <!--  Pagination / Deferred Footer  -->
+    <Border
+      Classes="dev-container-footer" DockPanel.Dock="Bottom"
+      IsVisible="{Binding ShowPaginationBar}">
+      <DockPanel LastChildFill="False">
         <TextBlock
-          FontSize="10.5"
-          Foreground="{DynamicResource DevWarnBrush}"
-          IsVisible="{Binding HasMutationError}"
-          Text="{Binding MutationError}"
-          TextTrimming="CharacterEllipsis"/>
-      </StackPanel>
+          Classes="muted mono" DockPanel.Dock="Left"
+          VerticalAlignment="Center" FontSize="10.5"
+          Text="{Binding PaginationStatusText}"/>
+        <StackPanel
+          DockPanel.Dock="Right" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="4">
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding LoadMoreItemsCommand}"
+            Content="{Binding LoadMoreText}"
+            IsVisible="{Binding HasMoreItems}"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding LoadAllItemsCommand}"
+            Content="Load all"
+            IsVisible="{Binding CanLoadAllItems}"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding ReEvaluateDeferredCommand}"
+            Content="Re-evaluate"
+            IsVisible="{Binding ShowReEvaluateButton}"/>
+        </StackPanel>
+      </DockPanel>
     </Border>
 
     <!--  Virtualized Property List with In-Table Column Resizer & Sticky Group Header  -->
-    <Panel ClipToBounds="True">
+    <Panel
+      x:Name="PropertyListHost" ClipToBounds="True">
       <ListBox
         x:Name="PropertyList" Classes="dev-prop-list"
         DoubleTapped="OnPropertyListDoubleTapped"
@@ -260,7 +402,7 @@
                 Classes="dev-prop-group"
                 Classes.first-group="{Binding IsFirstVisibleGroup}"
                 Cursor="Hand"
-                IsVisible="{Binding IsFirstInGroup}"
+                IsVisible="{Binding ShowGroupHeader}"
                 PointerPressed="OnGroupHeaderPointerPressed" ToolTip.Tip="Click to jump to a property group">
                 <TextBlock
                   Classes="muted" VerticalAlignment="Center"
@@ -272,6 +414,7 @@
               <Border
                 Classes="dev-prop-row"
                 Classes.alt-row="{Binding IsAlternateRow}"
+                Classes.drag-source="{Binding IsDragSource}"
                 Classes.drill-active="{Binding IsActiveDrillIn}"
                 Tag="{Binding}">
                 <Border.ContextMenu>
@@ -286,8 +429,18 @@
                       </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem
+                      Command="{Binding InspectKeyCommand}"
+                      Header="Inspect key"
+                      IsVisible="{Binding CanInspectKey}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="ChevronRight" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
                       Command="{Binding TogglePinCommand}"
-                      Header="{Binding PinToolTip}">
+                      Header="{Binding PinToolTip}"
+                      IsVisible="{Binding CanPin}">
                       <MenuItem.Icon>
                         <controls:DevIcon
                           Kind="{Binding PinIconKind}"
@@ -339,6 +492,31 @@
                     </MenuItem>
                     <MenuItem
                       Header="-"
+                      IsVisible="{Binding IsReorderable}"/>
+                    <MenuItem
+                      Command="{Binding MoveUpCommand}"
+                      Header="Move up"
+                      IsVisible="{Binding IsReorderable}"
+                      ToolTip.ShowOnDisabled="True"
+                      ToolTip.Tip="{Binding MoveUpToolTip}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="ChevronUp" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
+                      Command="{Binding MoveDownCommand}"
+                      Header="Move down"
+                      IsVisible="{Binding IsReorderable}"
+                      ToolTip.ShowOnDisabled="True"
+                      ToolTip.Tip="{Binding MoveDownToolTip}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="ChevronDown" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
+                      Header="-"
                       IsVisible="{Binding CanRemove}"/>
                     <MenuItem
                       Command="{Binding RemoveItemCommand}"
@@ -362,14 +540,26 @@
                     IsVisible="{Binding IsSessionModified}"
                     Opacity="0.85"/>
 
-                  <Grid
-                    Margin="6,0,2,0" ColumnDefinitions="Auto,*"
-                    ColumnSpacing="6">
-                    <!--  Col 0: Resizable Property Name & Priority Indicator  -->
+                  <DockPanel
+                    Margin="6,0,2,0" LastChildFill="True">
+                    <!--  Col 0: Resizable Property Name / Key / Index (collapsed for unordered Set rows)  -->
                     <DockPanel
-                      Grid.Column="0"
+                      DockPanel.Dock="Left"
                       Width="{Binding $parent[views:PropertyPaneView].ViewModel?.NameColumnWidth}"
-                      VerticalAlignment="Center">
+                      Margin="0,0,6,0" VerticalAlignment="Stretch"
+                      IsVisible="{Binding ShowKeyColumn}">
+                      <Border
+                        Classes="dev-drag-handle" DockPanel.Dock="Left"
+                        Width="16" Margin="-2,0,2,0"
+                        VerticalAlignment="Stretch" Background="Transparent"
+                        Classes.blocked="{Binding IsReorderBlockedByView}"
+                        IsVisible="{Binding IsReorderable}"
+                        PointerPressed="OnDragHandlePointerPressed"
+                        ToolTip.Tip="{Binding DragHandleToolTip}">
+                        <controls:DevIcon
+                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                          Kind="GripVertical" Size="12"/>
+                      </Border>
                       <TextBlock
                         Classes="muted" DockPanel.Dock="Right"
                         Margin="4,0,0,0" VerticalAlignment="Center"
@@ -379,38 +569,26 @@
                       <TextBlock
                         Classes="dev-prop-name" VerticalAlignment="Center"
                         controls:ToolTipAssist.ShowWhenTrimmed="True"
+                        Classes.mono="{Binding IsMonospaceKey}"
                         Opacity="{Binding LabelOpacity}"
                         Text="{Binding Name}"
                         TextTrimming="CharacterEllipsis"/>
                     </DockPanel>
 
-                    <!--  Col 1: Resizable Value (with inline edit button) + Col 2 Flush-Right Fixed-Slot Actions  -->
+                    <!--  Col 1: Resizable Value + Col 2 Flush-Right Fixed-Slot Actions  -->
                     <views:PropertyValueRowPanel
-                      Grid.Column="1" ColumnSpacing="6"
+                      ColumnSpacing="6"
                       MaxValueWidth="{Binding $parent[views:PropertyPaneView].ViewModel?.ValueColumnWidth}"
-                      MinActionsWidth="84">
+                      MinActionsWidth="88">
                       <views:PropertyRowEditorHost
                         x:Name="EditorHost" VerticalAlignment="Center"
-                        Entry="{Binding}"/>
+                        Entry="{Binding}"
+                        Explorer="{Binding $parent[views:PropertyPaneView].ViewModel?.Explorer}"/>
 
                       <!--  Col 2: Right-Aligned Zero-Spacing Fixed-Slot Actions (Collection -> Pin -> Undo -> Inspect)  -->
                       <StackPanel
                         HorizontalAlignment="Right" VerticalAlignment="Center"
                         Orientation="Horizontal" Spacing="0">
-                        <Button
-                          Classes="dev-icon-btn dev-row-icon-btn"
-                          Command="{Binding MoveUpCommand}"
-                          IsVisible="{Binding IsReorderable}"
-                          ToolTip.Tip="Move up">
-                          <controls:DevIcon Kind="ChevronUp"/>
-                        </Button>
-                        <Button
-                          Classes="dev-icon-btn dev-row-icon-btn"
-                          Command="{Binding MoveDownCommand}"
-                          IsVisible="{Binding IsReorderable}"
-                          ToolTip.Tip="Move down">
-                          <controls:DevIcon Kind="ChevronDown"/>
-                        </Button>
                         <Button
                           Classes="dev-icon-btn dev-row-icon-btn"
                           Command="{Binding RemoveItemCommand}"
@@ -422,6 +600,7 @@
                           Classes="dev-icon-btn dev-row-icon-btn dev-pin-btn"
                           Classes.pinned="{Binding IsPinned}"
                           Command="{Binding TogglePinCommand}"
+                          IsVisible="{Binding CanPin}"
                           ToolTip.Tip="{Binding PinToolTip}">
                           <controls:DevIcon Kind="{Binding PinIconKind}"/>
                         </Button>
@@ -445,7 +624,7 @@
                         </Panel>
                       </StackPanel>
                     </views:PropertyValueRowPanel>
-                  </Grid>
+                  </DockPanel>
                 </Panel>
               </Border>
             </StackPanel>
@@ -453,7 +632,51 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <!--  Sticky Group Header Overlay (click to jump to any group)  -->
+      <!--  Deferred Sequence Prompt  -->
+      <StackPanel
+        MaxWidth="280" Margin="20"
+        HorizontalAlignment="Center" VerticalAlignment="Center"
+        IsVisible="{Binding ShowDeferredEvaluatePrompt}"
+        Spacing="8">
+        <StackPanel Spacing="2">
+          <TextBlock
+            HorizontalAlignment="Center" FontSize="12"
+            FontWeight="SemiBold" Text="Deferred sequence"/>
+          <TextBlock
+            Classes="muted mono" HorizontalAlignment="Center"
+            controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="10.5"
+            Text="{Binding DeferredSequenceTitle}"
+            TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <TextBlock
+          Classes="muted" HorizontalAlignment="Center"
+          FontSize="11" Text="Evaluating this sequence may execute code or trigger side effects in the host application."
+          TextAlignment="Center" TextWrapping="Wrap"/>
+        <Button
+          Classes="dev-primary-btn" HorizontalAlignment="Center"
+          Command="{Binding EvaluateDeferredCommand}"
+          Content="Evaluate"/>
+      </StackPanel>
+
+      <!--  Empty Elements State  -->
+      <StackPanel
+        MaxWidth="280" Margin="20"
+        HorizontalAlignment="Center" VerticalAlignment="Center"
+        IsVisible="{Binding ShowEmptyElementsState}"
+        Spacing="8">
+        <TextBlock
+          Classes="muted" HorizontalAlignment="Center"
+          FontSize="11.5"
+          Text="{Binding EmptyElementsMessage}"
+          TextAlignment="Center" TextWrapping="Wrap"/>
+        <Button
+          Classes="dev-small-btn" HorizontalAlignment="Center"
+          Command="{Binding SwitchToPropertiesCommand}"
+          Content="View Properties"
+          IsVisible="{Binding ShowJumpToPropertiesHint}"/>
+      </StackPanel>
+
+      <!--  Sticky Group Header Overlay (object properties mode only)  -->
       <Border
         x:Name="StickyGroupHeader" Classes="dev-prop-group dev-prop-sticky"
         VerticalAlignment="Top" Cursor="Hand"
@@ -468,6 +691,44 @@
             x:Name="StickyGroupHeaderText" Classes="muted"
             VerticalAlignment="Center" FontSize="10.5"
             FontWeight="SemiBold"/>
+        </DockPanel>
+      </Border>
+
+      <!--  Drag-Reorder Insertion Line Overlay  -->
+      <Grid
+        x:Name="ReorderInsertionIndicator" Height="8"
+        HorizontalAlignment="Stretch" VerticalAlignment="Top"
+        IsHitTestVisible="False" IsVisible="False">
+        <Ellipse
+          Width="6" Height="6"
+          Margin="3,0,0,0" HorizontalAlignment="Left"
+          VerticalAlignment="Center"
+          Fill="{DynamicResource DevAccentBrush}"/>
+        <Border
+          Height="2" Margin="6,0,4,0"
+          VerticalAlignment="Center"
+          Background="{DynamicResource DevAccentBrush}"
+          CornerRadius="1"/>
+      </Grid>
+
+      <!--  Drag-Reorder Floating Row Pill  -->
+      <Border
+        x:Name="ReorderDragPreview" Classes="dev-drag-preview"
+        MaxWidth="260" Margin="0"
+        HorizontalAlignment="Left" VerticalAlignment="Top"
+        IsHitTestVisible="False" IsVisible="False">
+        <DockPanel LastChildFill="True">
+          <controls:DevIcon
+            DockPanel.Dock="Left" Margin="0,0,4,0"
+            VerticalAlignment="Center" Kind="GripVertical"
+            Opacity="0.7" Size="12"/>
+          <TextBlock
+            x:Name="ReorderPreviewIndex" Classes="muted mono"
+            DockPanel.Dock="Left" Margin="0,0,8,0"
+            VerticalAlignment="Center" FontSize="11"/>
+          <TextBlock
+            x:Name="ReorderPreviewValue" VerticalAlignment="Center"
+            FontSize="11.5" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
       </Border>
 

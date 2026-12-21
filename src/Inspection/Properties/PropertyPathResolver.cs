@@ -2,6 +2,7 @@ using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using OpenDevTools.Avalonia.Inspection.Properties.Collections;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -40,7 +41,12 @@ internal static class PropertyPathResolver
 
     public static string FormatDictionaryKeyToken(object key)
     {
-        var text = key.ToString() ?? string.Empty;
+        var text = key switch
+        {
+            Type type => CollectionAdapterRegistry.FormatKeyDisplay(type),
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            _ => key.ToString() ?? string.Empty,
+        };
         var escaped = text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
         return $"[\"{escaped}\"]";
     }
@@ -139,9 +145,72 @@ internal static class PropertyPathResolver
                     chain.Add((new PropertyPathSegment(PropertyPathSegmentKind.DictionaryKey, $"[{bracketText}]", token, rawKey), nextValue));
                     current = nextValue;
                 }
+                else if (TryParseMultiDimCoordinates(bracketText, out var coords) && current is Array multiArray && multiArray.Rank == coords.Length)
+                {
+                    if (!AreCoordinatesInBounds(multiArray, coords))
+                    {
+                        error = $"Coordinates [{bracketText}] are out of range.";
+                        return false;
+                    }
+
+                    var nextValue = multiArray.GetValue(coords);
+                    if (nextValue is null)
+                    {
+                        error = $"Item [{bracketText}] is null.";
+                        return false;
+                    }
+
+                    var token = $"[{string.Join(", ", coords)}]";
+                    chain.Add((new PropertyPathSegment(PropertyPathSegmentKind.Index, token, token, coords), nextValue));
+                    current = nextValue;
+                }
                 else if (int.TryParse(bracketText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index))
                 {
-                    if (!TryStepIndex(current, index, out var nextValue, out var stepError))
+                    if (current is Array { Rank: 1 } oneDimArray && oneDimArray.GetLowerBound(0) != 0)
+                    {
+                        var lower = oneDimArray.GetLowerBound(0);
+                        var upper = oneDimArray.GetUpperBound(0);
+                        if (index < lower || index > upper)
+                        {
+                            error = $"Index [{index}] is out of range ({lower}..{upper}).";
+                            return false;
+                        }
+
+                        var arrayValue = oneDimArray.GetValue(index);
+                        if (arrayValue is null)
+                        {
+                            error = $"Item [{index}] is null.";
+                            return false;
+                        }
+
+                        var arrayToken = $"[{index}]";
+                        chain.Add((new PropertyPathSegment(PropertyPathSegmentKind.Index, arrayToken, arrayToken, new[] { index }), arrayValue));
+                        current = arrayValue;
+                        continue;
+                    }
+
+                    using var currentAdapter = CollectionAdapterRegistry.TryCreate(current);
+                    if (currentAdapter?.Kind == CollectionKind.Map)
+                    {
+                        if (!TryStepDictionaryWithAdapter(currentAdapter, bracketText, out var rawKey, out var dictValue, out var dictError))
+                        {
+                            error = dictError;
+                            return false;
+                        }
+
+                        if (dictValue is null)
+                        {
+                            error = $"Entry [{bracketText}] is null.";
+                            return false;
+                        }
+
+                        var dictToken = FormatDictionaryKeyToken(rawKey ?? bracketText);
+                        chain.Add((new PropertyPathSegment(PropertyPathSegmentKind.DictionaryKey, $"[{bracketText}]", dictToken, rawKey), dictValue));
+                        current = dictValue;
+                        continue;
+                    }
+
+                    if (!TryStepIndexWithAdapter(current, currentAdapter, index, out var nextValue, out var stepError))
                     {
                         error = stepError;
                         return false;
@@ -159,9 +228,44 @@ internal static class PropertyPathResolver
                 }
                 else if (bracketText.Contains('.', StringComparison.Ordinal))
                 {
+                    using var currentAdapter = CollectionAdapterRegistry.TryCreate(current);
+                    if (currentAdapter?.Kind == CollectionKind.Map)
+                    {
+                        if (!TryStepDictionaryWithAdapter(currentAdapter, bracketText, out var rawKey, out var mapValue, out var mapError))
+                        {
+                            error = mapError;
+                            return false;
+                        }
+
+                        if (mapValue is null)
+                        {
+                            error = $"Entry [{bracketText}] is null.";
+                            return false;
+                        }
+
+                        var mapToken = FormatDictionaryKeyToken(rawKey ?? bracketText);
+                        chain.Add((new PropertyPathSegment(PropertyPathSegmentKind.DictionaryKey, $"[{bracketText}]", mapToken, rawKey), mapValue));
+                        current = mapValue;
+                        continue;
+                    }
+
                     if (!TryStepAttachedProperty(current, bracketText, out var attachedProperty, out var nextValue, out var stepError) ||
                         attachedProperty is null)
                     {
+                        if (TryStepDictionary(current, bracketText, out var fallbackKey, out var fallbackValue, out _))
+                        {
+                            if (fallbackValue is null)
+                            {
+                                error = $"Entry [{bracketText}] is null.";
+                                return false;
+                            }
+
+                            var fallbackToken = FormatDictionaryKeyToken(fallbackKey ?? bracketText);
+                            chain.Add((new PropertyPathSegment(PropertyPathSegmentKind.DictionaryKey, $"[{bracketText}]", fallbackToken, fallbackKey), fallbackValue));
+                            current = fallbackValue;
+                            continue;
+                        }
+
                         error = stepError;
                         return false;
                     }
@@ -481,27 +585,75 @@ internal static class PropertyPathResolver
         return false;
     }
 
-    private static bool TryStepIndex(object current, int index, out object? nextValue, out string? error)
+    private static bool TryParseMultiDimCoordinates(string text, out int[] coords)
+    {
+        if (!text.Contains(',', StringComparison.Ordinal))
+        {
+            coords = [];
+            return false;
+        }
+
+        var parts = text.Split(',');
+        var parsed = new int[parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var coord))
+            {
+                coords = [];
+                return false;
+            }
+
+            parsed[i] = coord;
+        }
+
+        coords = parsed;
+        return true;
+    }
+
+    private static bool AreCoordinatesInBounds(Array array, int[] coords)
+    {
+        for (var d = 0; d < coords.Length; d++)
+        {
+            if (coords[d] < array.GetLowerBound(d) || coords[d] > array.GetUpperBound(d))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool TryStepIndexWithAdapter(object current, ICollectionAdapter? adapter, int index, out object? nextValue, out string? error)
     {
         nextValue = null;
         error = null;
-
         if (index < 0)
         {
             error = $"Index [{index}] must be non-negative.";
             return false;
         }
 
-        if (current is IList list)
+        if (adapter is not null && adapter.Kind == CollectionKind.Deferred)
         {
-            if (index >= list.Count)
+            error = "Deferred sequence cannot be indexed directly by path.";
+            return false;
+        }
+
+        if (adapter is not null && adapter.Kind == CollectionKind.Indexed)
+        {
+            if (adapter.Count is { } count && index >= count)
             {
-                error = $"Index [{index}] is out of range (count: {list.Count}).";
+                error = $"Index [{index}] is out of range (count: {count}).";
                 return false;
             }
 
-            nextValue = list[index];
-            return true;
+            if (adapter.TryGetValue(index, out nextValue))
+            {
+                return true;
+            }
+
+            error = $"Index [{index}] is out of range.";
+            return false;
         }
 
         if (current is IEnumerable enumerable and not string)
@@ -533,114 +685,35 @@ internal static class PropertyPathResolver
         out object? nextValue,
         out string? error)
     {
+        using var adapter = CollectionAdapterRegistry.TryCreate(current);
+        if (adapter is not null && adapter.Kind == CollectionKind.Map)
+        {
+            return TryStepDictionaryWithAdapter(adapter, keyText, out rawKey, out nextValue, out error);
+        }
+
         rawKey = null;
         nextValue = null;
-        error = null;
-
-        if (current is IResourceDictionary resourceDictionary)
-        {
-            if (resourceDictionary.TryGetValue(keyText, out var resourceValue))
-            {
-                rawKey = keyText;
-                nextValue = resourceValue;
-                return true;
-            }
-
-            foreach (var kvp in resourceDictionary)
-            {
-                if (string.Equals(kvp.Key.ToString(), keyText, StringComparison.Ordinal))
-                {
-                    rawKey = kvp.Key;
-                    nextValue = kvp.Value;
-                    return true;
-                }
-            }
-
-            error = $"Key \"{keyText}\" was not found in {current.GetType().Name}.";
-            return false;
-        }
-
-        if (current is IDictionary dictionary)
-        {
-            if (dictionary.Contains(keyText))
-            {
-                rawKey = keyText;
-                nextValue = dictionary[keyText];
-                return true;
-            }
-
-            foreach (DictionaryEntry entry in dictionary)
-            {
-                if (string.Equals(entry.Key.ToString(), keyText, StringComparison.Ordinal))
-                {
-                    rawKey = entry.Key;
-                    nextValue = entry.Value;
-                    return true;
-                }
-            }
-
-            error = $"Key \"{keyText}\" was not found in {current.GetType().Name}.";
-            return false;
-        }
-
-        if (TryEnumerateGenericDictionary(current, out var pairs))
-        {
-            foreach (var (key, value) in pairs)
-            {
-                if (key is not null && string.Equals(key.ToString(), keyText, StringComparison.Ordinal))
-                {
-                    rawKey = key;
-                    nextValue = value;
-                    return true;
-                }
-            }
-
-            error = $"Key \"{keyText}\" was not found in {current.GetType().Name}.";
-            return false;
-        }
-
         error = $"{current.GetType().Name} is not a dictionary.";
         return false;
     }
 
-    internal static bool TryEnumerateGenericDictionary(object instance, out List<(object? Key, object? Value)> pairs)
+    private static bool TryStepDictionaryWithAdapter(
+        ICollectionAdapter adapter,
+        string keyText,
+        out object? rawKey,
+        out object? nextValue,
+        out string? error)
     {
-        pairs = [];
-        var type = instance.GetType();
-        var dictInterface = type.GetInterfaces().FirstOrDefault(i =>
-            i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDictionary<,>));
-
-        if (dictInterface is null)
+        if (adapter.TryLookupByKeyText(keyText, out rawKey, out nextValue))
         {
-            return false;
+            error = null;
+            return true;
         }
 
-        var enumerable = instance as IEnumerable;
-        if (enumerable is null)
-        {
-            return false;
-        }
-
-        PropertyInfo? keyProp = null;
-        PropertyInfo? valueProp = null;
-        foreach (var item in enumerable)
-        {
-            if (item is null)
-            {
-                continue;
-            }
-
-            keyProp ??= item.GetType().GetProperty("Key");
-            valueProp ??= item.GetType().GetProperty("Value");
-            if (keyProp is null || valueProp is null)
-            {
-                return false;
-            }
-
-            pairs.Add((keyProp.GetValue(item), valueProp.GetValue(item)));
-        }
-
-        return true;
+        rawKey = null;
+        nextValue = null;
+        error = $"Key \"{keyText}\" was not found in {adapter.Target.GetType().Name}.";
+        return false;
     }
 
     private enum BracketKind

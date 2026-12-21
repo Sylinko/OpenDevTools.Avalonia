@@ -11,6 +11,8 @@ internal abstract class DevUserControl<TViewModel> : UserControl where TViewMode
 {
     public TViewModel? ViewModel => DataContext as TViewModel;
 
+    protected virtual DirectPropertyBase<TViewModel?>? ViewModelPropertyCore => null;
+
     private TViewModel? _subscribedViewModel;
     private CompositeDisposable? _viewModelSubscriptions;
 
@@ -26,17 +28,13 @@ internal abstract class DevUserControl<TViewModel> : UserControl where TViewMode
         DetachViewModel();
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
-        base.OnDataContextChanged(e);
+        base.OnPropertyChanged(change);
 
-        if (this.IsAttachedToVisualTree())
+        if (change.Property == DataContextProperty)
         {
-            AttachViewModel(ViewModel);
-        }
-        else
-        {
-            DetachViewModel();
+            OnDataContextChangedCore(change);
         }
     }
 
@@ -46,6 +44,23 @@ internal abstract class DevUserControl<TViewModel> : UserControl where TViewMode
 
     protected virtual void OnViewModelDetached(TViewModel viewModel)
     {
+    }
+
+    private void OnDataContextChangedCore(AvaloniaPropertyChangedEventArgs e)
+    {
+        if (this.IsAttachedToVisualTree())
+        {
+            AttachViewModel(ViewModel);
+        }
+        else
+        {
+            DetachViewModel();
+        }
+
+        if (ViewModelPropertyCore is { } viewModelProperty)
+        {
+            RaisePropertyChanged(viewModelProperty, oldValue: e.OldValue as TViewModel, newValue: e.NewValue as TViewModel);
+        }
     }
 
     private void AttachViewModel(TViewModel? viewModel)

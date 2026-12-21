@@ -1,7 +1,6 @@
 <Styles
   xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:common="using:OpenDevTools.Avalonia.Common"
-  xmlns:controls="using:OpenDevTools.Avalonia.Controls">
+  xmlns:common="using:OpenDevTools.Avalonia.Common" xmlns:controls="using:OpenDevTools.Avalonia.Controls">
   <Styles.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
@@ -395,18 +394,18 @@
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
   </Style>
 
-  <!-- ControlGroup: keep hovered/focused/active borders above merged -1px neighbors -->
-  <Style Selector=":is(Panel).dev-control-group > Control:pointerover">
+  <!--  ControlGroup: keep hovered/focused/active borders above merged -1px neighbors  -->
+  <Style Selector=":is(Panel).dev-control-group &gt; Control:pointerover">
     <Setter Property="ZIndex" Value="1"/>
   </Style>
-  <Style Selector=":is(Panel).dev-control-group > Control:focus-within">
+  <Style Selector=":is(Panel).dev-control-group &gt; Control:focus-within">
     <Setter Property="ZIndex" Value="2"/>
   </Style>
-  <Style Selector=":is(Panel).dev-control-group > ToggleButton:checked, :is(Panel).dev-control-group > Button.active">
+  <Style Selector=":is(Panel).dev-control-group &gt; ToggleButton:checked, :is(Panel).dev-control-group &gt; Button.active">
     <Setter Property="ZIndex" Value="3"/>
   </Style>
 
-  <!-- AdaptiveBar: hide optional labels smoothly when container is compact -->
+  <!--  AdaptiveBar: hide optional labels smoothly when container is compact  -->
   <Style Selector="Border.adaptive-bar:compact TextBlock.adaptive-label">
     <Setter Property="IsVisible" Value="False"/>
   </Style>
@@ -444,7 +443,7 @@
     <Setter Property="Opacity" Value="0.75"/>
   </Style>
 
-  <!-- Ultra-slim 4px horizontal ScrollBar for breadcrumb strips -->
+  <!--  Ultra-slim 4px horizontal ScrollBar for breadcrumb strips  -->
   <Style Selector="ScrollViewer.dev-compact-scroll">
     <Setter Property="AllowAutoHide" Value="True"/>
   </Style>
@@ -585,6 +584,56 @@
     <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
     <Setter Property="BorderThickness" Value="0,1"/>
+  </Style>
+
+  <Style Selector="Border.dev-container-bar">
+    <Setter Property="Padding" Value="6,4"/>
+    <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+  </Style>
+
+  <Style Selector="Button.dev-col-header">
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="Padding" Value="0,0,6,0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-col-header /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
+  </Style>
+  <Style Selector="Button.dev-col-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-col-header.sorted TextBlock.dev-label">
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+
+  <Style Selector="Border.dev-container-col-header">
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+  </Style>
+  <Style Selector="Border.dev-container-col-header Button.dev-col-header">
+    <Setter Property="Height" Value="NaN"/>
+    <Setter Property="MinHeight" Value="26"/>
+  </Style>
+
+  <Style Selector="Border.dev-container-footer">
+    <Setter Property="Padding" Value="8,4"/>
+    <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,1,0,0"/>
   </Style>
 
   <Style Selector="Border.dev-prop-sticky, Border.dev-prop-group.first-group">
@@ -899,6 +948,42 @@
     <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
   </Style>
 
+  <!--  Collection Drag-Reorder Handle & Preview  -->
+  <Style Selector="Border.dev-drag-handle">
+    <Setter Property="Cursor" Value="SizeNorthSouth"/>
+    <Setter Property="Opacity" Value="0.42"/>
+  </Style>
+  <Style Selector="Border.dev-drag-handle &gt; controls|DevIcon">
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-prop-list &gt; ListBoxItem:pointerover Border.dev-drag-handle">
+    <Setter Property="Opacity" Value="0.78"/>
+  </Style>
+  <Style Selector="Border.dev-drag-handle:pointerover">
+    <Setter Property="Opacity" Value="1"/>
+  </Style>
+  <Style Selector="Border.dev-drag-handle:pointerover &gt; controls|DevIcon">
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-drag-handle.blocked, ListBox.dev-prop-list &gt; ListBoxItem:pointerover Border.dev-drag-handle.blocked, Border.dev-drag-handle.blocked:pointerover">
+    <Setter Property="Cursor" Value="Arrow"/>
+    <Setter Property="Opacity" Value="0.22"/>
+  </Style>
+  <Style Selector="Border.dev-drag-handle.blocked &gt; controls|DevIcon, Border.dev-drag-handle.blocked:pointerover &gt; controls|DevIcon">
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-prop-row.drag-source">
+    <Setter Property="Opacity" Value="0.35"/>
+  </Style>
+  <Style Selector="Border.dev-drag-preview">
+    <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Padding" Value="6,3"/>
+    <Setter Property="Opacity" Value="0.94"/>
+  </Style>
+
   <!--  Crisp 1px Vertical Splitter  -->
   <Style Selector="GridSplitter.dev-splitter">
     <Setter Property="Width" Value="5"/>
@@ -926,8 +1011,7 @@
       <ControlTemplate>
         <Border Background="Transparent">
           <Border
-            Height="1"
-            HorizontalAlignment="Stretch"
+            Height="1" HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
             Background="{DynamicResource DevBorderBrush}"/>
         </Border>
@@ -959,6 +1043,15 @@
   </Style>
   <Style Selector="Button.dev-primary-btn:disabled">
     <Setter Property="Opacity" Value="0.45"/>
+  </Style>
+  <Style Selector="Button.dev-primary-btn.compact">
+    <Setter Property="Width" Value="20"/>
+    <Setter Property="Height" Value="20"/>
+    <Setter Property="MinHeight" Value="20"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="CornerRadius" Value="3"/>
   </Style>
 
   <Style Selector="Border.dev-change-card">
@@ -1131,7 +1224,7 @@
     <Setter Property="Padding" Value="0"/>
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem">
+  <Style Selector="ListBox.dev-event-list &gt; ListBoxItem">
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="MinHeight" Value="0"/>
@@ -1140,20 +1233,20 @@
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list &gt; ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Padding" Value="0"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list &gt; ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list &gt; ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list &gt; ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list &gt; ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
 
@@ -1277,38 +1370,13 @@
     <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>
   </Style>
 
-  <Style Selector="Button.dev-col-header">
-    <Setter Property="Height" Value="22"/>
-    <Setter Property="MinHeight" Value="22"/>
-    <Setter Property="Padding" Value="0,0,6,0"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="0"/>
-    <Setter Property="HorizontalAlignment" Value="Stretch"/>
-    <Setter Property="VerticalAlignment" Value="Stretch"/>
-    <Setter Property="HorizontalContentAlignment" Value="Left"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="Cursor" Value="Hand"/>
-  </Style>
-  <Style Selector="Button.dev-col-header /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="0"/>
-  </Style>
-  <Style Selector="Button.dev-col-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
-  </Style>
-  <Style Selector="Button.dev-col-header.sorted TextBlock.dev-label">
-    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
-  </Style>
-
   <Style Selector="Border.dev-header-resizer">
     <Setter Property="Width" Value="5"/>
     <Setter Property="VerticalAlignment" Value="Stretch"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Cursor" Value="SizeWestEast"/>
   </Style>
-  <Style Selector="Border.dev-header-resizer > Border.dev-header-resizer-line">
+  <Style Selector="Border.dev-header-resizer &gt; Border.dev-header-resizer-line">
     <Setter Property="Width" Value="1"/>
     <Setter Property="Margin" Value="0,3"/>
     <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -1317,12 +1385,12 @@
     <Setter Property="Opacity" Value="0.65"/>
     <Setter Property="IsHitTestVisible" Value="False"/>
   </Style>
-  <Style Selector="Border.dev-header-resizer:pointerover > Border.dev-header-resizer-line">
+  <Style Selector="Border.dev-header-resizer:pointerover &gt; Border.dev-header-resizer-line">
     <Setter Property="Margin" Value="0"/>
     <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
     <Setter Property="Opacity" Value="1"/>
   </Style>
-  <Style Selector="Border.dev-header-resizer.dragging > Border.dev-header-resizer-line">
+  <Style Selector="Border.dev-header-resizer.dragging &gt; Border.dev-header-resizer-line">
     <Setter Property="Margin" Value="0"/>
     <Setter Property="Background" Value="{DynamicResource DevAccentBrush}"/>
     <Setter Property="Opacity" Value="1"/>

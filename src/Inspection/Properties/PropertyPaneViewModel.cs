@@ -1,12 +1,13 @@
-using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Reflection;
 using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Inspection.Properties.Collections;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -34,6 +35,9 @@ internal sealed record PropertyPaneFilterState(
 internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 {
     private const BindingFlags MemberFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+    private const int DefaultPageSize = 200;
+    private const int DeferredPageSize = 100;
+    private const int MaxLoadAllCount = 2_000;
 
     private readonly PropertiesExplorerViewModel _explorer;
     private readonly CompositeDisposable _subscriptions = new();
@@ -58,6 +62,16 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     private InstantiableTypeOption? _selectedAddType;
     private string? _mutationError;
     private bool _isCloseable;
+    private ContainerViewSection _activeContainerSection = ContainerViewSection.Elements;
+    private ContainerSortColumn _sortColumn = ContainerSortColumn.None;
+    private ContainerSortDirection _sortDirection = ContainerSortDirection.None;
+    private int _itemLoadLimit = DefaultPageSize;
+    private int _loadedElementCount;
+    private int? _totalCollectionCount;
+    private int _propertyCount;
+    private PropertyEntry? _draftValueEntry;
+    private DraftValueBox? _draftValueBox;
+    private bool _isDraftValueDirty;
 
     public PropertyPaneViewModel(
         PropertiesExplorerViewModel explorer,
@@ -88,18 +102,45 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         Filter.FilterChanged += OnFilterChanged;
         _subscriptions.Add(Disposable.Create(() => Filter.FilterChanged -= OnFilterChanged));
 
-        PaneKind = DetectPaneKind(target, out var isReadOnlyCollection, out var itemType);
-        IsReadOnlyCollection = isReadOnlyCollection;
-        ElementType = itemType;
-        AddableTypes = PaneKind is PropertyPaneKind.Collection or PropertyPaneKind.Dictionary
-            ? TypeInstantiationCatalog.GetOptionsFor(itemType)
+        CollectionAdapter = CollectionAdapterRegistry.TryCreate(target);
+        if (CollectionAdapter is not null)
+        {
+            _subscriptions.Add(CollectionAdapter);
+            PaneKind = CollectionAdapter.Kind == CollectionKind.Map
+                ? PropertyPaneKind.Dictionary
+                : PropertyPaneKind.Collection;
+            ElementType = CollectionAdapter.ValueType;
+            KeyType = CollectionAdapter.KeyType;
+            var caps = CollectionAdapter.Capabilities;
+            IsReadOnlyCollection = !caps.HasFlag(CollectionCapabilities.CanAdd) &&
+                !caps.HasFlag(CollectionCapabilities.CanReplace) &&
+                !caps.HasFlag(CollectionCapabilities.CanRemove);
+            _itemLoadLimit = CollectionAdapter.Kind == CollectionKind.Deferred ? DeferredPageSize : DefaultPageSize;
+        }
+        else
+        {
+            PaneKind = PropertyPaneKind.Object;
+            ElementType = typeof(object);
+            IsReadOnlyCollection = true;
+        }
+
+        AddableTypes = CollectionAdapter is not null && CollectionAdapter.Capabilities.HasFlag(CollectionCapabilities.CanAdd)
+            ? TypeInstantiationCatalog.GetOptionsFor(ElementType)
             : [];
         _selectedAddType = AddableTypes.Count > 0 ? AddableTypes[0] : null;
 
         CloseCommand = new RelayCommand(() => _explorer.CloseFrame(this), () => IsCloseable);
         ForceRefreshCommand = new RelayCommand(ForceRefresh);
-        AddCollectionItemCommand = new RelayCommand(AddCollectionItem, () => CanAddCollectionItem);
-        AddDictionaryEntryCommand = new RelayCommand(AddDictionaryEntry, () => CanAddDictionaryEntry);
+        AddCollectionItemCommand = new RelayCommand(() => TryAddItem(), () => CanAddItem);
+        AddDictionaryEntryCommand = new RelayCommand(() => TryAddItem(), () => CanAddDictionaryEntry);
+        SwitchToElementsCommand = new RelayCommand(() => ActiveContainerSection = ContainerViewSection.Elements);
+        SwitchToPropertiesCommand = new RelayCommand(() => ActiveContainerSection = ContainerViewSection.Properties);
+        SortByKeyCommand = new RelayCommand(() => ToggleSort(ContainerSortColumn.Key));
+        SortByValueCommand = new RelayCommand(() => ToggleSort(ContainerSortColumn.Value));
+        EvaluateDeferredCommand = new RelayCommand(EvaluateDeferred, () => ShowDeferredEvaluatePrompt);
+        LoadMoreItemsCommand = new RelayCommand(LoadMoreItems, () => HasMoreItems);
+        LoadAllItemsCommand = new RelayCommand(LoadAllItems, () => CanLoadAllItems);
+        ReEvaluateDeferredCommand = new RelayCommand(ReEvaluateDeferred, () => ShowReEvaluateButton);
         ToggleUnsetCommand = new RelayCommand(() => ShowUnsetProperties = !ShowUnsetProperties);
         ToggleNonPublicCommand = new RelayCommand(() => ShowNonPublicMembers = !ShowNonPublicMembers);
         ToggleAttachedCommand = new RelayCommand(() => ShowAttachedProperties = !ShowAttachedProperties);
@@ -122,31 +163,248 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         RebuildAllEntries();
     }
 
+    public PropertiesExplorerViewModel Explorer => _explorer;
+
     public object Target { get; }
 
     public PropertyPathSegment Segment { get; }
 
     public IReadOnlyList<PropertyPathSegment> PathFromRoot { get; }
 
+    public ICollectionAdapter? CollectionAdapter { get; }
+
     public PropertyPaneKind PaneKind { get; }
+
+    public Type? KeyType { get; }
 
     public Type ElementType { get; }
 
     public bool IsReadOnlyCollection { get; }
 
-    public bool IsCollectionPane => PaneKind == PropertyPaneKind.Collection;
+    public bool IsContainerPane => CollectionAdapter is not null;
 
     public bool IsDictionaryPane => PaneKind == PropertyPaneKind.Dictionary;
 
-    public bool CanAddCollectionItem => PaneKind == PropertyPaneKind.Collection && !IsReadOnlyCollection;
+    public bool IsShowingContainerElements => IsContainerPane && _activeContainerSection == ContainerViewSection.Elements;
 
-    public bool CanAddDictionaryEntry => PaneKind == PropertyPaneKind.Dictionary && !IsReadOnlyCollection;
+    public bool IsShowingObjectProperties => !IsContainerPane || _activeContainerSection == ContainerViewSection.Properties;
 
-    public bool ShowAddBar => CanAddCollectionItem || CanAddDictionaryEntry;
+    public bool IsSingleColumnElements => IsShowingContainerElements && CollectionAdapter?.Kind == CollectionKind.Set;
 
-    public bool ShowReadOnlyBadge => PaneKind is PropertyPaneKind.Collection or PropertyPaneKind.Dictionary && IsReadOnlyCollection;
+    public bool CanAddItem => CollectionAdapter?.Capabilities.HasFlag(CollectionCapabilities.CanAdd) == true;
+
+    public bool ShowAddItemButton => IsShowingContainerElements && CanAddItem;
+
+    public bool CanReorderCollection => IsShowingContainerElements && CollectionAdapter?.Capabilities.HasFlag(CollectionCapabilities.CanReorder) == true;
+
+    public bool CanAddCollectionItem => PaneKind == PropertyPaneKind.Collection && CanAddItem;
+
+    public bool CanAddDictionaryEntry => PaneKind == PropertyPaneKind.Dictionary && CanAddItem;
+
+    public bool ShowAddTypeSelector => AddableTypes.Count > 1;
+
+    public bool ShowUnorderedBadge => IsContainerPane && CollectionAdapter?.Kind == CollectionKind.Set;
+
+    public bool ShowFixedSizeBadge =>
+        CollectionAdapter is { Kind: CollectionKind.Indexed } adapter &&
+        adapter.Capabilities.HasFlag(CollectionCapabilities.CanReplace) &&
+        !adapter.Capabilities.HasFlag(CollectionCapabilities.CanAdd);
+
+    public bool ShowDeferredBadge => CollectionAdapter?.Kind == CollectionKind.Deferred;
+
+    public bool ShowReadOnlyBadge =>
+        IsContainerPane &&
+        IsReadOnlyCollection &&
+        CollectionAdapter?.Kind != CollectionKind.Deferred;
+
+    public ContainerViewSection ActiveContainerSection
+    {
+        get => _activeContainerSection;
+        set
+        {
+            if (!SetProperty(ref _activeContainerSection, value))
+            {
+                return;
+            }
+
+            RebuildVisibleEntries();
+        }
+    }
+
+    public object? SelectedContainerSectionOption
+    {
+        get => _activeContainerSection;
+        set
+        {
+            if (value is ContainerViewSection section)
+            {
+                ActiveContainerSection = section;
+            }
+        }
+    }
+
+    public string ElementsTabLabel => CollectionAdapter?.Kind == CollectionKind.Map ? "Entries" : "Items";
+
+    public string ElementsTabCountText
+    {
+        get
+        {
+            if (CollectionAdapter is null)
+            {
+                return string.Empty;
+            }
+
+            if (CollectionAdapter.Kind == CollectionKind.Deferred && !CollectionAdapter.IsEvaluated)
+            {
+                return "?";
+            }
+
+            if (_totalCollectionCount is { } total)
+            {
+                return total.ToString("N0", CultureInfo.InvariantCulture);
+            }
+
+            return $"{_loadedElementCount.ToString("N0", CultureInfo.InvariantCulture)}+";
+        }
+    }
+
+    public string PropertiesTabCountText => _propertyCount.ToString("N0", CultureInfo.InvariantCulture);
+
+    public string FilterPlaceholderText => IsShowingContainerElements
+        ? CollectionAdapter?.Kind == CollectionKind.Map ? "Filter entries..." : "Filter items..."
+        : "Filter properties...";
+
+    public ContainerSortColumn SortColumn => _sortColumn;
+
+    public ContainerSortDirection SortDirection => _sortDirection;
+
+    public string PrimaryColumnHeaderText => CollectionAdapter?.Kind switch
+    {
+        CollectionKind.Map => "Key",
+        CollectionKind.Set => "Member",
+        _ => "Index",
+    };
+
+    public bool ShowSecondaryColumnHeader =>
+        CollectionAdapter?.Kind is CollectionKind.Indexed or CollectionKind.Map or CollectionKind.Deferred;
+
+    public bool ShowContainerColumnHeader =>
+        IsShowingContainerElements && !ShowDeferredEvaluatePrompt;
+
+    public bool IsKeySorted => _sortColumn == ContainerSortColumn.Key && _sortDirection != ContainerSortDirection.None;
+
+    public bool IsValueSorted => _sortColumn == ContainerSortColumn.Value && _sortDirection != ContainerSortDirection.None;
+
+    public DevIconKind KeySortIconKind => _sortColumn == ContainerSortColumn.Key && _sortDirection == ContainerSortDirection.Descending
+        ? DevIconKind.ArrowDown
+        : DevIconKind.ArrowUp;
+
+    public DevIconKind ValueSortIconKind => _sortColumn == ContainerSortColumn.Value && _sortDirection == ContainerSortDirection.Descending
+        ? DevIconKind.ArrowDown
+        : DevIconKind.ArrowUp;
+
+    public bool ShowDeferredEvaluatePrompt =>
+        IsShowingContainerElements &&
+        CollectionAdapter is { Kind: CollectionKind.Deferred, IsEvaluated: false };
+
+    public string DeferredSequenceTitle
+    {
+        get
+        {
+            var type = Target.GetType();
+            if (type.Name.StartsWith('<'))
+            {
+                return ElementType != typeof(object)
+                    ? $"IEnumerable<{PropertyEntry.FormatTypeName(ElementType)}>"
+                    : "IEnumerable";
+            }
+
+            return PropertyEntry.FormatTypeName(type);
+        }
+    }
+
+    public bool ShowEmptyElementsState =>
+        IsShowingContainerElements &&
+        !ShowDeferredEvaluatePrompt &&
+        VisibleEntries.Count == 0;
+
+    public string EmptyElementsMessage
+    {
+        get
+        {
+            if (Filter.HasActiveFilter)
+            {
+                return "No matching items.";
+            }
+
+            return CollectionAdapter?.Kind switch
+            {
+                CollectionKind.Deferred => "Sequence yielded no items.",
+                CollectionKind.Map => "No entries.",
+                _ => "No items.",
+            };
+        }
+    }
+
+    public bool ShowJumpToPropertiesHint =>
+        ShowEmptyElementsState &&
+        !Filter.HasActiveFilter &&
+        Target is IResourceDictionary rd &&
+        (rd.MergedDictionaries.Count > 0 || rd.ThemeDictionaries.Count > 0);
+
+    public bool ShowPaginationBar =>
+        IsShowingContainerElements &&
+        !ShowDeferredEvaluatePrompt &&
+        (HasMoreItems || (CollectionAdapter is { Kind: CollectionKind.Deferred, IsEvaluated: true }));
+
+    public string PaginationStatusText
+    {
+        get
+        {
+            if (_totalCollectionCount is { } total)
+            {
+                return $"Showing {_loadedElementCount.ToString("N0", CultureInfo.InvariantCulture)} of {total.ToString("N0", CultureInfo.InvariantCulture)}";
+            }
+
+            return HasMoreItems
+                ? $"Loaded {_loadedElementCount.ToString("N0", CultureInfo.InvariantCulture)} items"
+                : $"Evaluated {_loadedElementCount.ToString("N0", CultureInfo.InvariantCulture)} items";
+        }
+    }
+
+    public string LoadMoreText => CollectionAdapter?.Kind == CollectionKind.Deferred
+        ? $"Load +{DeferredPageSize}"
+        : $"Load +{DefaultPageSize}";
+
+    public bool HasMoreItems { get; private set; }
+
+    public bool CanLoadAllItems => HasMoreItems && _totalCollectionCount is <= MaxLoadAllCount;
+
+    public bool ShowReEvaluateButton => CollectionAdapter is { Kind: CollectionKind.Deferred, IsEvaluated: true };
+
+    public string KeyTypeDisplayName => KeyType is null ? "string" : PropertyEntry.FormatTypeName(KeyType);
+
+    public string AddKeyPlaceholderText => KeyType is null
+        ? "Key"
+        : $"Key ({PropertyEntry.FormatTypeName(KeyType)})";
+
+    public string AddValuePlaceholderText => $"Value ({PropertyEntry.FormatTypeName(_selectedAddType?.Type ?? ElementType)})";
+
+    public string AddDialogTitle => CollectionAdapter?.Kind == CollectionKind.Map ? "Add entry" : "Add item";
+
+    public PropertyEntry? DraftValueEntry
+    {
+        get => _draftValueEntry;
+        private set => SetProperty(ref _draftValueEntry, value);
+    }
+
+    public bool ShowDraftValueEditor => _draftValueEntry is not null && !IsLeafFallbackOnly(_draftValueEntry.DeclaredType);
+
+    public bool ShowAddTextFallback => _draftValueEntry is null || IsLeafFallbackOnly(_draftValueEntry.DeclaredType);
 
     public bool ShowPaneHeader => _explorer.IsColumnsMode;
+
+    public bool ShowFilterBarCount => !ShowPaneHeader && (!IsContainerPane || Filter.HasActiveFilter);
 
     public bool HasCustomFilterOptions =>
         !ShowUnsetProperties ||
@@ -193,7 +451,18 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     public InstantiableTypeOption? SelectedAddType
     {
         get => _selectedAddType;
-        set => SetProperty(ref _selectedAddType, value);
+        set
+        {
+            if (SetProperty(ref _selectedAddType, value))
+            {
+                MutationError = null;
+                RaisePropertyChanged(nameof(AddValuePlaceholderText));
+                if (_draftValueBox is not null)
+                {
+                    PrepareAddDraft();
+                }
+            }
+        }
     }
 
     public string NewItemText
@@ -321,7 +590,30 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     public int TotalCount => _allEntries.Count;
 
-    public string CountText => VisibleCount == TotalCount ? $"{TotalCount}" : $"{VisibleCount}/{TotalCount}";
+    public string CountText
+    {
+        get
+        {
+            if (IsShowingContainerElements)
+            {
+                if (CollectionAdapter is { Kind: CollectionKind.Deferred, IsEvaluated: false })
+                {
+                    return "?";
+                }
+
+                return Filter.HasActiveFilter
+                    ? $"{VisibleCount}/{_loadedElementCount}"
+                    : ElementsTabCountText;
+            }
+
+            if (IsContainerPane)
+            {
+                return VisibleCount == _propertyCount ? $"{_propertyCount}" : $"{VisibleCount}/{_propertyCount}";
+            }
+
+            return VisibleCount == TotalCount ? $"{TotalCount}" : $"{VisibleCount}/{TotalCount}";
+        }
+    }
 
     public DevIconKind UnsetIconKind => _showUnsetProperties ? DevIconKind.Eye : DevIconKind.EyeOff;
 
@@ -335,6 +627,22 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     public RelayCommand AddDictionaryEntryCommand { get; }
 
+    public RelayCommand SwitchToElementsCommand { get; }
+
+    public RelayCommand SwitchToPropertiesCommand { get; }
+
+    public RelayCommand SortByKeyCommand { get; }
+
+    public RelayCommand SortByValueCommand { get; }
+
+    public RelayCommand EvaluateDeferredCommand { get; }
+
+    public RelayCommand LoadMoreItemsCommand { get; }
+
+    public RelayCommand LoadAllItemsCommand { get; }
+
+    public RelayCommand ReEvaluateDeferredCommand { get; }
+
     public ICommand ToggleUnsetCommand { get; }
 
     public ICommand ToggleNonPublicCommand { get; }
@@ -342,6 +650,210 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     public ICommand ToggleAttachedCommand { get; }
 
     public event EventHandler<PropertyEntry>? ScrollToEntryRequested;
+
+    public event EventHandler? ItemAdded;
+
+    public void PrepareAddDraft()
+    {
+        ClearAddDraft();
+        var targetType = _selectedAddType?.Type ?? ElementType;
+        var initialValue = CreateDefaultDraftValue(targetType);
+        _draftValueBox = new DraftValueBox { Value = initialValue };
+
+        var valueProp = typeof(DraftValueBox).GetProperty(nameof(DraftValueBox.Value));
+        DraftValueEntry = new PropertyEntry(
+            _draftValueBox,
+            new PropertyEntryKey(PropertyEntryKind.ClrProperty, "__draft__"),
+            PropertyEntryKind.ClrProperty,
+            "Value",
+            "Draft",
+            targetType,
+            isReadOnly: false,
+            isNonPublic: false,
+            isAttached: false,
+            static _ => string.Empty,
+            NullPropertyMutationRecorder.Instance,
+            static _ => { },
+            static _ => { },
+            propertyInfo: valueProp);
+        DraftValueEntry.PropertyChanged += OnDraftEntryPropertyChanged;
+        RaisePropertyChanged(nameof(ShowDraftValueEditor));
+        RaisePropertyChanged(nameof(ShowAddTextFallback));
+        RaisePropertyChanged(nameof(AddValuePlaceholderText));
+    }
+
+    public void ClearAddDraft()
+    {
+        if (DraftValueEntry is not null)
+        {
+            DraftValueEntry.PropertyChanged -= OnDraftEntryPropertyChanged;
+        }
+
+        DraftValueEntry = null;
+        _draftValueBox = null;
+        _isDraftValueDirty = false;
+        NewItemText = string.Empty;
+        MutationError = null;
+        RaisePropertyChanged(nameof(ShowDraftValueEditor));
+        RaisePropertyChanged(nameof(ShowAddTextFallback));
+    }
+
+    private void OnDraftEntryPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PropertyEntry.Value))
+        {
+            _isDraftValueDirty = true;
+            MutationError = null;
+        }
+    }
+
+    private object? CreateDefaultDraftValue(Type targetType)
+    {
+        if (_selectedAddType is { } option)
+        {
+            try
+            {
+                return option.Factory();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        var underlying = Nullable.GetUnderlyingType(targetType) ?? targetType;
+        if (underlying == typeof(string))
+        {
+            return string.Empty;
+        }
+
+        return underlying.IsValueType && Nullable.GetUnderlyingType(targetType) is null
+            ? Activator.CreateInstance(underlying)
+            : null;
+    }
+
+    private static bool IsLeafFallbackOnly(Type type)
+    {
+        var effective = Nullable.GetUnderlyingType(type) ?? type;
+        return effective == typeof(object) || effective.IsInterface || effective.IsAbstract;
+    }
+
+    private void ToggleSort(ContainerSortColumn column)
+    {
+        if (_sortColumn != column)
+        {
+            _sortColumn = column;
+            _sortDirection = ContainerSortDirection.Ascending;
+        }
+        else
+        {
+            _sortDirection = _sortDirection switch
+            {
+                ContainerSortDirection.None => ContainerSortDirection.Ascending,
+                ContainerSortDirection.Ascending => ContainerSortDirection.Descending,
+                _ => ContainerSortDirection.None,
+            };
+
+            if (_sortDirection == ContainerSortDirection.None)
+            {
+                _sortColumn = ContainerSortColumn.None;
+            }
+        }
+
+        RaiseSortPropertiesChanged();
+        RebuildVisibleEntries();
+    }
+
+    private void EvaluateDeferred()
+    {
+        if (CollectionAdapter is not { Kind: CollectionKind.Deferred } adapter)
+        {
+            return;
+        }
+
+        adapter.Evaluate(_itemLoadLimit);
+        RebuildAllEntries();
+    }
+
+    private void LoadMoreItems()
+    {
+        if (CollectionAdapter is null)
+        {
+            return;
+        }
+
+        var step = CollectionAdapter.Kind == CollectionKind.Deferred ? DeferredPageSize : DefaultPageSize;
+        _itemLoadLimit += step;
+        if (CollectionAdapter.Kind == CollectionKind.Deferred && CollectionAdapter.IsEvaluated)
+        {
+            CollectionAdapter.Evaluate(_itemLoadLimit);
+        }
+
+        RebuildAllEntries();
+    }
+
+    private void LoadAllItems()
+    {
+        if (CollectionAdapter is null || _totalCollectionCount is not { } total || total > MaxLoadAllCount)
+        {
+            return;
+        }
+
+        _itemLoadLimit = total;
+        RebuildAllEntries();
+    }
+
+    private void ReEvaluateDeferred()
+    {
+        if (CollectionAdapter is not { Kind: CollectionKind.Deferred } adapter)
+        {
+            return;
+        }
+
+        _itemLoadLimit = DeferredPageSize;
+        adapter.ResetEvaluation();
+        adapter.Evaluate(_itemLoadLimit);
+        RebuildAllEntries();
+    }
+
+    private void RaiseContainerViewStateChanged()
+    {
+        RaisePropertyChanged(nameof(SelectedContainerSectionOption));
+        RaisePropertyChanged(nameof(IsShowingContainerElements));
+        RaisePropertyChanged(nameof(IsShowingObjectProperties));
+        RaisePropertyChanged(nameof(IsSingleColumnElements));
+        RaisePropertyChanged(nameof(FilterPlaceholderText));
+        RaisePropertyChanged(nameof(ShowContainerColumnHeader));
+        RaisePropertyChanged(nameof(ShowDeferredEvaluatePrompt));
+        RaisePropertyChanged(nameof(ShowEmptyElementsState));
+        RaisePropertyChanged(nameof(EmptyElementsMessage));
+        RaisePropertyChanged(nameof(ShowJumpToPropertiesHint));
+        RaisePropertyChanged(nameof(ShowAddItemButton));
+        RaisePropertyChanged(nameof(CanReorderCollection));
+        RaisePropertyChanged(nameof(ShowPaginationBar));
+        RaisePropertyChanged(nameof(PaginationStatusText));
+        RaisePropertyChanged(nameof(HasMoreItems));
+        RaisePropertyChanged(nameof(CanLoadAllItems));
+        RaisePropertyChanged(nameof(ShowReEvaluateButton));
+        RaisePropertyChanged(nameof(ElementsTabCountText));
+        RaisePropertyChanged(nameof(PropertiesTabCountText));
+        RaisePropertyChanged(nameof(CountText));
+        RaisePropertyChanged(nameof(ShowFilterBarCount));
+        EvaluateDeferredCommand.RaiseCanExecuteChanged();
+        LoadMoreItemsCommand.RaiseCanExecuteChanged();
+        LoadAllItemsCommand.RaiseCanExecuteChanged();
+        ReEvaluateDeferredCommand.RaiseCanExecuteChanged();
+    }
+
+    private void RaiseSortPropertiesChanged()
+    {
+        RaisePropertyChanged(nameof(SortColumn));
+        RaisePropertyChanged(nameof(SortDirection));
+        RaisePropertyChanged(nameof(IsKeySorted));
+        RaisePropertyChanged(nameof(IsValueSorted));
+        RaisePropertyChanged(nameof(KeySortIconKind));
+        RaisePropertyChanged(nameof(ValueSortIconKind));
+    }
 
     public void RequestOpenEntry(PropertyEntry entry)
     {
@@ -387,6 +899,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     public void NotifyExplorerModeChanged()
     {
         RaisePropertyChanged(nameof(ShowPaneHeader));
+        RaisePropertyChanged(nameof(ShowFilterBarCount));
     }
 
     public IReadOnlyList<(string Title, int Count, PropertyEntry FirstEntry)> GetVisibleGroups()
@@ -482,6 +995,11 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     public bool FocusAvaloniaProperty(AvaloniaProperty property)
     {
+        if (IsShowingContainerElements)
+        {
+            ActiveContainerSection = ContainerViewSection.Properties;
+        }
+
         var entry = _allEntries.FirstOrDefault(e => ReferenceEquals(e.AvaloniaProperty, property));
         if (entry is null)
         {
@@ -547,6 +1065,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
 
         _isDisposed = true;
+        ClearAddDraft();
         _subscriptions.Dispose();
         _allEntries.Clear();
         VisibleEntries.Clear();
@@ -692,31 +1211,38 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     private void RebuildAllEntries()
     {
+        _refreshTimer.Stop();
+        _hasPendingCollectionRebuild = false;
+        _dirtyAvaloniaProperties.Clear();
+        _dirtyNames.Clear();
+
         var previousKey = _selectedEntry?.Key;
 
         _allEntries.Clear();
         _avaloniaEntryMap.Clear();
         _nameEntryMap.Clear();
 
-        switch (PaneKind)
+        var elementEntriesCount = 0;
+        if (CollectionAdapter is not null)
         {
-            case PropertyPaneKind.Collection:
-                PopulateCollectionItems();
-                PopulateObjectMembers(groupSuffix: "Collection ");
-                break;
-            case PropertyPaneKind.Dictionary:
-                PopulateDictionaryEntries();
-                PopulateObjectMembers(groupSuffix: "Dictionary ");
-                break;
-            default:
-                PopulateObjectMembers(groupSuffix: string.Empty);
-                break;
+            PopulateContainerElements();
+            elementEntriesCount = _allEntries.Count;
+            PopulateObjectMembers(groupSuffix: CollectionAdapter.Kind == CollectionKind.Map ? "Dictionary " : "Collection ");
+        }
+        else
+        {
+            _loadedElementCount = 0;
+            _totalCollectionCount = null;
+            HasMoreItems = false;
+            PopulateObjectMembers(groupSuffix: string.Empty);
         }
 
         if (_explorer.ShowImplementedInterfaces)
         {
             PopulateImplementedInterfaces();
         }
+
+        _propertyCount = _allEntries.Count - elementEntriesCount;
 
         foreach (var entry in _allEntries)
         {
@@ -891,141 +1417,81 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void PopulateCollectionItems()
+    private void PopulateContainerElements()
     {
-        if (Target is IList list)
+        if (CollectionAdapter is not { } adapter)
         {
-            var canMutate = !IsReadOnlyCollection;
-            for (var i = 0; i < list.Count; i++)
-            {
-                var item = list[i];
-                var itemType = item?.GetType() ?? ElementType;
-                var entry = new PropertyEntry(
-                    Target,
-                    new PropertyEntryKey(PropertyEntryKind.CollectionItem, $"[{i}]"),
-                    PropertyEntryKind.CollectionItem,
-                    $"[{i}]",
-                    "Items",
-                    itemType,
-                    isReadOnly: !canMutate,
-                    isNonPublic: false,
-                    isAttached: false,
-                    BuildEntryPath,
-                    _explorer.MutationRecorder,
-                    RequestOpenEntry,
-                    _explorer.TogglePin,
-                    removeRequested: canMutate ? RemoveCollectionItem : null,
-                    moveRequested: canMutate ? MoveCollectionItem : null,
-                    copyTextRequested: CopyToClipboard,
-                    collectionIndex: i,
-                    rootTarget: _explorer.RootTarget)
-                {
-                    CanMoveUp = canMutate && i > 0,
-                    CanMoveDown = canMutate && i < list.Count - 1,
-                };
-                _allEntries.Add(entry);
-            }
-
             return;
         }
 
-        if (Target is IEnumerable enumerable and not string)
+        var page = adapter.ReadPage(_itemLoadLimit);
+        _loadedElementCount = page.Items.Count;
+        _totalCollectionCount = page.TotalCount;
+        HasMoreItems = page.HasMore;
+
+        var caps = adapter.Capabilities;
+        var isReadOnlyItem = !caps.HasFlag(CollectionCapabilities.CanReplace);
+        var canRemove = caps.HasFlag(CollectionCapabilities.CanRemove);
+        var canReorder = caps.HasFlag(CollectionCapabilities.CanReorder);
+        var isMap = adapter.Kind == CollectionKind.Map;
+        var isSet = adapter.Kind == CollectionKind.Set;
+        var isIndexed = adapter.Kind is CollectionKind.Indexed or CollectionKind.Deferred;
+        var total = page.TotalCount ?? page.Items.Count;
+
+        for (var i = 0; i < page.Items.Count; i++)
         {
-            var index = 0;
-            foreach (var item in enumerable)
+            var item = page.Items[i];
+            var entryKind = isMap ? PropertyEntryKind.DictionaryEntry : PropertyEntryKind.CollectionItem;
+            var keyId = item.Index is { } idx
+                ? $"[{idx}]"
+                : isSet
+                    ? $"{item.KeyDisplay}#{i}"
+                    : item.KeyDisplay;
+            var groupName = isMap ? "Entries" : "Items";
+            var entry = new PropertyEntry(
+                Target,
+                new PropertyEntryKey(entryKind, keyId),
+                entryKind,
+                item.KeyDisplay,
+                groupName,
+                item.DeclaredValueType,
+                isReadOnly: isReadOnlyItem,
+                isNonPublic: false,
+                isAttached: false,
+                BuildEntryPath,
+                _explorer.MutationRecorder,
+                RequestOpenEntry,
+                _explorer.TogglePin,
+                removeRequested: canRemove
+                    ? isMap ? RemoveDictionaryEntry : RemoveCollectionItem
+                    : null,
+                moveRequested: canReorder ? MoveCollectionItem : null,
+                copyTextRequested: CopyToClipboard,
+                collectionIndex: item.Index,
+                dictionaryKey: isMap ? item.Key : null,
+                rootTarget: _explorer.RootTarget,
+                hasSnapshotValue: adapter.Kind is CollectionKind.Deferred || (isSet && item.Index is null),
+                snapshotValue: item.Value,
+                collectionAdapter: adapter,
+                collectionKey: item.Key,
+                showKeyColumn: !isSet,
+                isMonospaceKey: isIndexed,
+                hasComplexKey: isMap && item.HasComplexKey,
+                inspectKeyRequested: isMap ? InspectDictionaryKey : null)
             {
-                var captured = item;
-                var itemType = captured?.GetType() ?? ElementType;
-                var entry = new PropertyEntry(
-                    Target,
-                    new PropertyEntryKey(PropertyEntryKind.CollectionItem, $"[{index}]"),
-                    PropertyEntryKind.CollectionItem,
-                    $"[{index}]",
-                    "Items",
-                    itemType,
-                    isReadOnly: true,
-                    isNonPublic: false,
-                    isAttached: false,
-                    BuildEntryPath,
-                    _explorer.MutationRecorder,
-                    RequestOpenEntry,
-                    _explorer.TogglePin,
-                    copyTextRequested: CopyToClipboard,
-                    collectionIndex: index,
-                    rootTarget: _explorer.RootTarget,
-                    hasSnapshotValue: true,
-                    snapshotValue: captured);
-                _allEntries.Add(entry);
-                index++;
-                if (enumerable is not ICollection && index >= 200)
-                {
-                    break;
-                }
-            }
+                CanMoveUp = canReorder && item.Index is > 0,
+                CanMoveDown = canReorder && item.Index is { } curIdx && curIdx < total - 1,
+            };
+            _allEntries.Add(entry);
         }
     }
 
-    private void PopulateDictionaryEntries()
+    private void InspectDictionaryKey(PropertyEntry entry)
     {
-        var canMutate = !IsReadOnlyCollection;
-
-        if (Target is IResourceDictionary resourceDict)
+        if (entry.DictionaryKey is { } key)
         {
-            foreach (var kvp in resourceDict)
-            {
-                AddDictionaryRow(kvp.Key, kvp.Value, canMutate);
-            }
-
-            return;
+            _explorer.OpenAuxiliaryTarget(this, key, $"Key: {entry.Name}");
         }
-
-        if (Target is IDictionary dictionary)
-        {
-            foreach (DictionaryEntry de in dictionary)
-            {
-                AddDictionaryRow(de.Key, de.Value, canMutate);
-            }
-
-            return;
-        }
-
-        if (PropertyPathResolver.TryEnumerateGenericDictionary(Target, out var pairs))
-        {
-            foreach (var (key, value) in pairs)
-            {
-                if (key is not null)
-                {
-                    AddDictionaryRow(key, value, canMutate: false, hasSnapshotValue: true, snapshotValue: value);
-                }
-            }
-        }
-    }
-
-    private void AddDictionaryRow(object key, object? value, bool canMutate, bool hasSnapshotValue = false, object? snapshotValue = null)
-    {
-        var keyText = key.ToString() ?? key.GetType().Name;
-        var valueType = value?.GetType() ?? ElementType;
-        var entry = new PropertyEntry(
-            Target,
-            new PropertyEntryKey(PropertyEntryKind.DictionaryEntry, keyText),
-            PropertyEntryKind.DictionaryEntry,
-            keyText,
-            "Entries",
-            valueType,
-            isReadOnly: !canMutate,
-            isNonPublic: false,
-            isAttached: false,
-            BuildEntryPath,
-            _explorer.MutationRecorder,
-            RequestOpenEntry,
-            _explorer.TogglePin,
-            removeRequested: canMutate ? RemoveDictionaryEntry : null,
-            copyTextRequested: CopyToClipboard,
-            dictionaryKey: key,
-            rootTarget: _explorer.RootTarget,
-            hasSnapshotValue: hasSnapshotValue,
-            snapshotValue: snapshotValue);
-        _allEntries.Add(entry);
     }
 
     private void PopulateImplementedInterfaces()
@@ -1082,107 +1548,209 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     {
         var keyToPreserve = preserveKey ?? _selectedEntry?.Key;
 
-        var pinned = new List<PropertyEntry>();
-        var itemsOrEntries = new List<PropertyEntry>();
-        var avalonia = new List<PropertyEntry>();
-        var attached = new List<PropertyEntry>();
-        var clr = new List<PropertyEntry>();
-        var nonPublic = new List<PropertyEntry>();
-        var interfaces = new List<PropertyEntry>();
-
-        foreach (var entry in _allEntries)
+        VisibleEntries.Clear();
+        if (IsShowingContainerElements)
         {
-            if (entry.IsNonPublic && !_showNonPublicMembers)
+            var elements = new List<PropertyEntry>();
+            var isReorderBlocked = _sortDirection != ContainerSortDirection.None || Filter.HasActiveFilter;
+            foreach (var entry in _allEntries)
             {
-                continue;
+                if (entry.Kind is not (PropertyEntryKind.CollectionItem or PropertyEntryKind.DictionaryEntry))
+                {
+                    continue;
+                }
+
+                if (Filter.HasActiveFilter && !Filter.Matches(entry.SearchText))
+                {
+                    continue;
+                }
+
+                entry.IsReorderBlockedByView = isReorderBlocked;
+                elements.Add(entry);
             }
 
-            if (entry.IsAttached && !_showAttachedProperties)
-            {
-                continue;
-            }
+            SortContainerEntries(elements);
 
-            if (entry.IsUnset && !_showUnsetProperties && !entry.IsPinned)
+            for (var i = 0; i < elements.Count; i++)
             {
-                continue;
-            }
-
-            if (entry.IsReadOnly &&
-                !_showReadOnlyProperties &&
-                entry is { IsPinned: false, Kind: PropertyEntryKind.Avalonia or PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField })
-            {
-                continue;
-            }
-
-            if (!_showClrMembers &&
-                entry is { IsPinned: false, Kind: PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField })
-            {
-                continue;
-            }
-
-            if (_showOnlyModified && !entry.IsSessionModified)
-            {
-                continue;
-            }
-
-            if (Filter.HasActiveFilter && !Filter.Matches(entry.SearchText))
-            {
-                continue;
-            }
-
-            if (entry.IsPinned)
-            {
-                pinned.Add(entry);
-            }
-            else if (entry.Kind is PropertyEntryKind.CollectionItem or PropertyEntryKind.DictionaryEntry)
-            {
-                itemsOrEntries.Add(entry);
-            }
-            else if (entry.Kind == PropertyEntryKind.Avalonia)
-            {
-                avalonia.Add(entry);
-            }
-            else if (entry.Kind == PropertyEntryKind.Attached)
-            {
-                attached.Add(entry);
-            }
-            else if (entry.IsNonPublic)
-            {
-                nonPublic.Add(entry);
-            }
-            else if (entry.Kind == PropertyEntryKind.InterfaceInfo)
-            {
-                interfaces.Add(entry);
-            }
-            else
-            {
-                clr.Add(entry);
+                var entry = elements[i];
+                entry.IsFirstInGroup = false;
+                entry.ShowGroupHeader = false;
+                entry.IsFirstVisibleGroup = false;
+                entry.IsAlternateRow = (i & 1) == 1;
+                entry.GroupHeaderText = ElementsTabLabel;
+                VisibleEntries.Add(entry);
             }
         }
+        else
+        {
+            var pinned = new List<PropertyEntry>();
+            var avalonia = new List<PropertyEntry>();
+            var attached = new List<PropertyEntry>();
+            var clr = new List<PropertyEntry>();
+            var nonPublic = new List<PropertyEntry>();
+            var interfaces = new List<PropertyEntry>();
 
-        VisibleEntries.Clear();
-        AppendGroup(pinned, "Pinned");
-        AppendGroup(itemsOrEntries, PaneKind == PropertyPaneKind.Dictionary ? "Entries" : "Items");
-        AppendGroup(avalonia, PaneKind == PropertyPaneKind.Object ? "Avalonia Properties" : "Collection Properties");
-        AppendGroup(attached, "Attached Properties");
-        AppendGroup(clr, PaneKind == PropertyPaneKind.Object ? "CLR Properties" : "Properties");
-        AppendGroup(nonPublic, "Non-Public Members");
-        AppendGroup(interfaces, "Implemented Interfaces");
+            foreach (var entry in _allEntries)
+            {
+                if (entry.Kind is PropertyEntryKind.CollectionItem or PropertyEntryKind.DictionaryEntry)
+                {
+                    continue;
+                }
+
+                if (entry.IsNonPublic && !_showNonPublicMembers)
+                {
+                    continue;
+                }
+
+                if (entry.IsAttached && !_showAttachedProperties)
+                {
+                    continue;
+                }
+
+                if (entry.IsUnset && !_showUnsetProperties && !entry.IsPinned)
+                {
+                    continue;
+                }
+
+                if (entry.IsReadOnly &&
+                    !_showReadOnlyProperties &&
+                    entry is { IsPinned: false, Kind: PropertyEntryKind.Avalonia or PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField })
+                {
+                    continue;
+                }
+
+                if (!_showClrMembers &&
+                    entry is { IsPinned: false, Kind: PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField })
+                {
+                    continue;
+                }
+
+                if (_showOnlyModified && !entry.IsSessionModified)
+                {
+                    continue;
+                }
+
+                if (Filter.HasActiveFilter && !Filter.Matches(entry.SearchText))
+                {
+                    continue;
+                }
+
+                if (entry.IsPinned)
+                {
+                    pinned.Add(entry);
+                }
+                else if (entry.Kind == PropertyEntryKind.Avalonia)
+                {
+                    avalonia.Add(entry);
+                }
+                else if (entry.Kind == PropertyEntryKind.Attached)
+                {
+                    attached.Add(entry);
+                }
+                else if (entry.IsNonPublic)
+                {
+                    nonPublic.Add(entry);
+                }
+                else if (entry.Kind == PropertyEntryKind.InterfaceInfo)
+                {
+                    interfaces.Add(entry);
+                }
+                else
+                {
+                    clr.Add(entry);
+                }
+            }
+
+            AppendGroup(pinned, "Pinned");
+            AppendGroup(avalonia, IsContainerPane ? "Collection Properties" : "Avalonia Properties");
+            AppendGroup(attached, "Attached Properties");
+            AppendGroup(clr, IsContainerPane ? "Properties" : "CLR Properties");
+            AppendGroup(nonPublic, "Non-Public Members");
+            AppendGroup(interfaces, "Implemented Interfaces");
+        }
 
         RaisePropertyChanged(nameof(VisibleCount));
         RaisePropertyChanged(nameof(TotalCount));
         RaisePropertyChanged(nameof(CountText));
         RaisePropertyChanged(nameof(UnsetIconKind));
+        if (IsContainerPane)
+        {
+            RaiseContainerViewStateChanged();
+        }
 
         // Restore visual highlight ONLY — SelectedEntry setter has zero navigation side effects.
-        if (keyToPreserve is { } key)
+        SelectedEntry = keyToPreserve is { } key
+            ? VisibleEntries.FirstOrDefault(e => e.Key == key)
+            : null;
+    }
+
+    private void SortContainerEntries(List<PropertyEntry> elements)
+    {
+        if (_sortColumn == ContainerSortColumn.None || _sortDirection == ContainerSortDirection.None || elements.Count <= 1)
         {
-            SelectedEntry = VisibleEntries.FirstOrDefault(e => e.Key == key);
+            return;
         }
-        else
+
+        var sign = _sortDirection == ContainerSortDirection.Descending ? -1 : 1;
+        var kind = CollectionAdapter?.Kind ?? CollectionKind.Indexed;
+        elements.Sort((a, b) =>
         {
-            SelectedEntry = null;
+            int cmp;
+            if (_sortColumn == ContainerSortColumn.Key)
+            {
+                if (kind is CollectionKind.Indexed or CollectionKind.Deferred)
+                {
+                    cmp = (a.CollectionIndex ?? 0).CompareTo(b.CollectionIndex ?? 0);
+                }
+                else if (kind == CollectionKind.Set)
+                {
+                    cmp = CompareDynamicValues(a.Value, a.SummaryText, b.Value, b.SummaryText);
+                }
+                else
+                {
+                    cmp = CompareDynamicValues(a.DictionaryKey, a.Name, b.DictionaryKey, b.Name);
+                }
+            }
+            else
+            {
+                cmp = CompareDynamicValues(a.Value, a.SummaryText, b.Value, b.SummaryText);
+            }
+
+            return cmp * sign;
+        });
+    }
+
+    private static int CompareDynamicValues(object? left, string leftText, object? right, string rightText)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return 0;
         }
+
+        if (left is null)
+        {
+            return -1;
+        }
+
+        if (right is null)
+        {
+            return 1;
+        }
+
+        if (left.GetType() == right.GetType() && left is IComparable comparable)
+        {
+            try
+            {
+                return comparable.CompareTo(right);
+            }
+            catch
+            {
+                // Fall back to formatted text comparison.
+            }
+        }
+
+        return string.Compare(leftText, rightText, StringComparison.OrdinalIgnoreCase);
     }
 
     private void AppendGroup(List<PropertyEntry> entries, string header)
@@ -1192,6 +1760,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         {
             var entry = entries[i];
             entry.IsFirstInGroup = i == 0;
+            entry.ShowGroupHeader = i == 0;
             entry.IsFirstVisibleGroup = i == 0 && isFirstVisibleGroup;
             entry.IsAlternateRow = (i & 1) == 1;
             entry.GroupHeaderText = header;
@@ -1235,82 +1804,158 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         RebuildVisibleEntries();
     }
 
-    private void AddCollectionItem()
+    public bool TryAddItem()
     {
-        if (!CanAddCollectionItem || Target is not IList list)
+        if (CollectionAdapter is not { } adapter || !CanAddItem)
         {
-            return;
+            return false;
         }
 
         try
         {
-            object? newItem;
-            if (!string.IsNullOrWhiteSpace(_newItemText))
+            object? key = null;
+            if (adapter.Kind == CollectionKind.Map)
             {
-                var targetType = _selectedAddType?.Type ?? ElementType;
-                if (!TypeInstantiationCatalog.TryCreateFromText(targetType, _newItemText, out newItem, out var parseError))
+                var keyText = _newDictionaryKeyText.Trim();
+                var keyType = adapter.KeyType ?? typeof(string);
+                var effectiveKeyType = Nullable.GetUnderlyingType(keyType) ?? keyType;
+                if ((effectiveKeyType == typeof(string) || effectiveKeyType == typeof(object)) && string.IsNullOrEmpty(keyText))
+                {
+                    MutationError = "Dictionary key cannot be empty.";
+                    return false;
+                }
+
+                if (!TypeInstantiationCatalog.TryCreateFromText(keyType, keyText, out key, out var keyError))
+                {
+                    MutationError = keyError ?? "Invalid key value.";
+                    return false;
+                }
+            }
+
+            object? newValue;
+            var targetType = _selectedAddType?.Type ?? ElementType;
+            if (ShowDraftValueEditor && _draftValueEntry is not null)
+            {
+                newValue = _draftValueEntry.Value;
+            }
+            else if (!string.IsNullOrWhiteSpace(_newItemText))
+            {
+                if (!TypeInstantiationCatalog.TryCreateFromText(targetType, _newItemText, out newValue, out var parseError))
                 {
                     MutationError = parseError;
-                    return;
+                    return false;
                 }
+            }
+            else if (_isDraftValueDirty && _draftValueEntry is not null)
+            {
+                newValue = _draftValueEntry.Value;
             }
             else if (_selectedAddType is { } option)
             {
-                newItem = option.Factory();
+                newValue = option.Factory();
             }
             else
             {
-                newItem = null;
+                newValue = _draftValueEntry?.Value;
             }
 
-            list.Add(newItem);
+            if (!adapter.TryAdd(key, newValue, out var addedKeyOrIndex, out var addError))
+            {
+                MutationError = addError;
+                return false;
+            }
+
             MutationError = null;
+            NewDictionaryKeyText = string.Empty;
             NewItemText = string.Empty;
+            _isDraftValueDirty = false;
 
-            _explorer.MutationRecorder.RecordMutation(
-                new PropertyMutationRecord(
-                    Target,
-                    PropertyPathResolver.FormatPath(PathFromRoot),
-                    $"Add[{list.Count - 1}]",
-                    null,
-                    null,
-                    newItem,
-                    DateTimeOffset.Now,
-                    RootTarget: _explorer.RootTarget,
-                    EntryKind: PropertyEntryKind.CollectionItem,
-                    MutationKind: PropertyMutationKind.CollectionAdd));
+            if (adapter.Kind == CollectionKind.Map && addedKeyOrIndex is not null)
+            {
+                var keyDisplay = CollectionAdapterRegistry.FormatKeyDisplay(addedKeyOrIndex);
+                _explorer.MutationRecorder.RecordMutation(
+                    new PropertyMutationRecord(
+                        Target,
+                        $"{PropertyPathResolver.FormatPath(PathFromRoot)}{PropertyPathResolver.FormatDictionaryKeyToken(addedKeyOrIndex)}",
+                        keyDisplay,
+                        null,
+                        null,
+                        newValue,
+                        DateTimeOffset.Now,
+                        RootTarget: _explorer.RootTarget,
+                        EntryKind: PropertyEntryKind.DictionaryEntry,
+                        MutationKind: PropertyMutationKind.DictionaryAdd));
 
-            RebuildAllEntries();
+                if (adapter.Count is { } count && count > _itemLoadLimit && (!HasMoreItems || count <= MaxLoadAllCount))
+                {
+                    _itemLoadLimit = count;
+                }
+
+                RebuildAllEntries(new PropertyEntryKey(PropertyEntryKind.DictionaryEntry, keyDisplay));
+            }
+            else
+            {
+                var addedIndex = addedKeyOrIndex as int? ?? ((adapter.Count ?? 1) - 1);
+                if (adapter.Count is { } count && count > _itemLoadLimit && (!HasMoreItems || count <= MaxLoadAllCount))
+                {
+                    _itemLoadLimit = count;
+                }
+
+                _explorer.MutationRecorder.RecordMutation(
+                    new PropertyMutationRecord(
+                        Target,
+                        PropertyPathResolver.FormatPath(PathFromRoot),
+                        adapter.Kind == CollectionKind.Set ? "Add" : $"Add[{addedIndex}]",
+                        null,
+                        null,
+                        newValue,
+                        DateTimeOffset.Now,
+                        RootTarget: _explorer.RootTarget,
+                        EntryKind: PropertyEntryKind.CollectionItem,
+                        MutationKind: PropertyMutationKind.CollectionAdd));
+
+                RebuildAllEntries(adapter.Kind == CollectionKind.Indexed
+                    ? new PropertyEntryKey(PropertyEntryKind.CollectionItem, $"[{addedIndex}]")
+                    : null);
+            }
+
+            ItemAdded?.Invoke(this, EventArgs.Empty);
+            return true;
         }
         catch (Exception ex)
         {
             MutationError = (ex.InnerException ?? ex).Message;
+            return false;
         }
     }
 
     private void RemoveCollectionItem(PropertyEntry entry)
     {
-        if (!CanAddCollectionItem || Target is not IList list || entry.CollectionIndex is not { } index)
+        if (CollectionAdapter is not { } adapter || !adapter.Capabilities.HasFlag(CollectionCapabilities.CanRemove))
         {
             return;
         }
 
-        if (index < 0 || index >= list.Count)
+        var keyOrIndex = entry.CollectionIndex is { } idx ? idx : entry.CollectionKey;
+        if (keyOrIndex is null && !(adapter.Kind == CollectionKind.Set && entry.CollectionIndex is null))
         {
             return;
         }
 
         try
         {
-            var oldValue = list[index];
-            list.RemoveAt(index);
-            MutationError = null;
+            if (!adapter.TryRemove(keyOrIndex, out var oldValue, out var removeError))
+            {
+                MutationError = removeError;
+                return;
+            }
 
+            MutationError = null;
             _explorer.MutationRecorder.RecordMutation(
                 new PropertyMutationRecord(
                     Target,
                     entry.GetCanonicalPath(),
-                    $"Remove[{index}]",
+                    entry.CollectionIndex is { } removeIdx ? $"Remove[{removeIdx}]" : $"Remove({entry.Name})",
                     null,
                     oldValue,
                     null,
@@ -1329,42 +1974,57 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     private void MoveCollectionItem(PropertyEntry entry, int delta)
     {
-        if (!CanAddCollectionItem || Target is not IList list || entry.CollectionIndex is not { } index)
+        if (entry.CollectionIndex is not { } index)
         {
             return;
         }
 
-        var nextIndex = index + delta;
-        if (nextIndex < 0 || nextIndex >= list.Count)
+        MoveCollectionItemTo(entry, index + delta);
+    }
+
+    public bool MoveCollectionItemTo(PropertyEntry entry, int targetIndex)
+    {
+        if (CollectionAdapter is not { } adapter ||
+            !adapter.Capabilities.HasFlag(CollectionCapabilities.CanReorder) ||
+            entry.CollectionIndex is not { } fromIndex ||
+            _sortDirection != ContainerSortDirection.None ||
+            Filter.HasActiveFilter ||
+            fromIndex == targetIndex ||
+            targetIndex < 0 ||
+            (adapter.Count is { } count && targetIndex >= count))
         {
-            return;
+            return false;
         }
 
         try
         {
-            var item = list[index];
-            list.RemoveAt(index);
-            list.Insert(nextIndex, item);
-            MutationError = null;
+            if (!adapter.TryMove(fromIndex, targetIndex, out var moveError))
+            {
+                MutationError = moveError;
+                return false;
+            }
 
+            MutationError = null;
             _explorer.MutationRecorder.RecordMutation(
                 new PropertyMutationRecord(
                     Target,
                     entry.GetCanonicalPath(),
-                    $"Move[{index}->{nextIndex}]",
+                    $"Move[{fromIndex}->{targetIndex}]",
                     null,
-                    index,
-                    nextIndex,
+                    fromIndex,
+                    targetIndex,
                     DateTimeOffset.Now,
                     RootTarget: _explorer.RootTarget,
                     EntryKind: PropertyEntryKind.CollectionItem,
                     MutationKind: PropertyMutationKind.CollectionMove));
 
-            RebuildAllEntries(new PropertyEntryKey(PropertyEntryKind.CollectionItem, $"[{nextIndex}]"));
+            RebuildAllEntries(new PropertyEntryKey(PropertyEntryKind.CollectionItem, $"[{targetIndex}]"));
+            return true;
         }
         catch (Exception ex)
         {
             MutationError = (ex.InnerException ?? ex).Message;
+            return false;
         }
     }
 
@@ -1377,105 +2037,24 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void AddDictionaryEntry()
-    {
-        if (!CanAddDictionaryEntry)
-        {
-            return;
-        }
-
-        var key = _newDictionaryKeyText.Trim();
-        if (string.IsNullOrEmpty(key))
-        {
-            MutationError = "Dictionary key cannot be empty.";
-            return;
-        }
-
-        try
-        {
-            object? value;
-            if (!string.IsNullOrWhiteSpace(_newItemText))
-            {
-                var targetType = _selectedAddType?.Type ?? ElementType;
-                if (!TypeInstantiationCatalog.TryCreateFromText(targetType, _newItemText, out value, out var parseError))
-                {
-                    MutationError = parseError;
-                    return;
-                }
-            }
-            else if (_selectedAddType is { } option)
-            {
-                value = option.Factory();
-            }
-            else
-            {
-                value = null;
-            }
-
-            if (Target is IResourceDictionary resourceDict)
-            {
-                resourceDict[key] = value;
-            }
-            else if (Target is IDictionary dict)
-            {
-                dict[key] = value;
-            }
-            else
-            {
-                MutationError = "Dictionary is read-only.";
-                return;
-            }
-
-            MutationError = null;
-            NewDictionaryKeyText = string.Empty;
-            NewItemText = string.Empty;
-
-            _explorer.MutationRecorder.RecordMutation(
-                new PropertyMutationRecord(
-                    Target,
-                    $"{PropertyPathResolver.FormatPath(PathFromRoot)}{PropertyPathResolver.FormatDictionaryKeyToken(key)}",
-                    key,
-                    null,
-                    null,
-                    value,
-                    DateTimeOffset.Now,
-                    RootTarget: _explorer.RootTarget,
-                    EntryKind: PropertyEntryKind.DictionaryEntry,
-                    MutationKind: PropertyMutationKind.DictionaryAdd));
-
-            RebuildAllEntries(new PropertyEntryKey(PropertyEntryKind.DictionaryEntry, key));
-        }
-        catch (Exception ex)
-        {
-            MutationError = (ex.InnerException ?? ex).Message;
-        }
-    }
-
     private void RemoveDictionaryEntry(PropertyEntry entry)
     {
-        if (!CanAddDictionaryEntry || entry.DictionaryKey is not { } key)
+        if (CollectionAdapter is not { Kind: CollectionKind.Map } adapter ||
+            !adapter.Capabilities.HasFlag(CollectionCapabilities.CanRemove) ||
+            entry.DictionaryKey is not { } key)
         {
             return;
         }
 
         try
         {
-            var oldValue = entry.Value;
-            if (Target is IResourceDictionary resourceDict)
+            if (!adapter.TryRemove(key, out var oldValue, out var removeError))
             {
-                resourceDict.Remove(key);
-            }
-            else if (Target is IDictionary dict)
-            {
-                dict.Remove(key);
-            }
-            else
-            {
+                MutationError = removeError;
                 return;
             }
 
             MutationError = null;
-
             _explorer.MutationRecorder.RecordMutation(
                 new PropertyMutationRecord(
                     Target,
@@ -1505,55 +2084,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
     }
 
-    private static PropertyPaneKind DetectPaneKind(object target, out bool isReadOnly, out Type elementType)
+    private sealed class DraftValueBox
     {
-        isReadOnly = true;
-        elementType = typeof(object);
-
-        if (target is IResourceDictionary resourceDict)
-        {
-            isReadOnly = resourceDict.IsReadOnly;
-            elementType = typeof(object);
-            return PropertyPaneKind.Dictionary;
-        }
-
-        if (target is IDictionary dictionary)
-        {
-            isReadOnly = dictionary.IsReadOnly || dictionary.IsFixedSize;
-            var dictInterface = target.GetType().GetInterfaces()
-                .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDictionary<,>));
-            elementType = dictInterface?.GetGenericArguments()[1] ?? typeof(object);
-            return PropertyPaneKind.Dictionary;
-        }
-
-        var genericDictInterface = target.GetType().GetInterfaces()
-            .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IDictionary<,>));
-        if (genericDictInterface is not null)
-        {
-            isReadOnly = true;
-            elementType = genericDictInterface.GetGenericArguments()[1];
-            return PropertyPaneKind.Dictionary;
-        }
-
-        if (target is IList list)
-        {
-            isReadOnly = list.IsReadOnly || list.IsFixedSize;
-            var listInterface = target.GetType().GetInterfaces()
-                .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IList<>));
-            elementType = listInterface?.GetGenericArguments()[0] ??
-                (target.GetType().IsArray ? target.GetType().GetElementType() ?? typeof(object) : typeof(object));
-            return PropertyPaneKind.Collection;
-        }
-
-        if (target is IEnumerable and not string)
-        {
-            isReadOnly = true;
-            var enumInterface = target.GetType().GetInterfaces()
-                .FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IEnumerable<>));
-            elementType = enumInterface?.GetGenericArguments()[0] ?? typeof(object);
-            return PropertyPaneKind.Collection;
-        }
-
-        return PropertyPaneKind.Object;
+        public object? Value { get; set; }
     }
 }
