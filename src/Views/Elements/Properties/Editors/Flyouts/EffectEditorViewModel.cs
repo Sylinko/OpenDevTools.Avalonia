@@ -361,7 +361,7 @@ internal sealed class EffectEditorViewModel : ObservableObject
     private static List<EffectModeOption> BuildModeOptions(Type declaredType, bool includeCustom)
     {
         var list = new List<EffectModeOption>();
-        if (declaredType.IsAssignableFrom(typeof(IEffect)) || declaredType.IsInterface || declaredType.IsAbstract)
+        if (!declaredType.IsValueType || Nullable.GetUnderlyingType(declaredType) is not null)
         {
             list.Add(new EffectModeOption(EffectEditorMode.None, "None"));
         }

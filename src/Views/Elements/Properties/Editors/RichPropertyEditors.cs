@@ -75,6 +75,10 @@ internal sealed class NumericPropertyEditorProvider : IPropertyEditorProvider
                     var (ok, err) = context.CommitValue(null);
                     args.IsCancelled = !ok;
                     InlineEditorLifecycle.ApplyErrorTooltip(box, err);
+                    if (ok)
+                    {
+                        Sync();
+                    }
                     return;
                 }
 
@@ -93,6 +97,10 @@ internal sealed class NumericPropertyEditorProvider : IPropertyEditorProvider
             var (success, commitError) = context.CommitValue(parsed);
             args.IsCancelled = !success;
             InlineEditorLifecycle.ApplyErrorTooltip(box, commitError);
+            if (success)
+            {
+                Sync();
+            }
         };
 
         InlineEditorLifecycle.AttachEntrySync(box, entry, Sync);
@@ -430,6 +438,10 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                     var (ok, err) = context.CommitValue(null);
                     args.IsCancelled = !ok;
                     InlineEditorLifecycle.ApplyErrorTooltip(box, err);
+                    if (ok)
+                    {
+                        Sync();
+                    }
                     return;
                 }
 
@@ -443,12 +455,20 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                 var (success, commitErr) = context.CommitValue(uri);
                 args.IsCancelled = !success;
                 InlineEditorLifecycle.ApplyErrorTooltip(box, commitErr);
+                if (success)
+                {
+                    Sync();
+                }
                 return;
             }
 
             var (strOk, strErr) = context.CommitValue(args.Text);
             args.IsCancelled = !strOk;
             InlineEditorLifecycle.ApplyErrorTooltip(box, strErr);
+            if (strOk)
+            {
+                Sync();
+            }
         };
 
         InlineEditorLifecycle.AttachEntrySync(box, entry, Sync);
@@ -530,6 +550,10 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
             var (success, commitErr) = context.CommitValue(parsed);
             args.IsCancelled = !success;
             InlineEditorLifecycle.ApplyErrorTooltip(box, commitErr);
+            if (success)
+            {
+                Sync();
+            }
         };
 
         InlineEditorLifecycle.AttachEntrySync(box, entry, Sync);
@@ -628,7 +652,8 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
             var next = new double[4];
             for (var i = 0; i < 4; i++)
             {
-                if (!double.TryParse(boxes[i].Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+                if (!double.TryParse(boxes[i].Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
+                    !double.IsFinite(parsed))
                 {
                     return;
                 }
@@ -676,13 +701,14 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
             };
             tb.CommitRequested += (_, args) =>
             {
-                if (!double.TryParse(args.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double _))
+                if (!double.TryParse(args.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) ||
+                    !double.IsFinite(parsed))
                 {
                     args.IsCancelled = true;
                     return;
                 }
 
-                tb.Text = args.Text;
+                tb.CommittedText = parsed.ToString("0.###", CultureInfo.InvariantCulture);
                 ApplyFromBoxes(idx);
             };
             boxes[i] = tb;

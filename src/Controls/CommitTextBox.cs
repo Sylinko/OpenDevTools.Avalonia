@@ -137,6 +137,7 @@ internal sealed class CommitTextBox : TextBox
         }
 
         var committedBefore = CommittedText;
+        var hasHandler = CommitRequested is not null;
         var args = new CommitTextBoxCommitEventArgs(Text);
         CommitRequested?.Invoke(this, args);
 
@@ -144,7 +145,14 @@ internal sealed class CommitTextBox : TextBox
         {
             if (string.Equals(CommittedText, committedBefore, StringComparison.Ordinal))
             {
-                CommittedText = Text;
+                if (hasHandler)
+                {
+                    Text = CommittedText;
+                }
+                else
+                {
+                    CommittedText = Text;
+                }
             }
         }
         else

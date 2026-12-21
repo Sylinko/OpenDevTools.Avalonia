@@ -10,6 +10,8 @@ using Avalonia.Threading;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Trees;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.Changes;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views.Elements;
 using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
@@ -525,6 +527,39 @@ public class PropertiesExplorerTests
                 var answerEntry = lookupPane.VisibleEntries.First(e => e.Name == "42");
                 Assert.That(answerEntry.Value, Is.EqualTo("answer"));
             }
+        });
+    }
+
+    [Test]
+    public void PropertyPaneViewModel_ShowOnlyModified_RebuildsWhenLedgerChangesExternally()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var ledger = new DevToolsChangeLedger(new CompositeSourceLocator([]));
+            var button = new Button { Width = 100 };
+            using var explorer = CreateExplorer(button, "Button", ledger);
+            var pane = explorer.NavigationFrames[0];
+            pane.ShowOnlyModified = true;
+
+            Assert.That(pane.VisibleEntries.Any(e => e.Name == nameof(Control.Width)), Is.False);
+
+            ledger.RecordMutation(new PropertyMutationRecord(
+                Target: button,
+                PropertyPath: "Button.Width",
+                PropertyName: nameof(Control.Width),
+                AvaloniaProperty: Control.WidthProperty,
+                OldValue: 100.0,
+                NewValue: 220.0,
+                Timestamp: DateTimeOffset.UtcNow,
+                OldPriority: BindingPriority.LocalValue,
+                HadLocalValue: true));
+
+            Assert.That(pane.VisibleEntries.Any(e => e.Name == nameof(Control.Width)), Is.True);
+
+            var entry = ledger.Entries[0];
+            ledger.Revert(entry);
+
+            Assert.That(pane.VisibleEntries.Any(e => e.Name == nameof(Control.Width)), Is.False);
         });
     }
 

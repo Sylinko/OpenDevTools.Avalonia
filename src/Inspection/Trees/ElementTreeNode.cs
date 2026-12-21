@@ -130,7 +130,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         if (Target is Application)
         {
             _rootRegistry.RootsChanged += OnRootsChanged;
-            _subscriptions.Add(new ActionDisposable(() => _rootRegistry.RootsChanged -= OnRootsChanged));
+            _subscriptions.Add(Disposable.Create(() => _rootRegistry.RootsChanged -= OnRootsChanged));
             ReconcileChildren();
             return;
         }
@@ -150,7 +150,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
                     AvaloniaInternals.GetVisualChildren(visual),
                     OnChildSourceCollectionChanged));
 
-            SetupPopupHostTracking(visual);
+            SetupPopupHostTracking(visual, reconcileImmediately: false);
         }
 
         ReconcileChildren();
@@ -421,9 +421,9 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         return desired;
     }
 
-    private void SetupPopupHostTracking(Visual visual)
+    private void SetupPopupHostTracking(Visual visual, bool reconcileImmediately = true)
     {
-        void RefreshHostedPopups()
+        void RefreshHostedPopups(bool reconcile = true)
         {
             ClearPopupSubscriptions();
             _activePopupHosts.Clear();
@@ -441,7 +441,10 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
                 TrackPopupProperty(control, Button.FlyoutProperty, "flyout", isContextMenu: false);
             }
 
-            ReconcileChildren();
+            if (reconcile)
+            {
+                ReconcileChildren();
+            }
         }
 
         void TrackPopupProperty<T>(Control control, AvaloniaProperty<T> property, string badge, bool isContextMenu)
@@ -470,7 +473,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
             }
 
             provider.PopupHostChanged += OnHostChanged;
-            _popupSubscriptions.Add(new ActionDisposable(() => provider.PopupHostChanged -= OnHostChanged));
+            _popupSubscriptions.Add(Disposable.Create(() => provider.PopupHostChanged -= OnHostChanged));
         }
 
         if (visual is Control hostOwner)
@@ -488,10 +491,10 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
             }
 
             hostOwner.PropertyChanged += OnOwnerPropertyChanged;
-            _subscriptions.Add(new ActionDisposable(() => hostOwner.PropertyChanged -= OnOwnerPropertyChanged));
+            _subscriptions.Add(Disposable.Create(() => hostOwner.PropertyChanged -= OnOwnerPropertyChanged));
         }
 
-        RefreshHostedPopups();
+        RefreshHostedPopups(reconcile: reconcileImmediately);
     }
 
     private void ClearPopupSubscriptions()

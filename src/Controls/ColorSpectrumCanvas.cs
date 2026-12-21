@@ -80,34 +80,11 @@ internal sealed class ColorSpectrumCanvas : Control
         using (context.PushClip(roundedClip))
         {
             context.FillRectangle(new SolidColorBrush(hueColor), rect);
-
-            var whiteGradient = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
-                GradientStops =
-                {
-                    new GradientStop(Colors.White, 0),
-                    new GradientStop(Color.FromArgb(0, 255, 255, 255), 1),
-                },
-            };
-            context.FillRectangle(whiteGradient, rect);
-
-            var blackGradient = new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops =
-                {
-                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 0),
-                    new GradientStop(Colors.Black, 1),
-                },
-            };
-            context.FillRectangle(blackGradient, rect);
+            context.FillRectangle(WhiteFadeBrush, rect);
+            context.FillRectangle(BlackFadeBrush, rect);
         }
 
-        var borderPen = new Pen(new SolidColorBrush(Color.FromArgb(70, 128, 128, 128)));
-        context.DrawRectangle(null, borderPen, rect.Deflate(0.5), radius, radius);
+        context.DrawRectangle(null, BorderPen, rect.Deflate(0.5), radius, radius);
 
         var thumbX = SpectrumInset + Math.Clamp(Saturation, 0, 1) * innerW;
         var thumbY = SpectrumInset + (1.0 - Math.Clamp(Value, 0, 1)) * innerH;
@@ -116,17 +93,41 @@ internal sealed class ColorSpectrumCanvas : Control
 
         context.DrawEllipse(
             new SolidColorBrush(selectedColor),
-            new Pen(new SolidColorBrush(Color.FromArgb(180, 0, 0, 0))),
+            ThumbOuterPen,
             center,
             ThumbOuterRadius,
             ThumbOuterRadius);
         context.DrawEllipse(
             null,
-            new Pen(Brushes.White, 2.0),
+            ThumbInnerPen,
             center,
             ThumbInnerRadius,
             ThumbInnerRadius);
     }
+
+    private static readonly IBrush WhiteFadeBrush = new LinearGradientBrush
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+        GradientStops =
+        {
+            new GradientStop(Colors.White, 0),
+            new GradientStop(Color.FromArgb(0, 255, 255, 255), 1),
+        },
+    };
+    private static readonly IBrush BlackFadeBrush = new LinearGradientBrush
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops =
+        {
+            new GradientStop(Color.FromArgb(0, 0, 0, 0), 0),
+            new GradientStop(Colors.Black, 1),
+        },
+    };
+    private static readonly IPen BorderPen = new Pen(new SolidColorBrush(Color.FromArgb(70, 128, 128, 128)));
+    private static readonly IPen ThumbOuterPen = new Pen(new SolidColorBrush(Color.FromArgb(180, 0, 0, 0)));
+    private static readonly IPen ThumbInnerPen = new Pen(Brushes.White, 2.0);
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {

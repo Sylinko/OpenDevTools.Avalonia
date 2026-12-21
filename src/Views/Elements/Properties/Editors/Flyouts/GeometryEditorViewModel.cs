@@ -112,11 +112,17 @@ internal sealed class GeometryEditorViewModel : ObservableObject
         try
         {
             var parsed = Geometry.Parse(trimmed);
+            var (ok, error) = Session.Commit(parsed);
+            if (!ok)
+            {
+                ErrorMessage = error ?? "Value could not be applied.";
+                return;
+            }
+
             ErrorMessage = string.Empty;
             IsNonPathGeometry = false;
             NonPathNotice = string.Empty;
             CurrentGeometry = parsed;
-            Session.Commit(parsed);
         }
         catch (Exception ex)
         {

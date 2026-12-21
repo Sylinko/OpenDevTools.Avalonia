@@ -315,7 +315,8 @@ internal sealed class BrushEditorViewModel : ObservableObject
 
         ModeOptions = BuildModeOptions(context.Entry.DeclaredType, initialMode == BrushEditorMode.Custom);
 
-        SolidColorPicker = new DevColorPickerViewModel(_currentColor);
+        SolidColorPicker = new DevColorPickerViewModel(_currentColor, showFooter: false);
+        SolidColorPicker.RevertRequested += (_, _) => Session.Revert();
         SolidColorPicker.UserColorChanged += color =>
         {
             if (_isSyncing)

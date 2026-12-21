@@ -87,4 +87,35 @@ public class DevColorPickerViewModelTests
         vm.SetNullCommand.Execute(null);
         Assert.That(nullRequested, Is.True);
     }
+
+    [Test]
+    public void RevertWithSubscriber_DoesNotEmitUserColorChanged_AndHslSaturationPreservesHueOnAchromatic()
+    {
+        var original = Color.FromRgb(0x3B, 0x82, 0xF6);
+        var vm = new DevColorPickerViewModel(original);
+        var userColorChangedCount = 0;
+        var revertRequestedCount = 0;
+        vm.UserColorChanged += _ => userColorChangedCount++;
+        vm.RevertRequested += (_, _) => revertRequestedCount++;
+
+        Assert.That(vm.ApplyHexText("EF4444"), Is.True);
+        Assert.That(userColorChangedCount, Is.EqualTo(1));
+
+        vm.Revert();
+        Assert.Multiple(() =>
+        {
+            Assert.That(revertRequestedCount, Is.EqualTo(1));
+            Assert.That(userColorChangedCount, Is.EqualTo(1));
+        });
+
+        var achromatic = new DevColorPickerViewModel(Colors.White);
+        achromatic.SetColorFromExternal(Color.FromRgb(59, 130, 246));
+        var blueHue = achromatic.Hue;
+        achromatic.SetColorFromExternal(Colors.White);
+        Assert.That(achromatic.Hue, Is.EqualTo(blueHue).Within(0.1));
+
+        achromatic.InputFormat = ColorInputFormat.Hsl;
+        Assert.That(achromatic.ApplyChannelText(1, "50"), Is.True);
+        Assert.That(achromatic.Hue, Is.EqualTo(blueHue).Within(0.1));
+    }
 }

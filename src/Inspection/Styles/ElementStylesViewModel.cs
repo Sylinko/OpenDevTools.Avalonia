@@ -66,7 +66,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         }
 
         Filter.FilterChanged += OnFilterChanged;
-        _subscriptions.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
+        _subscriptions.Add(Disposable.Create(() => Filter.FilterChanged -= OnFilterChanged));
 
         AddClassCommand = new RelayCommand(AddClass);
         AddPseudoClassCommand = new RelayCommand(AddPseudoClass);
@@ -83,7 +83,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         }
 
         _target.PropertyChanged += OnTargetPropertyChanged;
-        _subscriptions.Add(new ActionDisposable(() => _target.PropertyChanged -= OnTargetPropertyChanged));
+        _subscriptions.Add(Disposable.Create(() => _target.PropertyChanged -= OnTargetPropertyChanged));
     }
 
     public string ElementHeader { get; }
@@ -250,7 +250,6 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 
         NewClassName = string.Empty;
         ClassEditError = null;
-        RefreshClasses();
     }
 
     public void RemoveClass(string className)
@@ -279,7 +278,6 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         }
 
         ClassEditError = null;
-        RefreshClasses();
     }
 
     private void OpenSource()
@@ -349,16 +347,22 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 
     private void OnClassesChanged()
     {
+        if (_isDisposed)
+        {
+            return;
+        }
+
         RefreshClasses();
         SyncPseudoClasses();
-
-        if (!FreezeFrames)
-        {
-            Dispatcher.UIThread.Post(RefreshFramesState);
-        }
+        ScheduleFrameRefresh();
     }
 
     private void OnTargetPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        ScheduleFrameRefresh();
+    }
+
+    private void ScheduleFrameRefresh()
     {
         if (FreezeFrames || _isFrameRefreshPending || _isDisposed)
         {

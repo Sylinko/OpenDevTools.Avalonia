@@ -170,7 +170,8 @@ internal sealed class GeometryEditorProvider : IPropertyEditorProvider
             return false;
         }
 
-        return typeof(Geometry).IsAssignableFrom(entry.DeclaredType);
+        var effective = Nullable.GetUnderlyingType(entry.DeclaredType) ?? entry.DeclaredType;
+        return typeof(Geometry).IsAssignableFrom(effective) && effective.IsAssignableFrom(typeof(StreamGeometry));
     }
 
     public Control CreateInlineEditor(PropertyEditorContext context)

@@ -108,8 +108,7 @@ internal sealed class ColorChannelSlider : Control
             }
         }
 
-        var borderPen = new Pen(new SolidColorBrush(Color.FromArgb(55, 128, 128, 128)));
-        context.DrawRectangle(null, borderPen, trackRect.Deflate(0.5), TrackHeight * 0.5, TrackHeight * 0.5);
+        context.DrawRectangle(null, TrackBorderPen, trackRect.Deflate(0.5), TrackHeight * 0.5, TrackHeight * 0.5);
 
         var maxValue = Kind == ColorChannelSliderKind.Hue ? 360.0 : 1.0;
         var ratio = Math.Clamp(Value / maxValue, 0.0, 1.0);
@@ -122,7 +121,7 @@ internal sealed class ColorChannelSlider : Control
 
         context.DrawEllipse(
             Brushes.White,
-            new Pen(new SolidColorBrush(Color.FromArgb(140, 0, 0, 0))),
+            ThumbOuterPen,
             center,
             ThumbRadius,
             ThumbRadius);
@@ -133,6 +132,9 @@ internal sealed class ColorChannelSlider : Control
             ThumbRadius - 2.3,
             ThumbRadius - 2.3);
     }
+
+    private static readonly IPen TrackBorderPen = new Pen(new SolidColorBrush(Color.FromArgb(55, 128, 128, 128)));
+    private static readonly IPen ThumbOuterPen = new Pen(new SolidColorBrush(Color.FromArgb(140, 0, 0, 0)));
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {

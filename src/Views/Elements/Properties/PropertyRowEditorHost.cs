@@ -35,7 +35,7 @@ internal sealed class PropertyRowEditorHost : Decorator
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == EntryProperty || change.Property == ExplorerProperty)
+        if ((change.Property == EntryProperty || change.Property == ExplorerProperty) && this.IsAttachedToVisualTree())
         {
             UpdateEntrySubscription();
             RebuildEditor();

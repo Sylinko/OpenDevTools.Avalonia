@@ -63,9 +63,30 @@ internal sealed class BrushEditorProvider : IPropertyEditorProvider
             var session = new PropertyEditSession(context);
             var initialColor = entry.Value is Color c ? c : Colors.White;
             var pickerVm = new DevColorPickerViewModel(initialColor, canSetNull: isNullable);
-            pickerVm.UserColorChanged += color => session.Commit(color);
-            pickerVm.RevertRequested += (_, _) => session.Revert();
-            pickerVm.NullRequested += (_, _) => session.Commit(null);
+            session.Reverted += (_, _) =>
+            {
+                if (session.OriginalValue is Color revertedColor)
+                {
+                    pickerVm.SetColorFromExternal(revertedColor);
+                }
+
+                pickerVm.HasExternalChanges = session.HasEdited;
+            };
+            pickerVm.UserColorChanged += color =>
+            {
+                session.Commit(color);
+                pickerVm.HasExternalChanges = session.HasEdited;
+            };
+            pickerVm.RevertRequested += (_, _) =>
+            {
+                session.Revert();
+                pickerVm.HasExternalChanges = session.HasEdited;
+            };
+            pickerVm.NullRequested += (_, _) =>
+            {
+                session.Commit(null);
+                pickerVm.HasExternalChanges = session.HasEdited;
+            };
             return new DevColorPicker { DataContext = pickerVm };
         }
 

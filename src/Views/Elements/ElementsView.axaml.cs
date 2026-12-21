@@ -19,6 +19,12 @@ internal partial class ElementsView : DevUserControl<ElementsViewModel>
         subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
     }
 
+    protected override void OnViewModelDetached(ElementsViewModel viewModel)
+    {
+        _lastHoveredTreeNode = null;
+        viewModel.SetHoveredTreeNode(null);
+    }
+
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ElementsViewModel.IsSearchOpen) && ViewModel?.IsSearchOpen is true)

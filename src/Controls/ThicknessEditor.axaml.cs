@@ -137,17 +137,20 @@ internal class ThicknessEditor : ContentControl
 
         void OnCommitRequested(object? sender, CommitTextBoxCommitEventArgs args)
         {
-            if (double.TryParse(args.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            if (double.TryParse(args.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) &&
+                double.IsFinite(value))
             {
+                DataValidationErrors.ClearErrors(editor);
                 SetCurrentValue(property, value);
+                editor.CommittedText = value.ToString("0.###", CultureInfo.InvariantCulture);
                 return;
             }
 
             args.IsCancelled = true;
-            DataValidationErrors.SetError(editor, new FormatException("Value must be a number."));
+            DataValidationErrors.SetError(editor, new FormatException("Value must be a finite number."));
         }
 
         editor.CommitRequested += OnCommitRequested;
-        _templateSubscriptions.Add(new ActionDisposable(() => editor.CommitRequested -= OnCommitRequested));
+        _templateSubscriptions.Add(Disposable.Create(() => editor.CommitRequested -= OnCommitRequested));
     }
 }

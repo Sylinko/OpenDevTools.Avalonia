@@ -86,7 +86,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
 
         Filter.FilterChanged += OnFilterChanged;
-        _subscriptions.Add(new ActionDisposable(() => Filter.FilterChanged -= OnFilterChanged));
+        _subscriptions.Add(Disposable.Create(() => Filter.FilterChanged -= OnFilterChanged));
 
         PaneKind = DetectPaneKind(target, out var isReadOnlyCollection, out var itemType);
         IsReadOnlyCollection = isReadOnlyCollection;
@@ -110,7 +110,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             Interval = TimeSpan.FromMilliseconds(80),
         };
         _refreshTimer.Tick += OnRefreshTimerTick;
-        _subscriptions.Add(new ActionDisposable(() =>
+        _subscriptions.Add(Disposable.Create(() =>
         {
             _refreshTimer.Stop();
             _refreshTimer.Tick -= OnRefreshTimerTick;
@@ -118,7 +118,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
         SubscribeToTarget(target);
         _explorer.MutationRecorder.EntriesChanged += OnMutationEntriesChanged;
-        _subscriptions.Add(new ActionDisposable(() => _explorer.MutationRecorder.EntriesChanged -= OnMutationEntriesChanged));
+        _subscriptions.Add(Disposable.Create(() => _explorer.MutationRecorder.EntriesChanged -= OnMutationEntriesChanged));
         RebuildAllEntries();
     }
 
@@ -559,19 +559,19 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         if (target is AvaloniaObject avaloniaObject)
         {
             avaloniaObject.PropertyChanged += OnAvaloniaPropertyChanged;
-            _subscriptions.Add(new ActionDisposable(() => avaloniaObject.PropertyChanged -= OnAvaloniaPropertyChanged));
+            _subscriptions.Add(Disposable.Create(() => avaloniaObject.PropertyChanged -= OnAvaloniaPropertyChanged));
         }
 
         if (target is INotifyPropertyChanged notifyPropertyChanged)
         {
             notifyPropertyChanged.PropertyChanged += OnClrPropertyChanged;
-            _subscriptions.Add(new ActionDisposable(() => notifyPropertyChanged.PropertyChanged -= OnClrPropertyChanged));
+            _subscriptions.Add(Disposable.Create(() => notifyPropertyChanged.PropertyChanged -= OnClrPropertyChanged));
         }
 
         if (target is INotifyCollectionChanged notifyCollectionChanged)
         {
             notifyCollectionChanged.CollectionChanged += OnCollectionChanged;
-            _subscriptions.Add(new ActionDisposable(() => notifyCollectionChanged.CollectionChanged -= OnCollectionChanged));
+            _subscriptions.Add(Disposable.Create(() => notifyCollectionChanged.CollectionChanged -= OnCollectionChanged));
         }
     }
 
@@ -1109,15 +1109,13 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
             if (entry.IsReadOnly &&
                 !_showReadOnlyProperties &&
-                !entry.IsPinned &&
-                entry.Kind is PropertyEntryKind.Avalonia or PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField)
+                entry is { IsPinned: false, Kind: PropertyEntryKind.Avalonia or PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField })
             {
                 continue;
             }
 
             if (!_showClrMembers &&
-                !entry.IsPinned &&
-                entry.Kind is PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField)
+                entry is { IsPinned: false, Kind: PropertyEntryKind.ClrProperty or PropertyEntryKind.ClrField })
             {
                 continue;
             }
@@ -1208,14 +1206,27 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
+        var needsRebuild = false;
         foreach (var entry in _allEntries)
         {
             var wasModified = entry.IsSessionModified;
+            var wasUnset = entry.IsUnset;
             entry.SyncSessionModifiedState();
             if (wasModified || entry.IsSessionModified)
             {
                 entry.RefreshValue();
             }
+
+            if ((_showOnlyModified && wasModified != entry.IsSessionModified) ||
+                (!_showUnsetProperties && wasUnset != entry.IsUnset))
+            {
+                needsRebuild = true;
+            }
+        }
+
+        if (needsRebuild)
+        {
+            RebuildVisibleEntries();
         }
     }
 

@@ -321,13 +321,18 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
         var currentPath = AddressText;
         var targetPath = _backStack.Pop();
-        if (TryApplyPath(targetPath, out _))
+        if (TryApplyPath(targetPath, out var backError))
         {
             _forwardStack.Push(currentPath);
             AddressError = null;
             IsEditingAddress = false;
-            SyncNavigationDerivedState();
         }
+        else
+        {
+            AddressError = backError;
+        }
+
+        SyncNavigationDerivedState();
     }
 
     public void NavigateForward()
@@ -339,13 +344,18 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
         var currentPath = AddressText;
         var targetPath = _forwardStack.Pop();
-        if (TryApplyPath(targetPath, out _))
+        if (TryApplyPath(targetPath, out var forwardError))
         {
             _backStack.Push(currentPath);
             AddressError = null;
             IsEditingAddress = false;
-            SyncNavigationDerivedState();
         }
+        else
+        {
+            AddressError = forwardError;
+        }
+
+        SyncNavigationDerivedState();
     }
 
     public bool NavigateByPath(string pathText)

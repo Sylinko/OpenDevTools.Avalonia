@@ -40,6 +40,13 @@ internal sealed class EasingCurvePlot : Control
         set => SetValue(RevisionProperty, value);
     }
 
+    private static readonly IPen MutedDashedPen = new Pen(new SolidColorBrush(Color.FromArgb(100, 148, 163, 184)), 1, new DashStyle([3, 3], 0));
+    private static readonly IPen GuideDashedPen = new Pen(new SolidColorBrush(Color.FromArgb(75, 148, 163, 184)), 1, new DashStyle([3, 3], 0));
+    private static readonly IPen DiagonalPen = new Pen(new SolidColorBrush(Color.FromArgb(45, 148, 163, 184)));
+    private static readonly IBrush CurveStrokeBrush = new SolidColorBrush(Color.FromRgb(91, 164, 252));
+    private static readonly IPen CurveGuidePen = new Pen(CurveStrokeBrush, 2.0, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+    private static readonly IPen CurveCompactPen = new Pen(CurveStrokeBrush, 1.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+
     public override void Render(DrawingContext context)
     {
         var w = Bounds.Width;
@@ -56,8 +63,7 @@ internal sealed class EasingCurvePlot : Control
 
         if (Easing is not { } easing)
         {
-            var mutedPen = new Pen(new SolidColorBrush(Color.FromArgb(100, 148, 163, 184)), 1, new DashStyle([3, 3], 0));
-            context.DrawLine(mutedPen, new Point(padX, h - padY), new Point(w - padX, padY));
+            context.DrawLine(MutedDashedPen, new Point(padX, h - padY), new Point(w - padX, padY));
             return;
         }
 
@@ -107,11 +113,9 @@ internal sealed class EasingCurvePlot : Control
 
         if (ShowGuides)
         {
-            var guidePen = new Pen(new SolidColorBrush(Color.FromArgb(75, 148, 163, 184)), 1, new DashStyle([3, 3], 0));
-            context.DrawLine(guidePen, ToScreen(0, 0), ToScreen(1, 0));
-            context.DrawLine(guidePen, ToScreen(0, 1), ToScreen(1, 1));
-            var diagPen = new Pen(new SolidColorBrush(Color.FromArgb(45, 148, 163, 184)));
-            context.DrawLine(diagPen, ToScreen(0, 0), ToScreen(1, 1));
+            context.DrawLine(GuideDashedPen, ToScreen(0, 0), ToScreen(1, 0));
+            context.DrawLine(GuideDashedPen, ToScreen(0, 1), ToScreen(1, 1));
+            context.DrawLine(DiagonalPen, ToScreen(0, 0), ToScreen(1, 1));
         }
 
         var geometry = new StreamGeometry();
@@ -126,15 +130,12 @@ internal sealed class EasingCurvePlot : Control
             ctx.EndFigure(isClosed: false);
         }
 
-        var strokeColor = Color.FromRgb(91, 164, 252);
-        var curvePen = new Pen(new SolidColorBrush(strokeColor), ShowGuides ? 2.0 : 1.4, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
-        context.DrawGeometry(null, curvePen, geometry);
+        context.DrawGeometry(null, ShowGuides ? CurveGuidePen : CurveCompactPen, geometry);
 
         if (ShowGuides)
         {
-            var dotBrush = new SolidColorBrush(strokeColor);
-            context.DrawEllipse(dotBrush, null, ToScreen(0, points[0]), 2.5, 2.5);
-            context.DrawEllipse(dotBrush, null, ToScreen(1, points[Samples]), 2.5, 2.5);
+            context.DrawEllipse(CurveStrokeBrush, null, ToScreen(0, points[0]), 2.5, 2.5);
+            context.DrawEllipse(CurveStrokeBrush, null, ToScreen(1, points[Samples]), 2.5, 2.5);
         }
     }
 }

@@ -61,7 +61,7 @@ internal sealed class SegmentedControl : SelectingItemsControl
         base.PrepareContainerForItemOverride(container, item, index);
         if (container is SegmentedControlItem segItem)
         {
-            var effectiveValue = segItem.Value ?? item;
+            var effectiveValue = segItem.Value ?? (ReferenceEquals(segItem, item) ? segItem.Content : item);
             if (SelectedOption is not null && Equals(effectiveValue, SelectedOption))
             {
                 _isSyncing = true;
@@ -101,7 +101,7 @@ internal sealed class SegmentedControl : SelectingItemsControl
         {
             nextOption = segItem.Value ?? segItem.Content;
         }
-        else if (SelectedIndex >= 0 && ContainerFromIndex(SelectedIndex) is SegmentedControlItem container && container.Value is { } containerVal)
+        else if (SelectedIndex >= 0 && ContainerFromIndex(SelectedIndex) is SegmentedControlItem { Value: { } containerVal })
         {
             nextOption = containerVal;
         }
@@ -161,6 +161,11 @@ internal sealed class SegmentedControl : SelectingItemsControl
                     SelectedIndex = i;
                     return;
                 }
+            }
+
+            if (count > 0)
+            {
+                SelectedIndex = -1;
             }
         }
         finally

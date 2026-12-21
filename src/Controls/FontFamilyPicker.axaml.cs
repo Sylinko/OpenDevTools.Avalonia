@@ -117,6 +117,12 @@ internal sealed class FontFamilyPicker : TemplatedControl
         SynchronizeEditor();
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        DetachDropDownListBox();
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -444,6 +450,7 @@ internal sealed class FontFamilyPicker : TemplatedControl
             var actual = SelectedFontFamily;
             if (!Equals(actual, item.FontFamily))
             {
+                RemoveTransientItem();
                 _committedItem = actual is null ? null : ResolveItem(actual, insertIfTransient: true);
             }
 

@@ -1,5 +1,9 @@
+using System.Globalization;
 using System.Windows.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace OpenDevTools.Avalonia.Controls;
 
@@ -232,7 +236,10 @@ internal sealed class OverflowTabBar : Panel
                 var slot = new TabSlot(item, button, badge, badgeText);
                 slot.SyncSelected();
                 slot.SyncBadge();
-                item.PropertyChanged += OnItemPropertyChanged;
+                if (this.IsAttachedToVisualTree())
+                {
+                    item.PropertyChanged += OnItemPropertyChanged;
+                }
 
                 _slots.Add(slot);
                 Children.Insert(Children.Count - 1, button);
@@ -277,7 +284,7 @@ internal sealed class OverflowTabBar : Panel
         _overflowButton.Classes.Set("active", selectedInOverflow);
     }
 
-    private void OnOverflowButtonClick(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+    private void OnOverflowButtonClick(object? sender, RoutedEventArgs e)
     {
         if (_overflowItems.Count == 0)
         {
@@ -292,7 +299,7 @@ internal sealed class OverflowTabBar : Panel
                 Header = item.BadgeCount > 0 ? $"{item.Title} ({item.BadgeCount})" : item.Title,
                 Command = item.SelectCommand,
                 Icon = new DevIcon { Kind = item.IconKind, Size = 13 },
-                FontWeight = item.IsSelected ? global::Avalonia.Media.FontWeight.SemiBold : global::Avalonia.Media.FontWeight.Normal,
+                FontWeight = item.IsSelected ? FontWeight.SemiBold : FontWeight.Normal,
             };
             menu.Items.Add(menuItem);
         }
@@ -311,7 +318,7 @@ internal sealed class OverflowTabBar : Panel
         {
             var count = Item.BadgeCount;
             Badge.IsVisible = count > 0;
-            BadgeText.Text = count > 99 ? "99+" : count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            BadgeText.Text = count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
         }
     }
 }

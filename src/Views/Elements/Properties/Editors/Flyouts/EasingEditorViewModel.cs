@@ -45,8 +45,11 @@ internal sealed class EasingEditorViewModel : ObservableObject
             if (SetProperty(ref field, value) && value is not null && !_isSyncing)
             {
                 var next = value.Factory();
-                LoadEasing(next, selectPreset: false);
-                Session.Commit(next);
+                var (ok, _) = Session.Commit(next);
+                if (ok)
+                {
+                    LoadEasing(next, selectPreset: false);
+                }
             }
         }
     }
@@ -162,11 +165,19 @@ internal sealed class EasingEditorViewModel : ObservableObject
         Session.Reverted += (_, _) => LoadEasing(Session.OriginalValue as IEasing, selectPreset: true);
 
         var initial = context.Entry.Value as IEasing;
-        var list = new List<EasingPresetOption>(StandardPresets);
+        var declaredType = Nullable.GetUnderlyingType(context.Entry.DeclaredType) ?? context.Entry.DeclaredType;
+        var allowNull = !context.Entry.DeclaredType.IsValueType || Nullable.GetUnderlyingType(context.Entry.DeclaredType) is not null;
+        var list = StandardPresets
+            .Where(p =>
+            {
+                var sample = p.Factory();
+                return sample is null ? allowNull : declaredType.IsInstanceOfType(sample);
+            })
+            .ToList();
         if (initial is not null)
         {
             var typeName = initial.GetType().Name;
-            var hasMatch = StandardPresets.Any(p => string.Equals(p.Label, typeName, StringComparison.Ordinal));
+            var hasMatch = list.Any(p => string.Equals(p.Label, typeName, StringComparison.Ordinal));
             if (!hasMatch)
             {
                 var captured = initial;

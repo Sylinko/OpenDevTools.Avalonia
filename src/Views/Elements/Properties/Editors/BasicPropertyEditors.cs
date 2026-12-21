@@ -4,6 +4,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -48,8 +49,13 @@ internal static class InlineEditorLifecycle
         };
         control.DetachedFromVisualTree += (_, _) => Unsubscribe();
 
-        // Also sync immediately for non-attached unit tests.
-        Subscribe();
+        // Only subscribe while attached to prevent leaks on discarded pre-attach editors;
+        // still sync immediately for non-attached unit tests.
+        if (control.IsAttachedToVisualTree())
+        {
+            Subscribe();
+        }
+
         syncAction();
     }
 

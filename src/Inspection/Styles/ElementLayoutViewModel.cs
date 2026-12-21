@@ -1,4 +1,3 @@
-using System.Windows.Input;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using OpenDevTools.Avalonia.Common;
@@ -27,9 +26,6 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
 
         HasPadding = _paddingProperty is not null;
         HasBorder = _borderProperty is not null;
-
-        SetHorizontalAlignmentCommand = new RelayCommand<HorizontalAlignment>(alignment => HorizontalAlignment = alignment);
-        SetVerticalAlignmentCommand = new RelayCommand<VerticalAlignment>(alignment => VerticalAlignment = alignment);
 
         _visual.PropertyChanged += OnVisualPropertyChanged;
         SyncFromVisual();
@@ -124,50 +120,24 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         get;
         set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref field, value) && !_isUpdatingFromControl && _visual is Layoutable)
             {
-                if (!_isUpdatingFromControl && _visual is Layoutable)
-                {
-                    ApplyLayoutProperty(Layoutable.HorizontalAlignmentProperty, value);
-                }
-
-                RaiseHorizontalFlags();
+                ApplyLayoutProperty(Layoutable.HorizontalAlignmentProperty, value);
             }
         }
     }
-
-    public bool IsHLeft => HorizontalAlignment == HorizontalAlignment.Left;
-
-    public bool IsHCenter => HorizontalAlignment == HorizontalAlignment.Center;
-
-    public bool IsHRight => HorizontalAlignment == HorizontalAlignment.Right;
-
-    public bool IsHStretch => HorizontalAlignment == HorizontalAlignment.Stretch;
 
     public VerticalAlignment VerticalAlignment
     {
         get;
         set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref field, value) && !_isUpdatingFromControl && _visual is Layoutable)
             {
-                if (!_isUpdatingFromControl && _visual is Layoutable)
-                {
-                    ApplyLayoutProperty(Layoutable.VerticalAlignmentProperty, value);
-                }
-
-                RaiseVerticalFlags();
+                ApplyLayoutProperty(Layoutable.VerticalAlignmentProperty, value);
             }
         }
     }
-
-    public bool IsVTop => VerticalAlignment == VerticalAlignment.Top;
-
-    public bool IsVCenter => VerticalAlignment == VerticalAlignment.Center;
-
-    public bool IsVBottom => VerticalAlignment == VerticalAlignment.Bottom;
-
-    public bool IsVStretch => VerticalAlignment == VerticalAlignment.Stretch;
 
     public string BoundsText
     {
@@ -210,10 +180,6 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         get;
         private set => SetProperty(ref field, value);
     }
-
-    public ICommand SetHorizontalAlignmentCommand { get; }
-
-    public ICommand SetVerticalAlignmentCommand { get; }
 
     public void Dispose()
     {
@@ -300,22 +266,6 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         {
             _isUpdatingFromControl = false;
         }
-    }
-
-    private void RaiseHorizontalFlags()
-    {
-        RaisePropertyChanged(nameof(IsHLeft));
-        RaisePropertyChanged(nameof(IsHCenter));
-        RaisePropertyChanged(nameof(IsHRight));
-        RaisePropertyChanged(nameof(IsHStretch));
-    }
-
-    private void RaiseVerticalFlags()
-    {
-        RaisePropertyChanged(nameof(IsVTop));
-        RaisePropertyChanged(nameof(IsVCenter));
-        RaisePropertyChanged(nameof(IsVBottom));
-        RaisePropertyChanged(nameof(IsVStretch));
     }
 
     private void ApplyLayoutProperty<T>(AvaloniaProperty<T> property, T value)

@@ -74,7 +74,21 @@ internal sealed class DevColorPickerViewModel : ObservableObject
         }
     }
 
-    public bool HasChanged => Color != OriginalColor;
+    public bool HasExternalChanges
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(HasChanged));
+                RaisePropertyChanged(nameof(ShowFooter));
+                RevertCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool HasChanged => HasExternalChanges || Color != OriginalColor;
 
     public double Hue
     {
@@ -237,7 +251,9 @@ internal sealed class DevColorPickerViewModel : ObservableObject
         }
     }
 
-    public bool ShowFooter => HasChanged || CanSetNull;
+    private readonly bool _isFooterAllowed;
+
+    public bool ShowFooter => _isFooterAllowed && (HasChanged || CanSetNull);
 
     public IReadOnlyList<ColorPresetSwatch> Presets => DefaultPresets;
 
@@ -255,8 +271,9 @@ internal sealed class DevColorPickerViewModel : ObservableObject
 
     private bool _isSyncing;
 
-    public DevColorPickerViewModel(Color initialColor, bool canSetNull = false)
+    public DevColorPickerViewModel(Color initialColor, bool canSetNull = false, bool showFooter = true)
     {
+        _isFooterAllowed = showFooter;
         SelectPresetCommand = new RelayCommand<ColorPresetSwatch>(preset =>
         {
             if (preset is not null)
@@ -285,7 +302,7 @@ internal sealed class DevColorPickerViewModel : ObservableObject
 
     public void Revert()
     {
-        ApplyColor(OriginalColor, preserveHue: false, notifyUser: true);
+        ApplyColor(OriginalColor, preserveHue: false, notifyUser: RevertRequested is null);
         RevertRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -333,6 +350,11 @@ internal sealed class DevColorPickerViewModel : ObservableObject
         if (InputFormat == ColorInputFormat.Hsl)
         {
             RgbToHsl(Color, out var h, out var s, out var l);
+            if (s <= 0.0001)
+            {
+                h = Hue;
+            }
+
             var a = Color.A / 255.0;
             switch (channelIndex)
             {

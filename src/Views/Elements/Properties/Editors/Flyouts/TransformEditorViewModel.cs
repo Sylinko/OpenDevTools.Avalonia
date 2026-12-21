@@ -572,7 +572,7 @@ internal sealed class TransformEditorViewModel : ObservableObject
     private static List<TransformModeOption> BuildModeOptions(Type declaredType, bool includeCustom)
     {
         var list = new List<TransformModeOption>();
-        if (declaredType.IsAssignableFrom(typeof(ITransform)) || declaredType.IsInterface || declaredType.IsAbstract)
+        if (!declaredType.IsValueType || Nullable.GetUnderlyingType(declaredType) is not null)
         {
             list.Add(new TransformModeOption(TransformEditorMode.None, "None"));
         }

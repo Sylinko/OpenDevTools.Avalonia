@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
@@ -17,6 +18,112 @@ namespace OpenDevTools.Avalonia.Tests.Inspection;
 [TestFixture]
 public class EditorReversibilityTests
 {
+    [Test]
+    public void CommitTextBox_ControlledHandlerClampedToSameValue_SnapsTextBack()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var box = new CommitTextBox { CommittedText = "255" };
+            var commitCount = 0;
+            box.CommitRequested += (_, args) =>
+            {
+                commitCount++;
+                var parsed = int.Parse(args.Text ?? "0");
+                var clamped = Math.Clamp(parsed, 0, 255).ToString();
+                box.CommittedText = clamped;
+            };
+
+            box.Text = "999";
+            box.RaiseEvent(new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = Key.Enter,
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(commitCount, Is.EqualTo(1));
+                Assert.That(box.CommittedText, Is.EqualTo("255"));
+                Assert.That(box.Text, Is.EqualTo("255"));
+            });
+        });
+    }
+
+    [Test]
+    public void ThicknessEditor_RejectsNonFinite_AndClearsValidationErrorsOnValidCommit()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var originalClock = OpenDevTools.Avalonia.Internals.AvaloniaInternals.GetGlobalClock();
+            try
+            {
+                using var session = new OpenDevTools.Avalonia.Services.DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+                var editor = new ThicknessEditor { Thickness = new Thickness(1, 2, 3, 4) };
+                var host = new OpenDevTools.Avalonia.Views.DevToolsWindow(session)
+                {
+                    Width = 300,
+                    Height = 200,
+                    Content = editor,
+                };
+                host.Show();
+                host.UpdateLayout();
+                try
+                {
+                    var leftBox = editor.GetVisualDescendants().OfType<CommitTextBox>().FirstOrDefault(b => b.Name == "PART_Left");
+                    Assert.That(leftBox, Is.Not.Null);
+                    if (leftBox is null)
+                    {
+                        return;
+                    }
+
+                    leftBox.Text = "NaN";
+                    leftBox.RaiseEvent(new KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Key.Enter,
+                    });
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(DataValidationErrors.GetHasErrors(leftBox), Is.True);
+                        Assert.That(editor.Thickness.Left, Is.EqualTo(1));
+                        Assert.That(leftBox.Text, Is.EqualTo("1"));
+                    });
+
+                    leftBox.Text = "12.5";
+                    leftBox.RaiseEvent(new KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Key.Enter,
+                    });
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(DataValidationErrors.GetHasErrors(leftBox), Is.False);
+                        Assert.That(editor.Thickness.Left, Is.EqualTo(12.5));
+                        Assert.That(leftBox.CommittedText, Is.EqualTo("12.5"));
+                    });
+                }
+                finally
+                {
+                    host.Close();
+                }
+            }
+            finally
+            {
+                if (originalClock is not null)
+                {
+                    OpenDevTools.Avalonia.Internals.AvaloniaInternals.SetGlobalClock(originalClock);
+                }
+            }
+        });
+    }
+
     private sealed class EffectTarget
     {
         public IBrush? Brush { get; set; }
