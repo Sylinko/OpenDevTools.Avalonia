@@ -1,3 +1,4 @@
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;
@@ -8,9 +9,12 @@ namespace OpenDevTools.Avalonia.Views;
 
 internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 {
+    private readonly DevToolsSession _session;
+
     public DevToolsWindow(DevToolsSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
+        _session = session;
 
         // Pin DevTools onto the real global clock before loading UI or starting animations
         // so freezing or scaling host animation clocks never affects DevTools itself.
@@ -25,6 +29,12 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
         ViewModel = new DevToolsShellViewModel(session, this);
         DataContext = ViewModel;
+
+        AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyUpEvent, OnWindowKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerMovedEvent, OnWindowPointerActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnWindowPointerActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Deactivated += (_, _) => _session.RefreshHold.SetHeld(false);
 
         if (session.Options.StartupScreenIndex is { } screenIndex)
         {
@@ -76,7 +86,40 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
     protected override void OnClosed(EventArgs e)
     {
+        _session.RefreshHold.SetHeld(false);
         base.OnClosed(e);
         ViewModel.Dispose();
+    }
+
+    private static bool IsPureControlModifiers(KeyModifiers modifiers) =>
+        (modifiers & (KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Alt | KeyModifiers.Meta)) == KeyModifiers.Control;
+
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl)
+        {
+            var effective = e.KeyModifiers | KeyModifiers.Control;
+            _session.RefreshHold.SetHeld(IsPureControlModifiers(effective));
+        }
+        else if (e.Key is Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)
+        {
+            _session.RefreshHold.SetHeld(false);
+        }
+    }
+
+    private void OnWindowKeyUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl || !e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            _session.RefreshHold.SetHeld(false);
+        }
+    }
+
+    private void OnWindowPointerActivity(object? sender, PointerEventArgs e)
+    {
+        if (_session.RefreshHold.IsHeld && !IsPureControlModifiers(e.KeyModifiers))
+        {
+            _session.RefreshHold.SetHeld(false);
+        }
     }
 }

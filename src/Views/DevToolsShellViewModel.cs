@@ -88,6 +88,10 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
                 hotKeys.ScreenshotSelectedControl.ToString(),
                 "Screenshot Selected Control",
                 "Captures a PNG screenshot of the currently selected control."),
+            new HotKeyItem(
+                "Hold Ctrl",
+                "Pause Live Refresh",
+                "Temporarily pauses live updates in Events, Properties, Styles, Layout, and Tree while held."),
         ];
 
         ToggleTimeFreezeCommand = new RelayCommand(() => Clock.ToggleFreeze());
@@ -124,6 +128,8 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public ControllableClockService Clock => _session.ClockService;
 
     public PopupFreezeService PopupFreeze => _session.PopupFreezeService;
+
+    public LiveRefreshHoldService RefreshHold => _session.RefreshHold;
 
     public ElementPickerService Picker => _session.PickerService;
 

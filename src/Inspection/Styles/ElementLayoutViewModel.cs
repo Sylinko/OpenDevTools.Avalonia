@@ -2,6 +2,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Services;
 
 namespace OpenDevTools.Avalonia.Inspection.Styles;
 
@@ -9,6 +10,7 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
 {
     private readonly Visual _visual;
     private readonly IPropertyMutationRecorder? _mutationRecorder;
+    private readonly LiveRefreshScheduler _syncScheduler;
     private readonly AvaloniaProperty<Thickness>? _borderProperty;
     private readonly AvaloniaProperty<Thickness>? _paddingProperty;
     private string? _widthConstraint;
@@ -18,10 +20,17 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
     private bool _hasPendingThicknessSync;
     private bool _isDisposed;
 
-    public ElementLayoutViewModel(Visual visual, IPropertyMutationRecorder? mutationRecorder = null)
+    public ElementLayoutViewModel(
+        Visual visual,
+        IPropertyMutationRecorder? mutationRecorder = null,
+        LiveRefreshHoldService? refreshHold = null)
     {
         _visual = visual ?? throw new ArgumentNullException(nameof(visual));
         _mutationRecorder = mutationRecorder;
+        _syncScheduler = new LiveRefreshScheduler(
+            SyncFromVisual,
+            refreshHold,
+            canRefresh: () => !_isDisposed);
 
         _paddingProperty = ResolveThicknessProperty(visual, Decorator.PaddingProperty, TemplatedControl.PaddingProperty, TextBlock.PaddingProperty);
         _borderProperty = ResolveThicknessProperty(visual, Border.BorderThicknessProperty, TemplatedControl.BorderThicknessProperty);
@@ -207,6 +216,7 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
 
         _isDisposed = true;
         _visual.PropertyChanged -= OnVisualPropertyChanged;
+        _syncScheduler.Dispose();
     }
 
     private static readonly HashSet<AvaloniaProperty> LayoutWatchedProperties =
@@ -236,7 +246,7 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
             return;
         }
 
-        SyncFromVisual();
+        _syncScheduler.Request();
     }
 
     private void SyncFromVisual()

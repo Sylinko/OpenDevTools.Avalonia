@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Inspection.Styles;
@@ -25,10 +26,11 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
     private readonly IPropertyMutationRecorder _mutationRecorder;
     private readonly ISourceNavigationService? _sourceNavigator;
     private readonly IClipboard? _clipboard;
+    private readonly LiveRefreshScheduler _frameRefreshScheduler;
+    private readonly LiveRefreshScheduler _classesRefreshScheduler;
     private readonly CompositeDisposable _subscriptions = new();
     private string? _classEditError;
     private string? _pseudoClassEditError;
-    private bool _isFrameRefreshPending;
     private bool _isDisposed;
 
     public ElementStylesViewModel(
@@ -38,13 +40,31 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         Action<AvaloniaProperty> navigateToProperty,
         IPropertyMutationRecorder? mutationRecorder = null,
         ISourceNavigationService? sourceNavigator = null,
-        StylesFilterState? initialFilterState = null)
+        StylesFilterState? initialFilterState = null,
+        LiveRefreshHoldService? refreshHold = null)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         _styledElement = target as StyledElement;
         _clipboard = clipboard;
         _mutationRecorder = mutationRecorder ?? NullPropertyMutationRecorder.Instance;
         _sourceNavigator = sourceNavigator;
+
+        _frameRefreshScheduler = new LiveRefreshScheduler(
+            RefreshFramesState,
+            refreshHold,
+            postToDispatcher: true,
+            priority: DispatcherPriority.Background,
+            canRefresh: () => !_isDisposed && !FreezeFrames);
+        _classesRefreshScheduler = new LiveRefreshScheduler(
+            () =>
+            {
+                RefreshClasses();
+                SyncPseudoClasses();
+            },
+            refreshHold,
+            canRefresh: () => !_isDisposed);
+        _subscriptions.Add(_frameRefreshScheduler);
+        _subscriptions.Add(_classesRefreshScheduler);
 
         var typeName = target.GetType().Name;
         var elementName = _styledElement?.Name;
@@ -120,7 +140,15 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         {
             if (SetProperty(ref field, value) && !value)
             {
-                RefreshFramesState();
+                if (_frameRefreshScheduler.IsHeld)
+                {
+                    _frameRefreshScheduler.Request();
+                }
+                else
+                {
+                    _frameRefreshScheduler.CancelPending();
+                    RefreshFramesState();
+                }
             }
         }
     }
@@ -352,32 +380,13 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        RefreshClasses();
-        SyncPseudoClasses();
-        ScheduleFrameRefresh();
+        _classesRefreshScheduler.Request();
+        _frameRefreshScheduler.Request();
     }
 
     private void OnTargetPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        ScheduleFrameRefresh();
-    }
-
-    private void ScheduleFrameRefresh()
-    {
-        if (FreezeFrames || _isFrameRefreshPending || _isDisposed)
-        {
-            return;
-        }
-
-        _isFrameRefreshPending = true;
-        Dispatcher.UIThread.Post(() =>
-        {
-            _isFrameRefreshPending = false;
-            if (!_isDisposed && !FreezeFrames)
-            {
-                RefreshFramesState();
-            }
-        }, DispatcherPriority.Background);
+        _frameRefreshScheduler.Request();
     }
 
     private void OnFilterChanged(object? sender, EventArgs e)

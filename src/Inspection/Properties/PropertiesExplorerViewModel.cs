@@ -43,7 +43,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         Func<IClipboard?>? clipboardProvider = null,
         double initialNameColumnWidth = DefaultNameColumnWidth,
         double initialValueColumnWidth = DefaultValueColumnWidth,
-        PropertyPaneFilterState? initialRootFilterState = null)
+        PropertyPaneFilterState? initialRootFilterState = null,
+        LiveRefreshHoldService? refreshHold = null)
     {
         RootTarget = rootTarget ?? throw new ArgumentNullException(nameof(rootTarget));
         RootLabel = string.IsNullOrWhiteSpace(rootLabel) ? rootTarget.GetType().Name : rootLabel;
@@ -53,6 +54,7 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         _showImplementedInterfacesProvider = showImplementedInterfacesProvider;
         _mode = initialMode;
         ClipboardProvider = clipboardProvider;
+        RefreshHold = refreshHold;
         NameColumnWidth = initialNameColumnWidth;
         ValueColumnWidth = initialValueColumnWidth;
 
@@ -85,6 +87,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public IPropertyMutationRecorder MutationRecorder { get; }
 
     public Func<IClipboard?>? ClipboardProvider { get; }
+
+    public LiveRefreshHoldService? RefreshHold { get; }
 
     public bool ShowImplementedInterfaces => _showImplementedInterfacesProvider();
 

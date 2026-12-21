@@ -88,6 +88,8 @@ internal sealed class DevToolsSession : IDisposable
 
     public PopupFreezeService PopupFreezeService { get; }
 
+    public LiveRefreshHoldService RefreshHold { get; } = new();
+
     public ISourceLocator SourceLocator { get; }
 
     public ISourceNavigationService SourceNavigationService { get; }
@@ -175,6 +177,7 @@ internal sealed class DevToolsSession : IDisposable
         }
 
         _isDisposed = true;
+        RefreshHold.SetHeld(false);
         // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
         EventRecorder?.SetDevToolsWindowOpen(false);
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
@@ -217,6 +220,7 @@ internal sealed class DevToolsSession : IDisposable
             if (ReferenceEquals(_window, window))
             {
                 _window = null;
+                RefreshHold.SetHeld(false);
                 EventRecorder.SetDevToolsWindowOpen(false);
                 PickerService.IsHotKeysActive = false;
                 PickerService.IsPicking = false;

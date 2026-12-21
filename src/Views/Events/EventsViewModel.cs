@@ -55,9 +55,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
     private readonly DevToolsSession _session;
     private readonly Func<IClipboard?> _clipboardProvider;
     private readonly Action<object> _locateElementAction;
-    private readonly DispatcherTimer _refreshTimer;
+    private readonly LiveRefreshScheduler _refreshScheduler;
 
-    private bool _isRefreshPending;
     private int _filterBatchDepth;
     private bool _batchNeedsLanesRebuild;
     private bool _batchNeedsActiveFilterNotify;
@@ -92,15 +91,12 @@ internal sealed class EventsViewModel : ActivatableViewModel
             _clipboardProvider,
             _locateElementAction);
 
-        _refreshTimer = new DispatcherTimer { Interval = RefreshThrottleInterval };
-        _refreshTimer.Tick += (_, _) =>
-        {
-            _refreshTimer.Stop();
-            if (_isRefreshPending && IsViewActive && !IsDisposed)
-            {
-                RefreshNow();
-            }
-        };
+        _refreshScheduler = new LiveRefreshScheduler(
+            RefreshNow,
+            _session.RefreshHold,
+            RefreshThrottleInterval,
+            canRefresh: () => IsViewActive && !IsDisposed);
+        LifetimeDisposables.Add(_refreshScheduler);
 
         LifetimeDisposables.Add(CopyFeedback);
 
@@ -889,7 +885,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     public void RefreshNow()
     {
-        _isRefreshPending = false;
+        _refreshScheduler.CancelPending();
         var snapshot = _session.EventRecorder.GetSnapshot();
         _totalSnapshotCount = snapshot.Count;
 
@@ -1029,7 +1025,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     private void RefilterTimeRangeOnly()
     {
-        if (_isRefreshPending || _cachedTimelineEntries is not { } timelineEntries || _cachedTimelineMarkers is null)
+        if (_refreshScheduler.IsPending || _cachedTimelineEntries is not { } timelineEntries || _cachedTimelineMarkers is null)
         {
             RefreshNow();
             return;
@@ -1279,7 +1275,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     protected override void OnActivated(CompositeDisposable activeDisposables)
     {
-        activeDisposables.Add(Disposable.Create(_refreshTimer.Stop));
+        activeDisposables.Add(Disposable.Create(_refreshScheduler.StopTimer));
         _session.EventRecorder.SyncRegisteredEvents();
         RefreshNow();
     }
@@ -1751,11 +1747,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
             return;
         }
 
-        _isRefreshPending = true;
-        if (IsViewActive && !_refreshTimer.IsEnabled)
-        {
-            _refreshTimer.Start();
-        }
+        _refreshScheduler.Request();
     }
 
     private void OnRecorderPropertyChanged(object? sender, PropertyChangedEventArgs e)

@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties.Collections;
+using OpenDevTools.Avalonia.Services;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -48,7 +49,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     private readonly HashSet<AvaloniaProperty> _dirtyAvaloniaProperties = [];
     private readonly HashSet<PropertyEntry> _editingEntries = [];
     private readonly HashSet<PropertyEntry> _deferredDirtyEntries = [];
-    private readonly DispatcherTimer _refreshTimer;
+    private readonly LiveRefreshScheduler _refreshScheduler;
 
     private bool _hasPendingCollectionRebuild;
     private bool _hasDeferredStructuralRebuild;
@@ -149,16 +150,13 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         ToggleAttachedCommand = new RelayCommand(() => ShowAttachedProperties = !ShowAttachedProperties);
         ResetFilterOptionsCommand = new RelayCommand(ResetFilterOptions, () => HasCustomFilterOptions);
 
-        _refreshTimer = new DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromMilliseconds(80),
-        };
-        _refreshTimer.Tick += OnRefreshTimerTick;
-        _subscriptions.Add(Disposable.Create(() =>
-        {
-            _refreshTimer.Stop();
-            _refreshTimer.Tick -= OnRefreshTimerTick;
-        }));
+        _refreshScheduler = new LiveRefreshScheduler(
+            ProcessPendingRefreshes,
+            _explorer.RefreshHold,
+            TimeSpan.FromMilliseconds(80),
+            priority: DispatcherPriority.Background,
+            canRefresh: () => !_isDisposed);
+        _subscriptions.Add(_refreshScheduler);
 
         SubscribeToTarget(target);
         _explorer.MutationRecorder.EntriesChanged += OnMutationEntriesChanged;
@@ -956,7 +954,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _refreshTimer.Stop();
+        _refreshScheduler.CancelPending();
         _dirtyNames.Clear();
         _dirtyAvaloniaProperties.Clear();
         _hasPendingCollectionRebuild = false;
@@ -982,7 +980,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _refreshTimer.Stop();
+        _refreshScheduler.StopTimer();
         ProcessPendingRefreshes();
     }
 
@@ -1143,16 +1141,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     private void ScheduleRefresh()
     {
-        if (!_refreshTimer.IsEnabled)
-        {
-            _refreshTimer.Start();
-        }
-    }
-
-    private void OnRefreshTimerTick(object? sender, EventArgs e)
-    {
-        _refreshTimer.Stop();
-        ProcessPendingRefreshes();
+        _refreshScheduler.Request();
     }
 
     public void BeginEditing(PropertyEntry entry)
@@ -1191,19 +1180,35 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (_hasPendingCollectionRebuild)
+        if (_hasPendingCollectionRebuild || _hasDeferredStructuralRebuild)
         {
-            ProcessPendingRefreshes();
-        }
-        else if (_hasDeferredStructuralRebuild)
-        {
-            _hasDeferredStructuralRebuild = false;
-            RebuildVisibleEntries();
+            if (_refreshScheduler.IsHeld)
+            {
+                _refreshScheduler.Request();
+                return;
+            }
+
+            if (_hasPendingCollectionRebuild)
+            {
+                ProcessPendingRefreshes();
+            }
+            else if (_hasDeferredStructuralRebuild)
+            {
+                _hasDeferredStructuralRebuild = false;
+                RebuildVisibleEntries();
+            }
         }
     }
 
     internal void ProcessPendingRefreshes()
     {
+        if (_refreshScheduler.IsHeld)
+        {
+            return;
+        }
+
+        _refreshScheduler.CancelPending();
+
         if (_hasPendingCollectionRebuild)
         {
             if (_editingEntries.Count > 0)
@@ -1286,7 +1291,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     private void RebuildAllEntries()
     {
-        _refreshTimer.Stop();
+        _refreshScheduler.CancelPending();
         _hasPendingCollectionRebuild = false;
         _hasDeferredStructuralRebuild = false;
         _dirtyAvaloniaProperties.Clear();

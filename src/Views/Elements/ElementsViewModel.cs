@@ -363,7 +363,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         _rootNode?.Dispose();
         RootNodes.Clear();
 
-        _rootNode = new ElementTreeNode(_session.Application, null, _treeMode, _session.RootRegistry);
+        _rootNode = new ElementTreeNode(_session.Application, null, _treeMode, _session.RootRegistry, refreshHold: _session.RefreshHold);
         _rootNode.EnsureChildrenInitialized();
         _rootNode.IsExpanded = true;
         RootNodes.Add(_rootNode);
@@ -414,7 +414,8 @@ internal sealed class ElementsViewModel : ActivatableViewModel
                 () => GetClipboard(clipboardTarget),
                 _session.Settings.PropertyNameColumnWidth,
                 _session.Settings.PropertyValueColumnWidth,
-                _savedPropertyFilterState);
+                _savedPropertyFilterState,
+                _session.RefreshHold);
             properties.ModeChanged += OnPropertiesModeChanged;
             properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
             properties.ValueColumnWidthChanged += OnPropertiesValueColumnWidthChanged;
@@ -441,10 +442,11 @@ internal sealed class ElementsViewModel : ActivatableViewModel
                 NavigateToProperty,
                 _session.MutationRecorder,
                 _session.SourceNavigationService,
-                _savedStylesFilterState);
+                _savedStylesFilterState,
+                _session.RefreshHold);
 
             CurrentLayout = avaloniaObject is Visual visual
-                ? new ElementLayoutViewModel(visual, _session.MutationRecorder)
+                ? new ElementLayoutViewModel(visual, _session.MutationRecorder, _session.RefreshHold)
                 : null;
 
             if (!_isSyncingSelection && avaloniaObject is Visual selectedVisual)

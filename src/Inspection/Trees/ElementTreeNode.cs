@@ -15,10 +15,12 @@ namespace OpenDevTools.Avalonia.Inspection.Trees;
 internal sealed class ElementTreeNode : ObservableObject, IDisposable
 {
     private readonly DevToolsRootRegistry _rootRegistry;
+    private readonly LiveRefreshHoldService? _refreshHold;
     private readonly ObservableCollection<ElementTreeNode> _children = [];
     private readonly CompositeDisposable _subscriptions = new();
     private readonly List<IDisposable> _popupSubscriptions = [];
     private readonly List<PopupHostAttachment> _activePopupHosts = [];
+    private LiveRefreshScheduler? _reconcileScheduler;
     private string? _classesText;
     private bool _isChildrenInitialized;
     private bool _isDisposed;
@@ -28,12 +30,14 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         ElementTreeNode? parent,
         ElementsTreeMode mode,
         DevToolsRootRegistry rootRegistry,
-        string? badgeOverride = null)
+        string? badgeOverride = null,
+        LiveRefreshHoldService? refreshHold = null)
     {
         Target = target ?? throw new ArgumentNullException(nameof(target));
         Parent = parent;
         Mode = mode;
         _rootRegistry = rootRegistry ?? throw new ArgumentNullException(nameof(rootRegistry));
+        _refreshHold = refreshHold;
 
         TypeName = target is Application ? "App" : target.GetType().Name;
         ElementName = (target as StyledElement)?.Name;
@@ -44,10 +48,15 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         if (target is StyledElement styledElement)
         {
             UpdateClassesText(styledElement);
+            var classesScheduler = new LiveRefreshScheduler(
+                () => UpdateClassesText(styledElement),
+                _refreshHold,
+                canRefresh: () => !_isDisposed);
+            _subscriptions.Add(classesScheduler);
             _subscriptions.Add(
                 AvaloniaInternals.SubscribeClassesChanged(
                     styledElement.Classes,
-                    () => UpdateClassesText(styledElement)));
+                    classesScheduler.Request));
         }
     }
 
@@ -127,6 +136,12 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
 
         _isChildrenInitialized = true;
 
+        _reconcileScheduler = new LiveRefreshScheduler(
+            ReconcileChildren,
+            _refreshHold,
+            canRefresh: () => !_isDisposed && _isChildrenInitialized);
+        _subscriptions.Add(_reconcileScheduler);
+
         if (Target is Application)
         {
             _rootRegistry.RootsChanged += OnRootsChanged;
@@ -202,6 +217,12 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
             {
                 current.IsExpanded = true;
                 current.EnsureChildrenInitialized();
+                if (current._reconcileScheduler?.IsPending == true)
+                {
+                    current._reconcileScheduler.CancelPending();
+                    current.ReconcileChildren();
+                }
+
                 var match = current.FindDirectChildByTarget(chain[i]);
                 if (match is not null)
                 {
@@ -295,12 +316,12 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
 
     private void OnRootsChanged(object? sender, EventArgs e)
     {
-        ReconcileChildren();
+        _reconcileScheduler?.Request();
     }
 
     private void OnChildSourceCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        ReconcileChildren();
+        _reconcileScheduler?.Request();
     }
 
     private void ReconcileChildren()
@@ -351,7 +372,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
                 }
             }
 
-            var created = new ElementTreeNode(spec.Target, this, Mode, _rootRegistry, spec.Badge);
+            var created = new ElementTreeNode(spec.Target, this, Mode, _rootRegistry, spec.Badge, _refreshHold);
             _children.Insert(targetIndex, created);
         }
     }
@@ -443,7 +464,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
 
             if (reconcile)
             {
-                ReconcileChildren();
+                _reconcileScheduler?.Request();
             }
         }
 
