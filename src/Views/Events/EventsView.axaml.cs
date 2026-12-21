@@ -1,4 +1,3 @@
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Controls.Timeline;
 using OpenDevTools.Avalonia.Services.Events;

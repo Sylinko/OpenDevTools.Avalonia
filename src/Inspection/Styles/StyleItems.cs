@@ -1,9 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Windows.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml.MarkupExtensions;
-using Avalonia.Media;
-using OpenDevTools.Avalonia.Common;
 
 namespace OpenDevTools.Avalonia.Inspection.Styles;
 

@@ -1,5 +1,3 @@
-using Avalonia.Media;
-
 namespace OpenDevTools.Avalonia.Controls;
 
 internal enum DevToolTipTone

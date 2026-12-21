@@ -8,21 +8,25 @@ namespace OpenDevTools.Avalonia.Common;
 internal abstract class ActivatableViewModel : ObservableObject, IDisposable
 {
     private CompositeDisposable? _activationDisposables;
-    private bool _isViewActive;
+    private volatile bool _isViewActive;
+    private volatile bool _isDisposed;
 
     protected CompositeDisposable LifetimeDisposables { get; } = new();
 
-    protected bool IsDisposed { get; private set; }
+    protected bool IsDisposed => _isDisposed;
 
     public bool IsViewActive
     {
         get => _isViewActive;
         set
         {
-            if (IsDisposed || !SetProperty(ref _isViewActive, value))
+            if (_isDisposed || _isViewActive == value)
             {
                 return;
             }
+
+            _isViewActive = value;
+            RaisePropertyChanged();
 
             if (value)
             {
@@ -39,12 +43,12 @@ internal abstract class ActivatableViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        if (IsDisposed)
+        if (_isDisposed)
         {
             return;
         }
 
-        IsDisposed = true;
+        _isDisposed = true;
         if (_isViewActive)
         {
             _isViewActive = false;

@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Windows.Input;
 using Avalonia.Input.Platform;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Services;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
@@ -28,7 +26,6 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
     private PropertiesExplorerMode _mode;
     private bool _isEditingAddress;
-    private string _editableAddressText = string.Empty;
     private string? _addressError;
     private bool _isDisposed;
 
@@ -180,9 +177,9 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
     public string EditableAddressText
     {
-        get => _editableAddressText;
-        set => SetProperty(ref _editableAddressText, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = string.Empty;
 
     public string? AddressError
     {

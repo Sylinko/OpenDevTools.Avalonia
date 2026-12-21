@@ -1,9 +1,5 @@
 using System.Collections;
-using System.Globalization;
 using System.Reflection;
-using System.Windows.Input;
-using Avalonia.Media;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties.Collections;
 

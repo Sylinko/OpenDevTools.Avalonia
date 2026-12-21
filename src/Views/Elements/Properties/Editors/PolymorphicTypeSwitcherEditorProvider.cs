@@ -1,6 +1,5 @@
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
-using Avalonia.Media;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 

@@ -2,10 +2,6 @@ using System.Collections.ObjectModel;
 using Avalonia.Controls.Metadata;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
-using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 
 namespace OpenDevTools.Avalonia.Controls;

@@ -1,5 +1,4 @@
 using Avalonia.Animation;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Internals;
 
 namespace OpenDevTools.Avalonia.Services;

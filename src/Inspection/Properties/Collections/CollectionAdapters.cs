@@ -2,7 +2,6 @@ using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.Reflection;
 using Avalonia.Collections;
 
@@ -92,9 +91,7 @@ internal static class CollectionAdapterRegistry
                 return target =>
                 {
                     var array = (Array)target;
-                    return array.GetLowerBound(0) == 0
-                        ? new ArrayAdapter(array, elementType)
-                        : new MultiDimensionalArrayAdapter(array, elementType);
+                    return array.GetLowerBound(0) == 0 ? new ArrayAdapter(array, elementType) : new MultiDimensionalArrayAdapter(array, elementType);
                 };
             }
 
@@ -205,9 +202,9 @@ internal static class CollectionAdapterRegistry
 
     private static Func<object, ICollectionAdapter> CreateReadOnlyListOrCollectionFactory(Type listElemType, Type colElemType)
     {
-        var method = typeof(CollectionAdapterRegistry)
-            .GetMethod(nameof(CreateReadOnlyListOrCollectionCore), BindingFlags.Static | BindingFlags.NonPublic)?
-            .MakeGenericMethod(listElemType, colElemType);
+        var openMethod = typeof(CollectionAdapterRegistry)
+            .GetMethod(nameof(CreateReadOnlyListOrCollectionCore), BindingFlags.Static | BindingFlags.NonPublic);
+        var method = openMethod?.MakeGenericMethod(listElemType, colElemType);
         return target => method?.Invoke(null, [target]) as ICollectionAdapter
             ?? throw new InvalidOperationException("Failed to create collection adapter.");
     }
@@ -413,9 +410,10 @@ internal static class CollectionAdapterRegistry
 
         public CollectionKind Kind => CollectionKind.Map;
 
-        public CollectionCapabilities Capabilities => target.IsReadOnly
-            ? CollectionCapabilities.CanReadCount
-            : CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove;
+        public CollectionCapabilities Capabilities => target.IsReadOnly ?
+            CollectionCapabilities.CanReadCount :
+            CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd
+            | CollectionCapabilities.CanRemove;
 
         public Type KeyType => typeof(object);
 
@@ -439,13 +437,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    kvp.Key,
-                    FormatKeyDisplay(kvp.Key),
-                    kvp.Value,
-                    kvp.Value?.GetType() ?? typeof(object),
-                    Index: null,
-                    HasComplexKey: IsComplexKey(kvp.Key)));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        kvp.Key,
+                        FormatKeyDisplay(kvp.Key),
+                        kvp.Value,
+                        kvp.Value?.GetType() ?? typeof(object),
+                        Index: null,
+                        HasComplexKey: IsComplexKey(kvp.Key)));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -493,14 +492,13 @@ internal static class CollectionAdapterRegistry
                 return false;
             }
 
-            if (target.ContainsKey(key))
+            if (!target.TryAdd(key, value))
             {
                 addedKeyOrIndex = null;
                 error = $"Key '{FormatKeyDisplay(key)}' already exists.";
                 return false;
             }
 
-            target[key] = value;
             addedKeyOrIndex = key;
             error = null;
             return true;
@@ -576,9 +574,10 @@ internal static class CollectionAdapterRegistry
 
         public CollectionKind Kind => CollectionKind.Map;
 
-        public CollectionCapabilities Capabilities => target.IsReadOnly
-            ? CollectionCapabilities.CanReadCount
-            : CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove;
+        public CollectionCapabilities Capabilities => target.IsReadOnly ?
+            CollectionCapabilities.CanReadCount :
+            CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd
+            | CollectionCapabilities.CanRemove;
 
         public Type KeyType => typeof(TKey);
 
@@ -602,13 +601,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    kvp.Key,
-                    FormatKeyDisplay(kvp.Key),
-                    kvp.Value,
-                    kvp.Value?.GetType() ?? typeof(TValue),
-                    Index: null,
-                    HasComplexKey: IsComplexKey(kvp.Key)));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        kvp.Key,
+                        FormatKeyDisplay(kvp.Key),
+                        kvp.Value,
+                        kvp.Value?.GetType() ?? typeof(TValue),
+                        Index: null,
+                        HasComplexKey: IsComplexKey(kvp.Key)));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -775,7 +775,7 @@ internal static class CollectionAdapterRegistry
     private sealed class NonGenericDictionaryAdapter(IDictionary target) : ICollectionAdapter
     {
         private readonly bool _canReplace = !target.IsReadOnly;
-        private readonly bool _isResizable = !target.IsReadOnly && !target.IsFixedSize;
+        private readonly bool _isResizable = target is { IsReadOnly: false, IsFixedSize: false };
 
         public object Target => target;
 
@@ -790,9 +790,10 @@ internal static class CollectionAdapterRegistry
                     return CollectionCapabilities.CanReadCount;
                 }
 
-                return _isResizable
-                    ? CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove
-                    : CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace;
+                return _isResizable ?
+                    CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd
+                    | CollectionCapabilities.CanRemove :
+                    CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace;
             }
         }
 
@@ -818,13 +819,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    entry.Key,
-                    FormatKeyDisplay(entry.Key),
-                    entry.Value,
-                    entry.Value?.GetType() ?? typeof(object),
-                    Index: null,
-                    HasComplexKey: IsComplexKey(entry.Key)));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        entry.Key,
+                        FormatKeyDisplay(entry.Key),
+                        entry.Value,
+                        entry.Value?.GetType() ?? typeof(object),
+                        Index: null,
+                        HasComplexKey: IsComplexKey(entry.Key)));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -981,13 +983,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    kvp.Key,
-                    FormatKeyDisplay(kvp.Key),
-                    kvp.Value,
-                    kvp.Value?.GetType() ?? typeof(TValue),
-                    Index: null,
-                    HasComplexKey: IsComplexKey(kvp.Key)));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        kvp.Key,
+                        FormatKeyDisplay(kvp.Key),
+                        kvp.Value,
+                        kvp.Value?.GetType() ?? typeof(TValue),
+                        Index: null,
+                        HasComplexKey: IsComplexKey(kvp.Key)));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -1095,13 +1098,14 @@ internal static class CollectionAdapterRegistry
             for (var i = 0; i < take; i++)
             {
                 var value = target.GetValue(i);
-                items.Add(new CollectionItemSnapshot(
-                    i,
-                    $"[{i}]",
-                    value,
-                    value?.GetType() ?? elementType,
-                    Index: i,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        i,
+                        $"[{i}]",
+                        value,
+                        value?.GetType() ?? elementType,
+                        Index: i,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, take < total, IsEvaluated: true);
@@ -1117,7 +1121,7 @@ internal static class CollectionAdapterRegistry
 
         public bool TryGetValue(object keyOrIndex, out object? value)
         {
-            if (keyOrIndex is int index && index >= 0 && index < target.Length)
+            if (keyOrIndex is int index and >= 0 && index < target.Length)
             {
                 value = target.GetValue(index);
                 return true;
@@ -1180,7 +1184,6 @@ internal static class CollectionAdapterRegistry
     private sealed class MultiDimensionalArrayAdapter : ICollectionAdapter
     {
         private readonly Array _target;
-        private readonly Type _elementType;
         private readonly int[] _lengths;
         private readonly int[] _lowerBounds;
         private readonly int _totalLength;
@@ -1188,7 +1191,7 @@ internal static class CollectionAdapterRegistry
         public MultiDimensionalArrayAdapter(Array target, Type elementType)
         {
             _target = target;
-            _elementType = elementType;
+            ValueType = elementType;
             var rank = target.Rank;
             _lengths = new int[rank];
             _lowerBounds = new int[rank];
@@ -1209,7 +1212,7 @@ internal static class CollectionAdapterRegistry
 
         public Type? KeyType => null;
 
-        public Type ValueType => _elementType;
+        public Type ValueType { get; }
 
         public int? Count => _totalLength;
 
@@ -1223,13 +1226,14 @@ internal static class CollectionAdapterRegistry
             {
                 var coords = FlatToCoordinates(flat);
                 var value = _target.GetValue(coords);
-                items.Add(new CollectionItemSnapshot(
-                    coords,
-                    FormatCoordinates(coords),
-                    value,
-                    value?.GetType() ?? _elementType,
-                    Index: flat,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        coords,
+                        FormatCoordinates(coords),
+                        value,
+                        value?.GetType() ?? ValueType,
+                        Index: flat,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, _totalLength, take < _totalLength, IsEvaluated: true);
@@ -1263,7 +1267,7 @@ internal static class CollectionAdapterRegistry
                 return false;
             }
 
-            if (!TryConvertRuntimeValue(_elementType, value, out var converted, out error))
+            if (!TryConvertRuntimeValue(ValueType, value, out var converted, out error))
             {
                 return false;
             }
@@ -1306,20 +1310,18 @@ internal static class CollectionAdapterRegistry
 
         private bool TryResolveCoordinates(object keyOrIndex, out int[] coords)
         {
-            if (keyOrIndex is int[] supplied && AreCoordinatesInBounds(supplied))
+            switch (keyOrIndex)
             {
-                coords = supplied;
-                return true;
+                case int[] supplied when AreCoordinatesInBounds(supplied):
+                    coords = supplied;
+                    return true;
+                case int flatIndex and >= 0 when flatIndex < _totalLength:
+                    coords = FlatToCoordinates(flatIndex);
+                    return true;
+                default:
+                    coords = [];
+                    return false;
             }
-
-            if (keyOrIndex is int flatIndex && flatIndex >= 0 && flatIndex < _totalLength)
-            {
-                coords = FlatToCoordinates(flatIndex);
-                return true;
-            }
-
-            coords = [];
-            return false;
         }
 
         private bool AreCoordinatesInBounds(int[] coords)
@@ -1384,9 +1386,10 @@ internal static class CollectionAdapterRegistry
                     return CollectionCapabilities.CanReadCount;
                 }
 
-                return _isFixedSize
-                    ? CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace
-                    : CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove | CollectionCapabilities.CanReorder;
+                return _isFixedSize ?
+                    CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace :
+                    CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd
+                    | CollectionCapabilities.CanRemove | CollectionCapabilities.CanReorder;
             }
         }
 
@@ -1411,13 +1414,14 @@ internal static class CollectionAdapterRegistry
             for (var i = 0; i < take; i++)
             {
                 var value = target[i];
-                items.Add(new CollectionItemSnapshot(
-                    i,
-                    $"[{i}]",
-                    value,
-                    value?.GetType() ?? typeof(T),
-                    Index: i,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        i,
+                        $"[{i}]",
+                        value,
+                        value?.GetType() ?? typeof(T),
+                        Index: i,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, take < total, IsEvaluated: true);
@@ -1433,7 +1437,7 @@ internal static class CollectionAdapterRegistry
 
         public bool TryGetValue(object keyOrIndex, out object? value)
         {
-            if (!_isUninitialized && keyOrIndex is int index && index >= 0 && index < target.Count)
+            if (!_isUninitialized && keyOrIndex is int index and >= 0 && index < target.Count)
             {
                 value = target[index];
                 return true;
@@ -1630,9 +1634,10 @@ internal static class CollectionAdapterRegistry
                     return CollectionCapabilities.CanReadCount;
                 }
 
-                return target.IsFixedSize
-                    ? CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace
-                    : CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove | CollectionCapabilities.CanReorder;
+                return target.IsFixedSize ?
+                    CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace :
+                    CollectionCapabilities.CanReadCount | CollectionCapabilities.CanReplace | CollectionCapabilities.CanAdd
+                    | CollectionCapabilities.CanRemove | CollectionCapabilities.CanReorder;
             }
         }
 
@@ -1652,13 +1657,14 @@ internal static class CollectionAdapterRegistry
             for (var i = 0; i < take; i++)
             {
                 var value = target[i];
-                items.Add(new CollectionItemSnapshot(
-                    i,
-                    $"[{i}]",
-                    value,
-                    value?.GetType() ?? typeof(object),
-                    Index: i,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        i,
+                        $"[{i}]",
+                        value,
+                        value?.GetType() ?? typeof(object),
+                        Index: i,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, take < total, IsEvaluated: true);
@@ -1674,7 +1680,7 @@ internal static class CollectionAdapterRegistry
 
         public bool TryGetValue(object keyOrIndex, out object? value)
         {
-            if (keyOrIndex is int index && index >= 0 && index < target.Count)
+            if (keyOrIndex is int index and >= 0 && index < target.Count)
             {
                 value = target[index];
                 return true;
@@ -1821,9 +1827,9 @@ internal static class CollectionAdapterRegistry
 
         public CollectionKind Kind => CollectionKind.Set;
 
-        public CollectionCapabilities Capabilities => target.IsReadOnly
-            ? CollectionCapabilities.CanReadCount
-            : CollectionCapabilities.CanReadCount | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove;
+        public CollectionCapabilities Capabilities => target.IsReadOnly ?
+            CollectionCapabilities.CanReadCount :
+            CollectionCapabilities.CanReadCount | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove;
 
         public Type? KeyType => null;
 
@@ -1847,13 +1853,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    item,
-                    FormatKeyDisplay(item),
-                    item,
-                    item?.GetType() ?? typeof(T),
-                    Index: null,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        item,
+                        FormatKeyDisplay(item),
+                        item,
+                        item?.GetType() ?? typeof(T),
+                        Index: null,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -2009,13 +2016,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    item,
-                    FormatKeyDisplay(item),
-                    item,
-                    item?.GetType() ?? typeof(T),
-                    Index: null,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        item,
+                        FormatKeyDisplay(item),
+                        item,
+                        item?.GetType() ?? typeof(T),
+                        Index: null,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -2079,9 +2087,9 @@ internal static class CollectionAdapterRegistry
 
         public CollectionKind Kind => CollectionKind.Set;
 
-        public CollectionCapabilities Capabilities => target.IsReadOnly
-            ? CollectionCapabilities.CanReadCount
-            : CollectionCapabilities.CanReadCount | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove;
+        public CollectionCapabilities Capabilities => target.IsReadOnly ?
+            CollectionCapabilities.CanReadCount :
+            CollectionCapabilities.CanReadCount | CollectionCapabilities.CanAdd | CollectionCapabilities.CanRemove;
 
         public Type? KeyType => null;
 
@@ -2105,13 +2113,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    item,
-                    FormatKeyDisplay(item),
-                    item,
-                    item?.GetType() ?? typeof(T),
-                    Index: null,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        item,
+                        FormatKeyDisplay(item),
+                        item,
+                        item?.GetType() ?? typeof(T),
+                        Index: null,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -2248,13 +2257,14 @@ internal static class CollectionAdapterRegistry
             for (var i = 0; i < take; i++)
             {
                 var value = target[i];
-                items.Add(new CollectionItemSnapshot(
-                    i,
-                    $"[{i}]",
-                    value,
-                    value?.GetType() ?? typeof(T),
-                    Index: i,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        i,
+                        $"[{i}]",
+                        value,
+                        value?.GetType() ?? typeof(T),
+                        Index: i,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, take < total, IsEvaluated: true);
@@ -2270,7 +2280,7 @@ internal static class CollectionAdapterRegistry
 
         public bool TryGetValue(object keyOrIndex, out object? value)
         {
-            if (keyOrIndex is int index && index >= 0 && index < target.Count)
+            if (keyOrIndex is int index and >= 0 && index < target.Count)
             {
                 value = target[index];
                 return true;
@@ -2348,13 +2358,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    item,
-                    FormatKeyDisplay(item),
-                    item,
-                    item?.GetType() ?? typeof(T),
-                    Index: null,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        item,
+                        FormatKeyDisplay(item),
+                        item,
+                        item?.GetType() ?? typeof(T),
+                        Index: null,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -2442,13 +2453,14 @@ internal static class CollectionAdapterRegistry
                     break;
                 }
 
-                items.Add(new CollectionItemSnapshot(
-                    item,
-                    FormatKeyDisplay(item),
-                    item,
-                    item?.GetType() ?? elementType,
-                    Index: null,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        item,
+                        FormatKeyDisplay(item),
+                        item,
+                        item?.GetType() ?? elementType,
+                        Index: null,
+                        HasComplexKey: false));
             }
 
             return new CollectionPageResult(items, total, hasMore, IsEvaluated: true);
@@ -2510,7 +2522,6 @@ internal static class CollectionAdapterRegistry
     {
         private readonly List<object?> _buffer = [];
         private IEnumerator? _enumerator;
-        private bool _isEvaluated;
         private bool _isExhausted;
         private bool _isDisposed;
 
@@ -2526,11 +2537,11 @@ internal static class CollectionAdapterRegistry
 
         public int? Count => _isExhausted ? _buffer.Count : null;
 
-        public bool IsEvaluated => _isEvaluated;
+        public bool IsEvaluated { get; private set; }
 
         public CollectionPageResult ReadPage(int maxCount)
         {
-            if (!_isEvaluated)
+            if (!IsEvaluated)
             {
                 return new CollectionPageResult([], TotalCount: null, HasMore: false, IsEvaluated: false);
             }
@@ -2544,13 +2555,14 @@ internal static class CollectionAdapterRegistry
             for (var i = 0; i < take; i++)
             {
                 var item = _buffer[i];
-                items.Add(new CollectionItemSnapshot(
-                    i,
-                    $"[{i}]",
-                    item,
-                    item?.GetType() ?? elementType,
-                    Index: i,
-                    HasComplexKey: false));
+                items.Add(
+                    new CollectionItemSnapshot(
+                        i,
+                        $"[{i}]",
+                        item,
+                        item?.GetType() ?? elementType,
+                        Index: i,
+                        HasComplexKey: false));
             }
 
             var hasMore = !_isDisposed && (_buffer.Count > take || !_isExhausted);
@@ -2564,13 +2576,13 @@ internal static class CollectionAdapterRegistry
                 return;
             }
 
-            if (!_isEvaluated)
+            if (!IsEvaluated)
             {
                 DisposeEnumerator();
                 _isExhausted = false;
-                var enumerator = target.GetEnumerator();
-                _enumerator = enumerator;
-                _isEvaluated = true;
+                // ReSharper disable once GenericEnumeratorNotDisposed
+                _enumerator = target.GetEnumerator();
+                IsEvaluated = true;
             }
 
             var safeLimit = Math.Max(0, initialCount);
@@ -2582,13 +2594,13 @@ internal static class CollectionAdapterRegistry
         {
             DisposeEnumerator();
             _buffer.Clear();
-            _isEvaluated = false;
+            IsEvaluated = false;
             _isExhausted = _isDisposed;
         }
 
         public bool TryGetValue(object keyOrIndex, out object? value)
         {
-            if (keyOrIndex is int index && index >= 0 && index < _buffer.Count)
+            if (keyOrIndex is int index and >= 0 && index < _buffer.Count)
             {
                 value = _buffer[index];
                 return true;

@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Text;
-using Avalonia.Media;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 

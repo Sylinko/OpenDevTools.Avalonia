@@ -1,4 +1,3 @@
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
@@ -7,7 +6,7 @@ namespace OpenDevTools.Avalonia.Services.Changes;
 internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : ObservableObject, IPropertyMutationRecorder
 {
     private readonly ISourceLocator _sourceLocator = sourceLocator ?? throw new ArgumentNullException(nameof(sourceLocator));
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly List<ChangeEntry> _entries = [];
     private int _revertDepth;
 
@@ -101,7 +100,7 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
 
         return;
 
-    CaptureNewEntry:
+        CaptureNewEntry:
         var rootTarget = record.RootTarget ?? record.Target;
         var sourceLocation = _sourceLocator.Locate(rootTarget);
         var context = ChangeContextCapture.Capture(record, rootTarget, _sourceLocator);
@@ -561,7 +560,7 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
             return record switch
             {
                 { MutationKind: PropertyMutationKind.StyleClassAdd, OldValue: true } or
-                { MutationKind: PropertyMutationKind.StyleClassRemove, OldValue: false } => true,
+                    { MutationKind: PropertyMutationKind.StyleClassRemove, OldValue: false } => true,
                 _ => false
             };
         }

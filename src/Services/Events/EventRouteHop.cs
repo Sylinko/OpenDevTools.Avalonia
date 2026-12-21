@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Avalonia.Interactivity;
 
 namespace OpenDevTools.Avalonia.Services.Events;
 

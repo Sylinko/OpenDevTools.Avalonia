@@ -1,4 +1,3 @@
-using Avalonia.Media;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;

@@ -46,13 +46,15 @@ internal sealed record CollectionItemSnapshot(
     object? Value,
     Type DeclaredValueType,
     int? Index,
-    bool HasComplexKey);
+    bool HasComplexKey
+);
 
 internal sealed record CollectionPageResult(
     IReadOnlyList<CollectionItemSnapshot> Items,
     int? TotalCount,
     bool HasMore,
-    bool IsEvaluated);
+    bool IsEvaluated
+);
 
 internal interface ICollectionAdapter : IDisposable
 {

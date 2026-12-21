@@ -1,6 +1,4 @@
-using System.Globalization;
 using Avalonia.Animation.Easings;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;

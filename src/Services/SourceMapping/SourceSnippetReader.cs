@@ -10,12 +10,14 @@ internal sealed record SourceSnippet(
     int StartLineNumber,
     int EndLineNumber,
     IReadOnlyList<SourceSnippetLine> Lines,
-    string? TargetStartTagText);
+    string? TargetStartTagText
+);
 
 internal sealed record SourceAttributePeek(
     string AttributeName,
     string RawValue,
-    bool IsMarkupExtension);
+    bool IsMarkupExtension
+);
 
 internal sealed class SourceSnippetReader
 {
@@ -23,7 +25,7 @@ internal sealed class SourceSnippetReader
     private const int MaxStartTagLines = 30;
     private const int MaxCachedFiles = 64;
 
-    private readonly object _cacheLock = new();
+    private readonly Lock _cacheLock = new();
     private readonly Dictionary<string, CachedFileLines> _fileCache = new(StringComparer.OrdinalIgnoreCase);
 
     private sealed record CachedFileLines(DateTime LastWriteTimeUtc, long Length, string[] Lines);
@@ -48,15 +50,14 @@ internal sealed class SourceSnippetReader
         var lines = new List<SourceSnippetLine>(endLine - startLine + 1);
         for (var lineNumber = startLine; lineNumber <= endLine; lineNumber++)
         {
-            lines.Add(new SourceSnippetLine(
-                lineNumber,
-                allLines[lineNumber - 1],
-                lineNumber == location.LineNumber));
+            lines.Add(
+                new SourceSnippetLine(
+                    lineNumber,
+                    allLines[lineNumber - 1],
+                    lineNumber == location.LineNumber));
         }
 
-        var startTagText = IsXamlFile(location.FilePath)
-            ? ExtractStartTagText(allLines, location.LineNumber, location.LinePosition)
-            : null;
+        var startTagText = IsXamlFile(location.FilePath) ? ExtractStartTagText(allLines, location.LineNumber, location.LinePosition) : null;
         return new SourceSnippet(
             location.FilePath,
             location.LineNumber,
@@ -341,7 +342,7 @@ internal sealed class SourceSnippetReader
     private static bool IsXamlFile(string filePath)
     {
         return filePath.EndsWith(".axaml", StringComparison.OrdinalIgnoreCase) ||
-               filePath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
+            filePath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string NormalizeStartTagIndentation(string tagText)
@@ -449,7 +450,7 @@ internal sealed class SourceSnippetReader
     private static bool StartsWith(ReadOnlySpan<char> span, int index, string value)
     {
         return index + value.Length <= span.Length &&
-               span.Slice(index, value.Length).SequenceEqual(value.AsSpan());
+            span.Slice(index, value.Length).SequenceEqual(value.AsSpan());
     }
 
     private static int IndexOf(ReadOnlySpan<char> span, int startIndex, string value)

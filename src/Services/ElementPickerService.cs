@@ -1,7 +1,5 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Input.Raw;
-using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services.SourceMapping;
@@ -25,7 +23,6 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     private BoxModelAdorner? _hoverAdorner;
     private bool _shouldSuppressNextLeftButtonUp;
     private bool _shouldSuppressNextRightButtonUp;
-    private bool _isHotKeysActive;
     private bool _isDisposed;
 
     public ElementPickerService(
@@ -60,15 +57,15 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
     public bool IsHotKeysActive
     {
-        get => _isHotKeysActive;
+        get;
         set
         {
-            if (_isHotKeysActive == value)
+            if (field == value)
             {
                 return;
             }
 
-            _isHotKeysActive = value;
+            field = value;
             if (!value && !IsPicking)
             {
                 _lastHostTopLevel = null;

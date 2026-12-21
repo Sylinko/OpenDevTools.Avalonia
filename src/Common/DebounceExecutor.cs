@@ -1,11 +1,4 @@
 using System.Diagnostics;
-using Avalonia.Threading;
-
-#if NET9_0_OR_GREATER
-using SyncLock = System.Threading.Lock;
-#else
-using SyncLock = object;
-#endif
 
 namespace OpenDevTools.Avalonia.Common;
 
@@ -72,7 +65,7 @@ internal sealed class DispatcherDebounceTimer : IDebounceTimer
 
 internal sealed class ThreadPoolDebounceTimer : IDebounceTimer
 {
-    private readonly SyncLock _lock = new();
+    private readonly Lock _lock = new();
     private Timer? _timer;
     private bool _isDisposed;
 
@@ -145,7 +138,7 @@ internal sealed class DebounceExecutor<TTimer> : IDisposable where TTimer : clas
 {
     private readonly TTimer _timer;
     private readonly Action _action;
-    private readonly SyncLock _stateLock = new();
+    private readonly Lock _stateLock = new();
     private bool _isDisposed;
     private bool _hasPendingExecution;
     private long _firstTriggerTimestamp;

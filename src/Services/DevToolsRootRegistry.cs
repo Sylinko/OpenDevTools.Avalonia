@@ -1,8 +1,6 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Diagnostics;
 using Avalonia.Controls.Primitives;
-using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Internals;
 
 namespace OpenDevTools.Avalonia.Services;

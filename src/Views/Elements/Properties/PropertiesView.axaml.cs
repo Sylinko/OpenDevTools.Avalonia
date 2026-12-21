@@ -1,7 +1,4 @@
 using System.Collections.Specialized;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties;

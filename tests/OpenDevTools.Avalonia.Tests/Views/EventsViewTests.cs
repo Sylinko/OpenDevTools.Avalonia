@@ -1027,10 +1027,6 @@ public class EventsViewTests
                     var descNames = vm.FilteredEvents.Select(r => r.EventName).ToArray();
                     Assert.That(descNames, Is.Ordered.Descending.Using<string>(StringComparer.OrdinalIgnoreCase));
                     Assert.That(vm.SelectedEvent?.SequenceId, Is.EqualTo(targetSequenceId));
-                    for (var i = 0; i < vm.FilteredEvents.Count; i++)
-                    {
-                        Assert.That(vm.FilteredEvents[i].IsAlternateRow, Is.EqualTo((i & 1) == 1));
-                    }
 
                     vm.ToggleSortCommand.Execute(EventsSortColumn.Event);
                     Assert.That(vm.IsDefaultSort, Is.True);

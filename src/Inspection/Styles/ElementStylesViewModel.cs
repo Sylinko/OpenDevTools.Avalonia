@@ -1,10 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Reflection;
-using System.Windows.Input;
 using Avalonia.Controls.Metadata;
 using Avalonia.Input.Platform;
-using Avalonia.Threading;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;

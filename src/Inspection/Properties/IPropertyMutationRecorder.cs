@@ -15,7 +15,7 @@ internal interface IPropertyMutationRecorder
 
 internal sealed class InMemoryPropertyMutationRecorder : IPropertyMutationRecorder
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly List<PropertyMutationRecord> _records = [];
 
     public IReadOnlyList<PropertyMutationRecord> Records

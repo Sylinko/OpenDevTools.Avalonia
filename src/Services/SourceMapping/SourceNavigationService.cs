@@ -212,8 +212,8 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             .Replace("%2F", "/", StringComparison.OrdinalIgnoreCase)
             .Replace("%3A", ":", StringComparison.OrdinalIgnoreCase);
 
-        var line = Math.Max(1, location.LineNumber).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var column = Math.Max(1, location.LinePosition).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var line = Math.Max(1, location.LineNumber).ToString(CultureInfo.InvariantCulture);
+        var column = Math.Max(1, location.LinePosition).ToString(CultureInfo.InvariantCulture);
 
         var result = encoded.StartsWith('/')
             ? trimmed.Replace("/{file}", encoded, StringComparison.OrdinalIgnoreCase)
@@ -242,8 +242,8 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         var hasLine = location.LineNumber > 0;
         var line = Math.Max(1, location.LineNumber);
         var column = Math.Max(1, location.LinePosition);
-        var lineText = line.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var columnText = column.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var lineText = line.ToString(CultureInfo.InvariantCulture);
+        var columnText = column.ToString(CultureInfo.InvariantCulture);
         var resolve = executableResolver ?? ResolveExecutable;
 
         switch (effectiveKind)

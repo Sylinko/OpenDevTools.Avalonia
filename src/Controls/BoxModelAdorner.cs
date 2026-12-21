@@ -1,8 +1,5 @@
-using System.Globalization;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 

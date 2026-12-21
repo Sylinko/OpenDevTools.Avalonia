@@ -1,6 +1,4 @@
 using Avalonia.Input.Platform;
-using Avalonia.Interactivity;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Views;
 
 namespace OpenDevTools.Avalonia.Controls;
@@ -12,7 +10,7 @@ internal partial class DevColorPicker : DevUserControl<DevColorPickerViewModel>
             nameof(ViewModel),
             o => o.ViewModel);
 
-    protected override DirectPropertyBase<DevColorPickerViewModel?>? ViewModelPropertyCore => ViewModelProperty;
+    protected override DirectPropertyBase<DevColorPickerViewModel?> ViewModelPropertyCore => ViewModelProperty;
 
     public DevColorPicker()
     {

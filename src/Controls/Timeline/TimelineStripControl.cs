@@ -1,6 +1,3 @@
-using System.Globalization;
-using Avalonia.Media;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Services.Events;
 
 namespace OpenDevTools.Avalonia.Controls.Timeline;

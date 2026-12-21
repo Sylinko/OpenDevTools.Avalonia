@@ -1,10 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using System.Text;
-using System.Windows.Input;
 using Avalonia.Input.Platform;
-using Avalonia.Media;
-using Avalonia.Threading;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.SourceMapping;
@@ -114,9 +111,9 @@ internal sealed class ChangeItemViewModel : ObservableObject
 
     public bool IsPropertyChange => !Entry.IsStyleClassChange;
 
-    public bool IsClassAdded => Entry.IsStyleClassChange && Entry.CurrentClassPresent;
+    public bool IsClassAdded => Entry is { IsStyleClassChange: true, CurrentClassPresent: true };
 
-    public bool IsClassRemoved => Entry.IsStyleClassChange && !Entry.CurrentClassPresent;
+    public bool IsClassRemoved => Entry is { IsStyleClassChange: true, CurrentClassPresent: false };
 
     public string ClassDeltaText => IsClassAdded ? $"+.{Entry.PropertyName}" : $"-.{Entry.PropertyName}";
 
@@ -237,7 +234,7 @@ internal sealed class ChangeItemViewModel : ObservableObject
             return path;
         }
 
-        if (entry.IsAttached && entry.AvaloniaProperty is { } ap)
+        if (entry is { IsAttached: true, AvaloniaProperty: { } ap })
         {
             var dotIndex = entry.PropertyName.IndexOf('.');
             var baseName = dotIndex >= 0 ? entry.PropertyName[(dotIndex + 1)..] : entry.PropertyName;
@@ -661,7 +658,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
     public FilterMatcher Filter { get; }
 
-    public ObservableCollection<ChangeGroupViewModel> Groups { get; } = [];
+    public BulkObservableCollection<ChangeGroupViewModel> Groups { get; } = [];
 
     public ChangesGroupMode GroupMode
     {
@@ -981,7 +978,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
         TotalCount = allEntries.Count;
         HasAnyChanges = allEntries.Count > 0;
         HasRevertibleChanges = allEntries.Any(static e => e.CanRevert);
-        PendingCount = allEntries.Count(static e => e.IsPending && e.IsTargetAlive);
+        PendingCount = allEntries.Count(static e => e is { IsPending: true, IsTargetAlive: true });
         DoneCount = allEntries.Count(static e => e.IsApplied);
         HasUnloadedEntries = allEntries.Any(static e => !e.IsTargetAlive);
 
@@ -994,11 +991,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
         var newGroups = BuildGroups(filtered, conflicts);
 
-        Groups.Clear();
-        foreach (var group in newGroups)
-        {
-            Groups.Add(group);
-        }
+        Groups.ReplaceAll(newGroups);
 
         HasVisibleGroups = Groups.Count > 0;
 
@@ -1051,7 +1044,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
                 if (!aliveMap.TryGetValue(aliveRoot, out bucket))
                 {
                     var loc = entry.EffectiveSourceLocation;
-                    var key = $"el:{entry.RootElementDescription}:{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(aliveRoot)}";
+                    var key = $"el:{entry.RootElementDescription}:{RuntimeHelpers.GetHashCode(aliveRoot)}";
                     bucket = new GroupBucket(key, entry.RootElementDescription, null, loc, entry.IsUsingAncestorSource, entry.Context.NearestAncestorDescription, aliveRoot, []);
                     aliveMap[aliveRoot] = bucket;
                     buckets.Add(bucket);

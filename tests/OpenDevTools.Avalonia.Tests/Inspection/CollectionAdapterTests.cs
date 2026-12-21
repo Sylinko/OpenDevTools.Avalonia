@@ -195,6 +195,7 @@ public class CollectionAdapterTests
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
             var yieldedCount = 0;
+
             IEnumerable<int> Sequence()
             {
                 for (var i = 0; i < 250; i++)

@@ -1,6 +1,4 @@
 using Avalonia.Layout;
-using Avalonia.Media;
-using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -263,7 +261,7 @@ internal sealed class PropertyRowEditorHost : Decorator
             });
 
         var editor = provider.CreateInlineEditor(context);
-        if (!entry.ShowKeyColumn && entry.IsReadOnly && editor is TextBox)
+        if (entry is { ShowKeyColumn: false, IsReadOnly: true } && editor is TextBox)
         {
             var textBlock = new SelectableTextBlock
             {

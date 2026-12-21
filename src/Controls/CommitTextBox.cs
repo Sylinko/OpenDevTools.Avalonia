@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace OpenDevTools.Avalonia.Controls;
 
 internal sealed class CommitTextBox : TextBox

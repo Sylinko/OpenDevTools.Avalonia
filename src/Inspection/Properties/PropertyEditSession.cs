@@ -1,5 +1,3 @@
-using OpenDevTools.Avalonia.Common;
-
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 /// <summary>

@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Avalonia.Controls.Primitives;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 
 namespace OpenDevTools.Avalonia.Services.Events;

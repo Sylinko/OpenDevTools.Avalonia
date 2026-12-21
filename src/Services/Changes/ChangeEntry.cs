@@ -1,5 +1,4 @@
 using System.Reflection;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 

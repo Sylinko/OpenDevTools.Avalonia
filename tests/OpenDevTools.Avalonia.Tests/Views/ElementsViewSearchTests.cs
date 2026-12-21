@@ -94,6 +94,34 @@ public class ElementsViewSearchTests
     }
 
     [Test]
+    public void FilterMatcher_RegexTimeout_TripsCircuitBreakerAndResetsOnPatternChange()
+    {
+        var matcher = new FilterMatcher { UseRegex = true, FilterText = @"^(a+)+$" };
+        var evilInput = new string('a', 40) + "!";
+
+        Assert.That(matcher.Matches(evilInput), Is.False);
+        Assert.That(matcher.HasRegexError, Is.True);
+
+        // Subsequent calls must short-circuit immediately without retrying the timed-out regex.
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < 50; i++)
+        {
+            Assert.That(matcher.Matches(evilInput), Is.False);
+        }
+
+        sw.Stop();
+        Assert.That(sw.ElapsedMilliseconds, Is.LessThan(50));
+
+        // Changing the pattern resets the circuit breaker.
+        matcher.FilterText = "hello";
+        Assert.Multiple(() =>
+        {
+            Assert.That(matcher.HasRegexError, Is.False);
+            Assert.That(matcher.Matches("say hello"), Is.True);
+        });
+    }
+
+    [Test]
     public void ShellSelectView_DeactivatesElementEventsWhenLeavingElementsTab()
     {
         AvaloniaTestFixture.RunOnUIThread(() =>

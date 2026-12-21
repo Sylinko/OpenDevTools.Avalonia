@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Windows.Input;
 using Avalonia.Input.Platform;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Styles;

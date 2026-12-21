@@ -16,7 +16,7 @@ internal sealed record FilterMatcherState(
 
 internal sealed class FilterMatcher : ObservableObject
 {
-    private static readonly TimeSpan RegexMatchTimeout = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan RegexMatchTimeout = TimeSpan.FromMilliseconds(25);
 
     private string _filterText = string.Empty;
     private bool _useCaseSensitive;
@@ -24,6 +24,7 @@ internal sealed class FilterMatcher : ObservableObject
     private bool _useRegex;
     private Regex? _compiledRegex;
     private bool _hasRegexError;
+    private bool _hasRegexTimedOut;
 
     [AllowNull]
     public string FilterText
@@ -165,7 +166,7 @@ internal sealed class FilterMatcher : ObservableObject
             return true;
         }
 
-        if (string.IsNullOrEmpty(input))
+        if (string.IsNullOrEmpty(input) || _hasRegexTimedOut)
         {
             return false;
         }
@@ -182,6 +183,8 @@ internal sealed class FilterMatcher : ObservableObject
         }
         catch (RegexMatchTimeoutException)
         {
+            _hasRegexTimedOut = true;
+            HasRegexError = true;
             return false;
         }
     }
@@ -220,6 +223,7 @@ internal sealed class FilterMatcher : ObservableObject
     private void InvalidateRegex()
     {
         _compiledRegex = null;
+        _hasRegexTimedOut = false;
         HasRegexError = false;
     }
 }

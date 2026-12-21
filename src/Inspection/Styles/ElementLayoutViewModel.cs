@@ -1,6 +1,5 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Services;
 

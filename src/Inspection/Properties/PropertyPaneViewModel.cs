@@ -1,11 +1,6 @@
-using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.Globalization;
 using System.Reflection;
-using System.Windows.Input;
 using Avalonia.Input.Platform;
-using Avalonia.Threading;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties.Collections;
 using OpenDevTools.Avalonia.Services;
@@ -445,7 +440,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             _showOnlyModified);
     }
 
-    public ObservableCollection<PropertyEntry> VisibleEntries { get; } = [];
+    public BulkObservableCollection<PropertyEntry> VisibleEntries { get; } = [];
 
     public IReadOnlyList<InstantiableTypeOption> AddableTypes { get; }
 
@@ -1630,8 +1625,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     {
         _hasDeferredStructuralRebuild = false;
         var keyToPreserve = preserveKey ?? _selectedEntry?.Key;
+        var visible = new List<PropertyEntry>(_allEntries.Count);
 
-        VisibleEntries.Clear();
         if (IsShowingContainerElements)
         {
             var elements = new List<PropertyEntry>();
@@ -1662,7 +1657,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 entry.IsFirstVisibleGroup = false;
                 entry.IsAlternateRow = (i & 1) == 1;
                 entry.GroupHeaderText = ElementsTabLabel;
-                VisibleEntries.Add(entry);
+                visible.Add(entry);
             }
         }
         else
@@ -1745,13 +1740,15 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 }
             }
 
-            AppendGroup(pinned, "Pinned");
-            AppendGroup(avalonia, IsContainerPane ? "Collection Properties" : "Avalonia Properties");
-            AppendGroup(attached, "Attached Properties");
-            AppendGroup(clr, IsContainerPane ? "Properties" : "CLR Properties");
-            AppendGroup(nonPublic, "Non-Public Members");
-            AppendGroup(interfaces, "Implemented Interfaces");
+            AppendGroup(visible, pinned, "Pinned");
+            AppendGroup(visible, avalonia, IsContainerPane ? "Collection Properties" : "Avalonia Properties");
+            AppendGroup(visible, attached, "Attached Properties");
+            AppendGroup(visible, clr, IsContainerPane ? "Properties" : "CLR Properties");
+            AppendGroup(visible, nonPublic, "Non-Public Members");
+            AppendGroup(visible, interfaces, "Implemented Interfaces");
         }
+
+        VisibleEntries.ReplaceAll(visible);
 
         RaisePropertyChanged(nameof(VisibleCount));
         RaisePropertyChanged(nameof(TotalCount));
@@ -1836,9 +1833,9 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         return string.Compare(leftText, rightText, StringComparison.OrdinalIgnoreCase);
     }
 
-    private void AppendGroup(List<PropertyEntry> entries, string header)
+    private static void AppendGroup(List<PropertyEntry> destination, List<PropertyEntry> entries, string header)
     {
-        var isFirstVisibleGroup = VisibleEntries.Count == 0;
+        var isFirstVisibleGroup = destination.Count == 0;
         for (var i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
@@ -1847,7 +1844,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             entry.IsFirstVisibleGroup = i == 0 && isFirstVisibleGroup;
             entry.IsAlternateRow = (i & 1) == 1;
             entry.GroupHeaderText = header;
-            VisibleEntries.Add(entry);
+            destination.Add(entry);
         }
     }
 

@@ -1,6 +1,3 @@
-using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Common;
-
 namespace OpenDevTools.Avalonia.Views;
 
 /// <summary>

@@ -1,6 +1,4 @@
 using Avalonia.Layout;
-using Avalonia.Media;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;

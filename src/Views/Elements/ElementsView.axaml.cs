@@ -1,6 +1,3 @@
-using Avalonia.Threading;
-using Avalonia.VisualTree;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Inspection.Trees;
 
 namespace OpenDevTools.Avalonia.Views.Elements;

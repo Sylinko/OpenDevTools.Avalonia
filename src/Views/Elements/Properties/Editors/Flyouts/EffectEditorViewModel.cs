@@ -1,6 +1,3 @@
-using System.Globalization;
-using Avalonia.Media;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 

@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using Avalonia.Interactivity;
-using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Internals;
 
 namespace OpenDevTools.Avalonia.Services.Events;
@@ -13,7 +11,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
     private readonly DevToolsSettingsService _settings;
     private readonly EventRecorderOptions _options;
     private readonly DevToolsRootRegistry? _rootRegistry;
-    private readonly object _syncLock = new();
+    private readonly Lock _syncLock = new();
     private readonly HashSet<RoutedEvent> _subscribedEvents = [];
     private readonly List<IDisposable> _eventSubscriptions = [];
     private readonly List<InFlightEvent> _inFlight = [];
@@ -26,7 +24,6 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
     private long _totalRecordedCount;
     private long _droppedCount;
     private long _lastPruneTicks;
-    private bool _isPaused;
     private bool _isDevToolsWindowOpen;
     private bool _isDisposed;
     private bool _isSubscribed;
@@ -63,10 +60,10 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     public bool IsPaused
     {
-        get => _isPaused;
+        get;
         set
         {
-            if (SetProperty(ref _isPaused, value))
+            if (SetProperty(ref field, value))
             {
                 RaisePropertyChanged(nameof(IsActivelyRecording));
                 RecordingChanged?.Invoke(EventRecorderChangeKind.StateChanged, null);

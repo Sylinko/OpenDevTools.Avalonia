@@ -1,5 +1,4 @@
 using Avalonia.Controls.Primitives;
-using Avalonia.VisualTree;
 
 namespace OpenDevTools.Avalonia.Views.Changes;
 

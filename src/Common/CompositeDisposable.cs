@@ -4,7 +4,7 @@ namespace OpenDevTools.Avalonia.Common;
 
 internal sealed class CompositeDisposable : IDisposable
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly List<IDisposable> _items = [];
     private bool _isDisposed;
 

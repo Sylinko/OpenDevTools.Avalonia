@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
-using System.Globalization;
 using System.Reflection;
 using Avalonia.Animation.Easings;
-using Avalonia.Media;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 

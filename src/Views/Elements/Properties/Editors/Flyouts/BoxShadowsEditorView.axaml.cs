@@ -1,4 +1,3 @@
-using Avalonia.Interactivity;
 using OpenDevTools.Avalonia.Controls;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;

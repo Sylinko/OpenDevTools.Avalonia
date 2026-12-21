@@ -1,6 +1,3 @@
-using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.Threading;
 using OpenDevTools.Avalonia.Inspection.Properties;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties;
@@ -209,9 +206,7 @@ internal sealed class CollectionReorderDragHandler
         var previewWidth = _dragPreview.Bounds.Width > 0 ? _dragPreview.Bounds.Width : 120.0;
         var previewHeight = _dragPreview.Bounds.Height > 0 ? _dragPreview.Bounds.Height : 24.0;
         var rawX = pointerPos.X + 14.0;
-        var rawY = pointerY + 10.0 + previewHeight > rootHeight - 4.0
-            ? pointerY - previewHeight - 10.0
-            : pointerY + 10.0;
+        var rawY = pointerY + 10.0 + previewHeight > rootHeight - 4.0 ? pointerY - previewHeight - 10.0 : pointerY + 10.0;
         var clampedX = Math.Clamp(rawX, 12.0, Math.Max(12.0, rootWidth - previewWidth - 8.0));
         var clampedY = Math.Clamp(rawY, 4.0, Math.Max(4.0, rootHeight - previewHeight - 4.0));
         _dragPreview.RenderTransform = new TranslateTransform(clampedX, clampedY);

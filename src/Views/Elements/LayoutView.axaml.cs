@@ -1,5 +1,3 @@
-using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Styles;
 
@@ -14,7 +12,6 @@ internal partial class LayoutView : UserControl
         InitializeComponent();
         AddHandler(GotFocusEvent, OnLayoutFocusChanged, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(LostFocusEvent, OnLayoutFocusChanged, RoutingStrategies.Bubble, handledEventsToo: true);
-        Unloaded += (_, _) => _activeViewModel?.SetEditing(false);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -22,6 +19,12 @@ internal partial class LayoutView : UserControl
         _activeViewModel?.SetEditing(false);
         base.OnDataContextChanged(e);
         _activeViewModel = DataContext as ElementLayoutViewModel;
+    }
+
+    protected override void OnUnloaded(RoutedEventArgs e)
+    {
+        base.OnUnloaded(e);
+        _activeViewModel?.SetEditing(false);
     }
 
     private void OnLayoutFocusChanged(object? sender, FocusChangedEventArgs e)

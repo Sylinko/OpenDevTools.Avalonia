@@ -1,12 +1,10 @@
-using System.Globalization;
 using Avalonia.Controls.Shapes;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
-using Avalonia.Media;
-using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using Path = Avalonia.Controls.Shapes.Path;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
@@ -329,7 +327,7 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
 
-        var chevron = new global::Avalonia.Controls.Shapes.Path
+        var chevron = new Path
         {
             Width = 8,
             Height = 4,

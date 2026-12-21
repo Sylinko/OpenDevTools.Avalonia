@@ -2,7 +2,6 @@ using System.Collections.Specialized;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
-using Avalonia.Media;
 
 namespace OpenDevTools.Avalonia.Controls;
 

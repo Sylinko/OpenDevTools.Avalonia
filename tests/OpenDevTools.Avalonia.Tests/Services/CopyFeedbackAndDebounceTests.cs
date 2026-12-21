@@ -27,6 +27,7 @@ public class CopyFeedbackAndDebounceTests
 
             var calls = 0;
             string? lastText = null;
+
             Task OkWrite(string text)
             {
                 calls++;
@@ -43,6 +44,7 @@ public class CopyFeedbackAndDebounceTests
 
             // Failing write returns false and never shows fake success.
             var failCalls = 0;
+
             Task FailingWrite(string _)
             {
                 failCalls++;

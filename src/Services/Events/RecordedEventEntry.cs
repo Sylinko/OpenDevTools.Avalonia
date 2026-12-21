@@ -1,5 +1,3 @@
-using Avalonia.Interactivity;
-
 namespace OpenDevTools.Avalonia.Services.Events;
 
 internal sealed class RecordedEventEntry

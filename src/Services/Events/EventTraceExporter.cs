@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Text;
-using Avalonia.Interactivity;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Services.Events;

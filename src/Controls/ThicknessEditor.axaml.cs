@@ -1,7 +1,4 @@
-using System.Globalization;
 using Avalonia.Controls.Primitives;
-using Avalonia.Media;
-using OpenDevTools.Avalonia.Common;
 
 namespace OpenDevTools.Avalonia.Controls;
 

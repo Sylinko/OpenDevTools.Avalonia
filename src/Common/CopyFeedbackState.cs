@@ -16,9 +16,7 @@ internal sealed class CopyFeedbackState : ObservableObject, IDisposable
     {
         _defaultLabel = defaultLabel ?? throw new ArgumentNullException(nameof(defaultLabel));
         _copiedLabel = copiedLabel ?? throw new ArgumentNullException(nameof(copiedLabel));
-        _resetDebouncer = new DebounceExecutor<DispatcherDebounceTimer>(
-            ResetCore,
-            feedbackDuration ?? TimeSpan.FromSeconds(1.5));
+        _resetDebouncer = new DebounceExecutor<DispatcherDebounceTimer>(ResetCore, feedbackDuration ?? TimeSpan.FromSeconds(1.5));
     }
 
     public bool IsCopied
@@ -57,9 +55,7 @@ internal sealed class CopyFeedbackState : ObservableObject, IDisposable
 
     public Task<bool> CopyAsync(IClipboard? clipboard, string? text, string errorContext)
     {
-        return clipboard is null
-            ? Task.FromResult(false)
-            : CopyAsync(clipboard.SetTextAsync, text, errorContext);
+        return clipboard is null ? Task.FromResult(false) : CopyAsync(clipboard.SetTextAsync, text, errorContext);
     }
 
     internal async Task<bool> CopyAsync(Func<string, Task> writeAction, string? text, string errorContext)

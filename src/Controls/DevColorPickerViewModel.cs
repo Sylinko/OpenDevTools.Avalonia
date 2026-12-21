@@ -1,7 +1,3 @@
-using System.Globalization;
-using Avalonia.Media;
-using OpenDevTools.Avalonia.Common;
-
 namespace OpenDevTools.Avalonia.Controls;
 
 internal enum ColorInputFormat

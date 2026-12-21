@@ -1,8 +1,5 @@
-using System.ComponentModel;
-using System.Globalization;
 using System.Text;
 using Avalonia.Animation.Easings;
-using Avalonia.Media;
 using Avalonia.Media.Transformation;
 
 namespace OpenDevTools.Avalonia.Services.Changes;
