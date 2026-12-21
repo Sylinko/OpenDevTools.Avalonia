@@ -2,7 +2,8 @@
   x:Class="OpenDevTools.Avalonia.Views.Events.EventsView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
   xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:root="using:OpenDevTools.Avalonia"
-  xmlns:timeline="using:OpenDevTools.Avalonia.Controls.Timeline" x:DataType="events:EventsViewModel">
+  xmlns:timeline="using:OpenDevTools.Avalonia.Controls.Timeline" x:Name="Self"
+  x:DataType="events:EventsViewModel">
 
   <Grid RowDefinitions="Auto,Auto,*">
     <!--  Row 0: 32px Toolbar  -->
@@ -550,7 +551,7 @@
                   <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto">
                     <Border
                       Grid.Column="0"
-                      Width="{Binding $parent[events:EventsView].ViewModel?.TimeColumnWidth, FallbackValue=64}"
+                      Width="{Binding #Self.ViewModel?.TimeColumnWidth, FallbackValue=64}"
                       Padding="0,0,6,0">
                       <TextBlock
                         Classes="muted dev-event-mono" VerticalAlignment="Center"
@@ -559,7 +560,7 @@
 
                     <Border
                       Grid.Column="1"
-                      Width="{Binding $parent[events:EventsView].ViewModel?.EventColumnWidth, FallbackValue=160}"
+                      Width="{Binding #Self.ViewModel?.EventColumnWidth, FallbackValue=160}"
                       Padding="0,0,6,0">
                       <DockPanel
                         VerticalAlignment="Center" ClipToBounds="True"
@@ -585,9 +586,9 @@
 
                     <Border
                       Grid.Column="2"
-                      Width="{Binding $parent[events:EventsView].ViewModel?.SourceColumnWidth, FallbackValue=138}"
+                      Width="{Binding #Self.ViewModel?.SourceColumnWidth, FallbackValue=138}"
                       Padding="0,0,6,0"
-                      IsVisible="{Binding $parent[events:EventsView].ViewModel?.ShowSourceColumn, FallbackValue=True}">
+                      IsVisible="{Binding #Self.ViewModel?.ShowSourceColumn, FallbackValue=True}">
                       <TextBlock
                         Classes="dev-event-cell" VerticalAlignment="Center"
                         controls:ToolTipAssist.ShowWhenTrimmed="True"
@@ -598,9 +599,9 @@
 
                     <Border
                       Grid.Column="3"
-                      Width="{Binding $parent[events:EventsView].ViewModel?.HandledByColumnWidth, FallbackValue=124}"
+                      Width="{Binding #Self.ViewModel?.HandledByColumnWidth, FallbackValue=124}"
                       Padding="0,0,6,0"
-                      IsVisible="{Binding $parent[events:EventsView].ViewModel?.ShowHandledByColumn, FallbackValue=True}">
+                      IsVisible="{Binding #Self.ViewModel?.ShowHandledByColumn, FallbackValue=True}">
                       <DockPanel
                         VerticalAlignment="Center" ClipToBounds="True"
                         LastChildFill="True">
@@ -616,7 +617,7 @@
 
                     <Border
                       Grid.Column="4" Padding="0,0,6,0"
-                      IsVisible="{Binding $parent[events:EventsView].ViewModel?.ShowPayloadColumn, FallbackValue=True}">
+                      IsVisible="{Binding #Self.ViewModel?.ShowPayloadColumn, FallbackValue=True}">
                       <DockPanel
                         VerticalAlignment="Center" ClipToBounds="True"
                         LastChildFill="True">
@@ -636,7 +637,7 @@
 
                     <Border
                       Grid.Column="5"
-                      Width="{Binding $parent[events:EventsView].ViewModel?.DurationColumnWidth, FallbackValue=64}"
+                      Width="{Binding #Self.ViewModel?.DurationColumnWidth, FallbackValue=64}"
                       Padding="6,0,0,0">
                       <TextBlock
                         Classes="dev-event-mono" VerticalAlignment="Center"

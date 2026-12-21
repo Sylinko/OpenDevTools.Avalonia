@@ -3,7 +3,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
   xmlns:props="using:OpenDevTools.Avalonia.Inspection.Properties" xmlns:root="using:OpenDevTools.Avalonia"
   xmlns:settings="using:OpenDevTools.Avalonia.Views.Settings" xmlns:trees="using:OpenDevTools.Avalonia.Inspection.Trees"
-  x:DataType="settings:SettingsViewModel">
+  x:Name="Self" x:DataType="settings:SettingsViewModel">
   <UserControl.Styles>
     <Style Selector="Border.dev-section.last-row">
       <Setter Property="BorderThickness" Value="0"/>
@@ -337,7 +337,7 @@
                     <DataTemplate x:DataType="settings:SettingsViewModel+UrlTemplatePreset">
                       <Button
                         Classes="dev-small-btn" Margin="0,0,4,4"
-                        Command="{Binding $parent[settings:SettingsView].ViewModel?.ApplyUrlTemplatePresetCommand}"
+                        Command="{Binding #Self.ViewModel?.ApplyUrlTemplatePresetCommand}"
                         CommandParameter="{Binding Template}"
                         Content="{Binding Label}"
                         ToolTip.Tip="{Binding Template}"/>
@@ -472,8 +472,7 @@
                   FontWeight="SemiBold" Text="Timeline wheel"/>
                 <TextBlock
                   Classes="muted" FontSize="11"
-                  Text="Wheel zooms (Shift pans) or pans (Ctrl zooms)"
-                  TextWrapping="Wrap"/>
+                  Text="Wheel zooms (Shift pans) or pans (Ctrl zooms)" TextWrapping="Wrap"/>
               </StackPanel>
               <controls:SegmentedControl
                 Grid.Column="1" VerticalAlignment="Center"

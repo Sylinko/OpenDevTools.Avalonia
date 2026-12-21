@@ -8,11 +8,10 @@
     <Setter Property="Template">
       <ControlTemplate TargetType="controls:FontFamilyPicker">
         <AutoCompleteBox
-          Name="PART_AutoCompleteBox"
-          Padding="6,0,0,0"
-          FilterMode="Custom"
-          MaxDropDownHeight="260" MinimumPopulateDelay="0"
-          MinimumPrefixLength="0" PlaceholderText="Default font">
+          Name="PART_AutoCompleteBox" Padding="6,0,0,0"
+          FilterMode="Custom" MaxDropDownHeight="260"
+          MinimumPopulateDelay="0" MinimumPrefixLength="0"
+          PlaceholderText="Default font">
           <AutoCompleteBox.ItemTemplate>
             <DataTemplate x:DataType="props:FontFamilyCatalog+Item">
               <Border
@@ -43,9 +42,9 @@
               <Button
                 Name="PART_ClearButton" Classes="dev-font-clear-btn"
                 Margin="0,0,1,0" VerticalAlignment="Center"
-                Command="{Binding $parent[controls:FontFamilyPicker].ResetCommand}"
+                Command="{Binding ResetCommand, RelativeSource={RelativeSource TemplatedParent}}"
                 Focusable="False"
-                IsVisible="{Binding $parent[controls:FontFamilyPicker].HasExplicitFontFamily}"
+                IsVisible="{TemplateBinding HasExplicitFontFamily}"
                 ToolTip.Tip="Reset font family">
                 <controls:DevIcon
                   Kind="Close" Size="9"/>
@@ -53,7 +52,7 @@
               <ToggleButton
                 Name="PART_DropDownToggle" Classes="dev-combo-toggle"
                 VerticalAlignment="Stretch" ClickMode="Press"
-                Command="{Binding $parent[controls:FontFamilyPicker].ToggleDropDownCommand}"
+                Command="{Binding ToggleDropDownCommand, RelativeSource={RelativeSource TemplatedParent}}"
                 Focusable="False"
                 IsChecked="{Binding #PART_AutoCompleteBox.IsDropDownOpen, Mode=OneWay}"
                 ToolTip.Tip="Browse installed fonts">

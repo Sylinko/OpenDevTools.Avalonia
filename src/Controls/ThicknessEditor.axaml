@@ -43,7 +43,7 @@
                   <Setter Property="VerticalContentAlignment" Value="Center"/>
                   <Setter Property="(ScrollViewer.HorizontalScrollBarVisibility)" Value="Disabled"/>
                   <Setter Property="(ScrollViewer.VerticalScrollBarVisibility)" Value="Disabled"/>
-                  <Setter Property="IsVisible" Value="{Binding $parent[controls:ThicknessEditor].IsPresent}"/>
+                  <Setter Property="IsVisible" Value="{Binding IsPresent, RelativeSource={RelativeSource TemplatedParent}}"/>
                 </Style>
               </Grid.Styles>
 

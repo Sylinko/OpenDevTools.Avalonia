@@ -2,7 +2,8 @@
   x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.PropertyPaneView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:collections="using:OpenDevTools.Avalonia.Inspection.Properties.Collections"
   xmlns:controls="using:OpenDevTools.Avalonia.Controls" xmlns:props="using:OpenDevTools.Avalonia.Inspection.Properties"
-  xmlns:views="using:OpenDevTools.Avalonia.Views.Elements.Properties" x:DataType="props:PropertyPaneViewModel">
+  xmlns:views="using:OpenDevTools.Avalonia.Views.Elements.Properties" x:Name="Self"
+  x:DataType="props:PropertyPaneViewModel">
 
   <DockPanel>
     <!--  Pane Header (shown in Columns mode; hidden in Drill-In to avoid duplicate bar)  -->
@@ -545,7 +546,7 @@
                     <!--  Col 0: Resizable Property Name / Key / Index (collapsed for unordered Set rows)  -->
                     <DockPanel
                       DockPanel.Dock="Left"
-                      Width="{Binding $parent[views:PropertyPaneView].ViewModel?.NameColumnWidth}"
+                      Width="{Binding #Self.ViewModel?.NameColumnWidth}"
                       Margin="0,0,6,0" VerticalAlignment="Stretch"
                       IsVisible="{Binding ShowKeyColumn}">
                       <Border
@@ -578,12 +579,12 @@
                     <!--  Col 1: Resizable Value + Col 2 Flush-Right Fixed-Slot Actions  -->
                     <views:PropertyValueRowPanel
                       ColumnSpacing="6"
-                      MaxValueWidth="{Binding $parent[views:PropertyPaneView].ViewModel?.ValueColumnWidth}"
+                      MaxValueWidth="{Binding #Self.ViewModel?.ValueColumnWidth}"
                       MinActionsWidth="88">
                       <views:PropertyRowEditorHost
                         x:Name="EditorHost" VerticalAlignment="Center"
                         Entry="{Binding}"
-                        Explorer="{Binding $parent[views:PropertyPaneView].ViewModel?.Explorer}"/>
+                        Explorer="{Binding #Self.ViewModel?.Explorer}"/>
 
                       <!--  Col 2: Right-Aligned Zero-Spacing Fixed-Slot Actions (Collection -> Pin -> Undo -> Inspect)  -->
                       <StackPanel
