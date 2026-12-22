@@ -248,8 +248,20 @@ public class SegmentedAndOverflowControlsTests
                     Assert.That(c2?.Classes.Contains("alt-row"), Is.False);
                 });
 
-                // Remove first item: surviving containers shift indices and flip parity in place.
+                // Remove first item: surviving rows preserve their visual zebra parity via 1-bit parity offset.
                 items.RemoveFirst(1);
+                window.UpdateLayout();
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(listBox.ContainerFromIndex(0)?.Classes.Contains("alt-row"), Is.True);
+                    Assert.That(listBox.ContainerFromIndex(1)?.Classes.Contains("alt-row"), Is.False);
+                    Assert.That(listBox.ContainerFromIndex(2)?.Classes.Contains("alt-row"), Is.True);
+                });
+
+                // Reset restores the baseline 0-based parity offset.
+                items.ReplaceAll(["fresh-0", "fresh-1", "fresh-2"]);
                 window.UpdateLayout();
                 global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 

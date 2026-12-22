@@ -20,18 +20,21 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
         // so freezing or scaling host animation clocks never affects DevTools itself.
         AvaloniaInternals.SetAnimatableClock(this, session.ClockService.RealClock);
 
-        InitializeComponent();
-        AvaloniaInternals.MarkDevToolsSubtree(this);
-
-        ToolTipService = new MorphingToolTipService(this, PART_ToolTipHost, session.ClockService.RealClock);
-
-        if (Theme is null && this.FindResource(typeof(Window)) is ControlTheme windowTheme)
+        using (AvaloniaInternals.SuppressDevToolsLogs())
         {
-            Theme = windowTheme;
-        }
+            InitializeComponent();
+            AvaloniaInternals.MarkDevToolsSubtree(this);
 
-        ViewModel = new DevToolsShellViewModel(session, this);
-        DataContext = ViewModel;
+            ToolTipService = new MorphingToolTipService(this, PART_ToolTipHost, session.ClockService.RealClock);
+
+            if (Theme is null && this.FindResource(typeof(Window)) is ControlTheme windowTheme)
+            {
+                Theme = windowTheme;
+            }
+
+            ViewModel = new DevToolsShellViewModel(session, this);
+            DataContext = ViewModel;
+        }
 
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(KeyUpEvent, OnWindowKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -61,6 +64,18 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
     internal MorphingToolTipService ToolTipService { get; }
 
     IStyleHost? IStyleHost.StylingParent => null;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        using var _ = AvaloniaInternals.SuppressDevToolsLogs();
+        return base.MeasureOverride(availableSize);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        using var _ = AvaloniaInternals.SuppressDevToolsLogs();
+        return base.ArrangeOverride(finalSize);
+    }
 
     protected override void OnLoaded(RoutedEventArgs e)
     {

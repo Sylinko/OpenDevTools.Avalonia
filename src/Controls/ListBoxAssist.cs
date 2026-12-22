@@ -19,6 +19,7 @@ internal static class ListBoxAssist
             typeof(ListBoxAssist),
             defaultBindingMode: BindingMode.TwoWay);
 
+    private static readonly ConditionalWeakTable<ItemsControl, AlternateRowsController> AlternateRowsControllers = [];
     private static readonly ConditionalWeakTable<ListBox, ListBoxAutoScrollController> AutoScrollControllers = [];
 
     static ListBoxAssist()
@@ -58,23 +59,8 @@ internal static class ListBoxAssist
 
     private static void OnAlternateRowsChanged(ItemsControl control, AvaloniaPropertyChangedEventArgs e)
     {
-        control.ContainerPrepared -= OnContainerPrepared;
-        control.ContainerIndexChanged -= OnContainerIndexChanged;
-        control.ContainerClearing -= OnContainerClearing;
-
-        var enabled = GetAlternateRows(control);
-        if (enabled)
-        {
-            control.ContainerPrepared += OnContainerPrepared;
-            control.ContainerIndexChanged += OnContainerIndexChanged;
-            control.ContainerClearing += OnContainerClearing;
-        }
-
-        foreach (var container in control.GetRealizedContainers())
-        {
-            var index = control.IndexFromContainer(container);
-            container.Classes.Set("alt-row", enabled && index >= 0 && (index & 1) == 1);
-        }
+        var controller = AlternateRowsControllers.GetValue(control, static c => new AlternateRowsController(c));
+        controller.SetEnabled(GetAlternateRows(control));
     }
 
     private static void OnAutoScrollChanged(ListBox listBox, AvaloniaPropertyChangedEventArgs e)
@@ -83,22 +69,302 @@ internal static class ListBoxAssist
         controller.OnAutoScrollChanged(GetAutoScroll(listBox));
     }
 
-    private static void OnContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    private abstract class ItemsControlAttachmentBase<TControl> where TControl : ItemsControl
     {
-        e.Container.Classes.Set("alt-row", (e.Index & 1) == 1);
+        private bool _isObservingCollection;
+
+        protected ItemsControlAttachmentBase(TControl control)
+        {
+            Control = control;
+            Control.AttachedToVisualTree += OnAttachedToVisualTree;
+            Control.DetachedFromVisualTree += OnDetachedFromVisualTree;
+            Control.TemplateApplied += OnTemplateApplied;
+        }
+
+        protected TControl Control { get; }
+
+        protected bool IsAttached { get; private set; }
+
+        protected ScrollViewer? ScrollViewer { get; private set; }
+
+        protected void InitializeIfAttached()
+        {
+            if (Control.IsAttachedToVisualTree())
+            {
+                OnAttachedToVisualTree(null, null);
+            }
+        }
+
+        protected void RefreshScrollViewer()
+        {
+            if (ScrollViewer is null && IsAttached)
+            {
+                SetScrollViewer(Control.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault());
+            }
+        }
+
+        protected void AttachCollectionObserver()
+        {
+            if (_isObservingCollection)
+            {
+                return;
+            }
+
+            Control.ItemsView.CollectionChanged += OnCollectionChangedCore;
+            _isObservingCollection = true;
+        }
+
+        protected void DetachCollectionObserver()
+        {
+            if (!_isObservingCollection)
+            {
+                return;
+            }
+
+            Control.ItemsView.CollectionChanged -= OnCollectionChangedCore;
+            _isObservingCollection = false;
+        }
+
+        protected virtual void OnAttached()
+        {
+        }
+
+        protected virtual void OnDetached()
+        {
+        }
+
+        protected virtual void OnScrollViewerChanged(ScrollViewer? oldViewer, ScrollViewer? newViewer)
+        {
+        }
+
+        protected virtual void OnCollectionChanged(NotifyCollectionChangedEventArgs e)
+        {
+        }
+
+        private void SetScrollViewer(ScrollViewer? next)
+        {
+            if (ReferenceEquals(ScrollViewer, next))
+            {
+                return;
+            }
+
+            var previous = ScrollViewer;
+            ScrollViewer = next;
+            OnScrollViewerChanged(previous, next);
+        }
+
+        private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs? e)
+        {
+            IsAttached = true;
+            RefreshScrollViewer();
+            OnAttached();
+        }
+
+        private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+        {
+            IsAttached = false;
+            DetachCollectionObserver();
+            SetScrollViewer(null);
+            OnDetached();
+        }
+
+        private void OnTemplateApplied(object? sender, TemplateAppliedEventArgs e)
+        {
+            SetScrollViewer(IsAttached ? e.NameScope.Find<ScrollViewer>("PART_ScrollViewer") : null);
+        }
+
+        private void OnCollectionChangedCore(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            OnCollectionChanged(e);
+        }
     }
 
-    private static void OnContainerIndexChanged(object? sender, ContainerIndexChangedEventArgs e)
+    /// <summary>
+    /// Tracks a 1-bit parity offset so head/above-viewport removals and insertions never
+    /// invert zebra stripes across surviving visible rows while keeping adjacent rows strictly alternating.
+    /// </summary>
+    private sealed class AlternateRowsController : ItemsControlAttachmentBase<ItemsControl>
     {
-        e.Container.Classes.Set("alt-row", (e.NewIndex & 1) == 1);
+        private bool _isEnabled;
+        private int _parityOffset;
+
+        public AlternateRowsController(ItemsControl control) : base(control)
+        {
+            InitializeIfAttached();
+        }
+
+        public void SetEnabled(bool enabled)
+        {
+            if (_isEnabled == enabled)
+            {
+                SyncRealizedContainers();
+                return;
+            }
+
+            _isEnabled = enabled;
+            Control.ContainerPrepared -= OnContainerPrepared;
+            Control.ContainerIndexChanged -= OnContainerIndexChanged;
+            Control.ContainerClearing -= OnContainerClearing;
+
+            if (enabled)
+            {
+                Control.ContainerPrepared += OnContainerPrepared;
+                Control.ContainerIndexChanged += OnContainerIndexChanged;
+                Control.ContainerClearing += OnContainerClearing;
+                if (IsAttached)
+                {
+                    AttachCollectionObserver();
+                }
+            }
+            else
+            {
+                _parityOffset = 0;
+                DetachCollectionObserver();
+            }
+
+            SyncRealizedContainers();
+        }
+
+        protected override void OnAttached()
+        {
+            if (_isEnabled)
+            {
+                AttachCollectionObserver();
+            }
+
+            SyncRealizedContainers();
+        }
+
+        protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs e)
+        {
+            switch (e.Action)
+            {
+                case NotifyCollectionChangedAction.Reset:
+                    _parityOffset = 0;
+                    SyncRealizedContainers();
+                    break;
+                case NotifyCollectionChangedAction.Remove:
+                    if (Control.ItemCount == 0)
+                    {
+                        _parityOffset = 0;
+                        return;
+                    }
+
+                    if (e is { OldItems: { Count: > 0 } removed, OldStartingIndex: >= 0 } &&
+                        (removed.Count & 1) == 1 &&
+                        ShouldFlipParityOnRemove(e.OldStartingIndex))
+                    {
+                        _parityOffset ^= 1;
+                        SyncRealizedContainers();
+                    }
+
+                    break;
+                case NotifyCollectionChangedAction.Add:
+                    if (e is { NewItems: { Count: > 0 } added, NewStartingIndex: >= 0 } &&
+                        Control.ItemCount > added.Count &&
+                        (added.Count & 1) == 1 &&
+                        ShouldFlipParityOnAdd(e.NewStartingIndex, added.Count))
+                    {
+                        _parityOffset ^= 1;
+                        SyncRealizedContainers();
+                    }
+
+                    break;
+            }
+        }
+
+        private void OnContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+        {
+            e.Container.Classes.Set("alt-row", ((e.Index + _parityOffset) & 1) == 1);
+        }
+
+        private void OnContainerIndexChanged(object? sender, ContainerIndexChangedEventArgs e)
+        {
+            e.Container.Classes.Set("alt-row", ((e.NewIndex + _parityOffset) & 1) == 1);
+        }
+
+        private void OnContainerClearing(object? sender, ContainerClearingEventArgs e)
+        {
+            e.Container.Classes.Set("alt-row", false);
+        }
+
+        private bool ShouldFlipParityOnRemove(int oldStartingIndex)
+        {
+            if (oldStartingIndex == 0)
+            {
+                return true;
+            }
+
+            var anchorIndex = TryGetParityAnchorIndex();
+            return anchorIndex >= 0 && oldStartingIndex <= anchorIndex;
+        }
+
+        private bool ShouldFlipParityOnAdd(int newStartingIndex, int addedCount)
+        {
+            if (newStartingIndex == 0)
+            {
+                return true;
+            }
+
+            var anchorIndex = TryGetParityAnchorIndex();
+            return anchorIndex >= 0 && anchorIndex >= newStartingIndex + addedCount;
+        }
+
+        private int TryGetParityAnchorIndex()
+        {
+            if (Control.ItemsPanelRoot is VariableHeightVirtualizingStackPanel vhPanel)
+            {
+                return vhPanel.TryGetVisibleAnchorIndex();
+            }
+
+            RefreshScrollViewer();
+            if (ScrollViewer is not { Viewport.Height: > 0 } scrollViewer)
+            {
+                return -1;
+            }
+
+            var selectedItem = (Control as SelectingItemsControl)?.SelectedItem;
+            var minIndex = int.MaxValue;
+            foreach (var container in Control.GetRealizedContainers())
+            {
+                var index = Control.IndexFromContainer(container);
+                if (index < 0 || container.Bounds.Height <= 0)
+                {
+                    continue;
+                }
+
+                if (container.TranslatePoint(default, scrollViewer) is not { } pt ||
+                    pt.Y + container.Bounds.Height <= 0.5 ||
+                    pt.Y >= scrollViewer.Viewport.Height - 0.5)
+                {
+                    continue;
+                }
+
+                if (selectedItem is not null && ReferenceEquals(container.DataContext, selectedItem))
+                {
+                    return index;
+                }
+
+                if (index < minIndex)
+                {
+                    minIndex = index;
+                }
+            }
+
+            return minIndex == int.MaxValue ? -1 : minIndex;
+        }
+
+        private void SyncRealizedContainers()
+        {
+            foreach (var container in Control.GetRealizedContainers())
+            {
+                var index = Control.IndexFromContainer(container);
+                container.Classes.Set("alt-row", _isEnabled && index >= 0 && ((index + _parityOffset) & 1) == 1);
+            }
+        }
     }
 
-    private static void OnContainerClearing(object? sender, ContainerClearingEventArgs e)
-    {
-        e.Container.Classes.Set("alt-row", false);
-    }
-
-    private sealed class ListBoxAutoScrollController
+    private sealed class ListBoxAutoScrollController : ItemsControlAttachmentBase<ListBox>
     {
         private const double BottomSnapThreshold = 8.0;
         private const double LayoutDeltaEpsilon = 0.5;
@@ -106,11 +372,7 @@ internal static class ListBoxAssist
         private const double MaxEstimatedRowHeight = 64.0;
         private const double DefaultEstimatedRowHeight = 24.0;
 
-        private readonly ListBox _listBox;
-        private INotifyCollectionChanged? _observedCollection;
-        private ScrollViewer? _listScrollViewer;
         private ScrollBar? _verticalScrollBar;
-        private bool _isAttached;
         private bool _isProgrammaticScroll;
         private bool _isScrollToEndPending;
         private bool _awaitingEnableScrollToEnd;
@@ -118,24 +380,17 @@ internal static class ListBoxAssist
         private double _pendingPausedEvictionOffsetDelta;
         private bool _isPausedCompensationPending;
 
-        public ListBoxAutoScrollController(ListBox listBox)
+        public ListBoxAutoScrollController(ListBox listBox) : base(listBox)
         {
-            _listBox = listBox;
-            _listBox.AttachedToVisualTree += OnAttachedToVisualTree;
-            _listBox.DetachedFromVisualTree += OnDetachedFromVisualTree;
-            _listBox.TemplateApplied += OnListBoxTemplateApplied;
-            _listBox.PropertyChanged += OnListBoxPropertyChanged;
-            _listBox.AddHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelChanged, RoutingStrategies.Tunnel);
-            _listBox.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
-
-            if (_listBox.IsAttachedToVisualTree())
-            {
-                OnAttachedToVisualTree(null, null);
-            }
+            Control.AddHandler(InputElement.PointerWheelChangedEvent, OnPointerWheelChanged, RoutingStrategies.Tunnel);
+            Control.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+            InitializeIfAttached();
         }
 
         public void OnAutoScrollChanged(bool enabled)
         {
+            (Control.ItemsPanelRoot as VariableHeightVirtualizingStackPanel)?.SyncScrollAnchoring();
+
             if (!enabled)
             {
                 _awaitingEnableScrollToEnd = false;
@@ -143,7 +398,7 @@ internal static class ListBoxAssist
             }
 
             _pendingPausedEvictionOffsetDelta = 0;
-            if (_isAttached && _listBox.ItemCount > 0)
+            if (IsAttached && Control.ItemCount > 0)
             {
                 _awaitingEnableScrollToEnd = true;
                 RequestScrollToEnd();
@@ -152,9 +407,9 @@ internal static class ListBoxAssist
 
         public void ScrollIntoView(object item)
         {
-            if (GetAutoScroll(_listBox) &&
-                _listBox.ItemCount > 0 &&
-                !ReferenceEquals(_listBox.ItemsView[_listBox.ItemCount - 1], item))
+            if (GetAutoScroll(Control) &&
+                Control.ItemCount > 0 &&
+                !ReferenceEquals(Control.ItemsView[Control.ItemCount - 1], item))
             {
                 SetAutoScrollValue(false);
             }
@@ -162,7 +417,7 @@ internal static class ListBoxAssist
             _isProgrammaticScroll = true;
             try
             {
-                _listBox.ScrollIntoView(item);
+                Control.ScrollIntoView(item);
             }
             finally
             {
@@ -170,130 +425,88 @@ internal static class ListBoxAssist
             }
         }
 
-        private void SetAutoScrollValue(bool value)
+        protected override void OnAttached()
         {
-            if (GetAutoScroll(_listBox) != value)
-            {
-                _listBox.SetCurrentValue(AutoScrollProperty, value);
-            }
-        }
-
-        private void OnAttachedToVisualTree(object? sender, VisualTreeAttachmentEventArgs? e)
-        {
-            _isAttached = true;
-            AttachObservedCollection();
-            AttachListScrollViewer();
-            if (GetAutoScroll(_listBox) && _listBox.ItemCount > 0)
+            AttachCollectionObserver();
+            EnsureVerticalScrollBar();
+            if (GetAutoScroll(Control) && Control.ItemCount > 0)
             {
                 RequestScrollToEnd();
             }
         }
 
-        private void OnDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+        protected override void OnDetached()
         {
-            _isAttached = false;
-            DetachObservedCollection();
-            DetachListScrollViewer();
             _pendingPausedEvictionOffsetDelta = 0;
             _awaitingEnableScrollToEnd = false;
             _isUserDraggingVerticalScrollBar = false;
         }
 
-        private void OnListBoxPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-        {
-            if (e.Property != ItemsControl.ItemsSourceProperty || !_isAttached)
-            {
-                return;
-            }
-
-            AttachObservedCollection();
-            if (GetAutoScroll(_listBox) && _listBox.ItemCount > 0)
-            {
-                RequestScrollToEnd();
-            }
-        }
-
-        private void OnListBoxTemplateApplied(object? sender, TemplateAppliedEventArgs e)
-        {
-            DetachListScrollViewer();
-            if (_isAttached)
-            {
-                BindScrollViewer(e.NameScope.Find<ScrollViewer>("PART_ScrollViewer"));
-            }
-        }
-
-        private void AttachObservedCollection()
-        {
-            var next = _listBox.ItemsSource as INotifyCollectionChanged;
-            if (ReferenceEquals(_observedCollection, next))
-            {
-                return;
-            }
-
-            DetachObservedCollection();
-            _observedCollection = next;
-            if (_observedCollection is not null)
-            {
-                _observedCollection.CollectionChanged += OnCollectionChanged;
-            }
-        }
-
-        private void DetachObservedCollection()
-        {
-            if (_observedCollection is not null)
-            {
-                _observedCollection.CollectionChanged -= OnCollectionChanged;
-                _observedCollection = null;
-            }
-        }
-
-        private void AttachListScrollViewer()
-        {
-            if (_listScrollViewer is not null)
-            {
-                if (_verticalScrollBar is null)
-                {
-                    AttachVerticalScrollBar(
-                        _listScrollViewer.GetVisualDescendants()
-                            .OfType<ScrollBar>()
-                            .FirstOrDefault(static sb => sb.Orientation == Orientation.Vertical));
-                }
-
-                return;
-            }
-
-            BindScrollViewer(_listBox.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault());
-        }
-
-        private void BindScrollViewer(ScrollViewer? viewer)
-        {
-            _listScrollViewer = viewer;
-            if (viewer is null)
-            {
-                return;
-            }
-
-            viewer.ScrollChanged += OnListScrollChanged;
-            viewer.TemplateApplied += OnScrollViewerTemplateApplied;
-            AttachVerticalScrollBar(
-                viewer.GetVisualDescendants()
-                    .OfType<ScrollBar>()
-                    .FirstOrDefault(static sb => sb.Orientation == Orientation.Vertical));
-
-            if (GetAutoScroll(_listBox) && _listBox.ItemCount > 0)
-            {
-                RequestScrollToEnd();
-            }
-        }
-
-        private void DetachListScrollViewer()
+        protected override void OnScrollViewerChanged(ScrollViewer? oldViewer, ScrollViewer? newViewer)
         {
             DetachVerticalScrollBar();
-            if (_listScrollViewer is not null)
+            if (oldViewer is not null)
             {
-                _listScrollViewer.ScrollChanged -= OnListScrollChanged;
-                _listScrollViewer.TemplateApplied -= OnScrollViewerTemplateApplied;
-                _listScrollViewer = null;
+                oldViewer.ScrollChanged -= OnListScrollChanged;
+                oldViewer.TemplateApplied -= OnScrollViewerTemplateApplied;
+            }
+
+            if (newViewer is null)
+            {
+                return;
+            }
+
+            newViewer.ScrollChanged += OnListScrollChanged;
+            newViewer.TemplateApplied += OnScrollViewerTemplateApplied;
+            EnsureVerticalScrollBar();
+
+            if (GetAutoScroll(Control) && Control.ItemCount > 0)
+            {
+                RequestScrollToEnd();
+            }
+        }
+
+        protected override void OnCollectionChanged(NotifyCollectionChangedEventArgs e)
+        {
+            switch (e.Action)
+            {
+                case NotifyCollectionChangedAction.Add:
+                    if (GetAutoScroll(Control) && Control.ItemCount > 0)
+                    {
+                        RequestScrollToEnd();
+                    }
+
+                    break;
+                case NotifyCollectionChangedAction.Reset:
+                    _pendingPausedEvictionOffsetDelta = 0;
+                    if (GetAutoScroll(Control) && Control.ItemCount > 0)
+                    {
+                        RequestScrollToEnd();
+                    }
+
+                    break;
+                case NotifyCollectionChangedAction.Remove:
+                    HandleRemovedItems(e);
+                    break;
+            }
+        }
+
+        private void SetAutoScrollValue(bool value)
+        {
+            if (GetAutoScroll(Control) != value)
+            {
+                Control.SetCurrentValue(AutoScrollProperty, value);
+            }
+        }
+
+        private void EnsureVerticalScrollBar()
+        {
+            if (_verticalScrollBar is null && ScrollViewer is { } viewer)
+            {
+                AttachVerticalScrollBar(
+                    viewer.GetVisualDescendants()
+                        .OfType<ScrollBar>()
+                        .FirstOrDefault(static sb => sb.Orientation == Orientation.Vertical));
             }
         }
 
@@ -337,6 +550,11 @@ internal static class ListBoxAssist
 
         private void OnVerticalScrollBarPointerPressed(object? sender, PointerPressedEventArgs e)
         {
+            if (_verticalScrollBar is null || !e.GetCurrentPoint(_verticalScrollBar).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
+
             _isUserDraggingVerticalScrollBar = true;
         }
 
@@ -362,11 +580,11 @@ internal static class ListBoxAssist
                 return;
             }
 
-            if (e.Delta.Y > 0 && GetAutoScroll(_listBox))
+            if (e.Delta.Y > 0 && GetAutoScroll(Control))
             {
                 SetAutoScrollValue(false);
             }
-            else if (e.Delta.Y < 0 && !GetAutoScroll(_listBox) && _listScrollViewer is { } viewer)
+            else if (e.Delta.Y < 0 && !GetAutoScroll(Control) && ScrollViewer is { } viewer)
             {
                 var maxOffsetY = Math.Max(0.0, viewer.Extent.Height - viewer.Viewport.Height);
                 if (viewer.Offset.Y >= maxOffsetY - BottomSnapThreshold)
@@ -378,7 +596,7 @@ internal static class ListBoxAssist
 
         private void OnKeyDown(object? sender, KeyEventArgs e)
         {
-            if (e.Handled || e.Source is TextBox)
+            if (e.Handled || e.Source is TextBox or SelectableTextBlock)
             {
                 return;
             }
@@ -400,9 +618,9 @@ internal static class ListBoxAssist
         private bool CanInnerScrollViewerConsume(Visual? source, double deltaY)
         {
             var current = source;
-            while (current is not null && !ReferenceEquals(current, _listBox))
+            while (current is not null && !ReferenceEquals(current, Control))
             {
-                if (current is ScrollViewer innerViewer && !ReferenceEquals(innerViewer, _listScrollViewer))
+                if (current is ScrollViewer innerViewer && !ReferenceEquals(innerViewer, ScrollViewer))
                 {
                     var maxOffsetY = Math.Max(0.0, innerViewer.Extent.Height - innerViewer.Viewport.Height);
                     if (maxOffsetY > LayoutDeltaEpsilon)
@@ -425,42 +643,19 @@ internal static class ListBoxAssist
             return false;
         }
 
-        private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        {
-            switch (e.Action)
-            {
-                case NotifyCollectionChangedAction.Add:
-                    if (GetAutoScroll(_listBox) && _listBox.ItemCount > 0)
-                    {
-                        RequestScrollToEnd();
-                    }
-
-                    break;
-                case NotifyCollectionChangedAction.Reset:
-                    _pendingPausedEvictionOffsetDelta = 0;
-                    if (GetAutoScroll(_listBox) && _listBox.ItemCount > 0)
-                    {
-                        RequestScrollToEnd();
-                    }
-
-                    break;
-                case NotifyCollectionChangedAction.Remove:
-                    HandleRemovedItems(e);
-                    break;
-            }
-        }
-
         private void HandleRemovedItems(NotifyCollectionChangedEventArgs e)
         {
-            if (GetAutoScroll(_listBox) ||
+            if (GetAutoScroll(Control) ||
+                Control.ItemsPanelRoot is VariableHeightVirtualizingStackPanel ||
+                e.OldStartingIndex < 0 ||
                 e.OldItems is not { Count: > 0 } removed ||
-                _listScrollViewer is not { } viewer ||
+                ScrollViewer is not { } viewer ||
                 _isUserDraggingVerticalScrollBar)
             {
                 return;
             }
 
-            var priorCount = _listBox.ItemCount + removed.Count;
+            var priorCount = Control.ItemCount + removed.Count;
             var estimatedRowHeight = priorCount > 0 && viewer.Extent.Height > 0 ?
                 Math.Clamp(viewer.Extent.Height / priorCount, MinEstimatedRowHeight, MaxEstimatedRowHeight) :
                 DefaultEstimatedRowHeight;
@@ -491,11 +686,11 @@ internal static class ListBoxAssist
             var delta = _pendingPausedEvictionOffsetDelta;
             _pendingPausedEvictionOffsetDelta = 0;
 
-            if (!_isAttached ||
+            if (!IsAttached ||
                 delta <= LayoutDeltaEpsilon ||
                 _isUserDraggingVerticalScrollBar ||
-                _listScrollViewer is not { } viewer ||
-                GetAutoScroll(_listBox))
+                ScrollViewer is not { } viewer ||
+                GetAutoScroll(Control))
             {
                 return;
             }
@@ -520,7 +715,7 @@ internal static class ListBoxAssist
 
         private void OnListScrollChanged(object? sender, ScrollChangedEventArgs e)
         {
-            if (_listScrollViewer is not { } viewer)
+            if (ScrollViewer is not { } viewer)
             {
                 return;
             }
@@ -529,7 +724,7 @@ internal static class ListBoxAssist
             var extentOrViewportChanged = Math.Abs(e.ExtentDelta.Y) > LayoutDeltaEpsilon ||
                 Math.Abs(e.ViewportDelta.Y) > LayoutDeltaEpsilon;
 
-            if (GetAutoScroll(_listBox))
+            if (GetAutoScroll(Control))
             {
                 if (_awaitingEnableScrollToEnd)
                 {
@@ -599,13 +794,14 @@ internal static class ListBoxAssist
         {
             _isScrollToEndPending = false;
             _awaitingEnableScrollToEnd = false;
-            if (!_isAttached || !GetAutoScroll(_listBox) || _listBox.ItemCount == 0)
+            if (!IsAttached || !GetAutoScroll(Control) || Control.ItemCount == 0)
             {
                 return;
             }
 
-            AttachListScrollViewer();
-            if (_listScrollViewer is { } viewer)
+            RefreshScrollViewer();
+            EnsureVerticalScrollBar();
+            if (ScrollViewer is { } viewer)
             {
                 var maxOffsetY = Math.Max(0.0, viewer.Extent.Height - viewer.Viewport.Height);
                 PinViewerToBottom(viewer, maxOffsetY);
@@ -615,9 +811,9 @@ internal static class ListBoxAssist
                 _isProgrammaticScroll = true;
                 try
                 {
-                    if (_listBox.ItemsView[_listBox.ItemCount - 1] is { } lastItem)
+                    if (Control.ItemsView[Control.ItemCount - 1] is { } lastItem)
                     {
-                        _listBox.ScrollIntoView(lastItem);
+                        Control.ScrollIntoView(lastItem);
                     }
                 }
                 finally

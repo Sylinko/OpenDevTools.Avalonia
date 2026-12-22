@@ -24,8 +24,19 @@ internal static class AvaloniaInternals
     [ThreadStatic]
     private static Stack<Visual>? s_markStack;
 
+    [ThreadStatic]
+    private static int s_devToolsLogSuppressionDepth;
+
     private static readonly FieldInfo? InteractiveEventHandlersField =
         typeof(Interactive).GetField("_eventHandlers", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    public static bool IsSuppressingDevToolsLogs => s_devToolsLogSuppressionDepth > 0;
+
+    public static DevToolsLogSuppressionScope SuppressDevToolsLogs()
+    {
+        s_devToolsLogSuppressionDepth++;
+        return new DevToolsLogSuppressionScope(true);
+    }
 
     public static IInputManager? GetInputManager()
     {
@@ -397,6 +408,25 @@ internal static class AvaloniaInternals
         }
 
         return gesture.Key == key && modifiers == gesture.KeyModifiers;
+    }
+
+    internal ref struct DevToolsLogSuppressionScope(bool active)
+    {
+        private bool _active = active;
+
+        public void Dispose()
+        {
+            if (!_active)
+            {
+                return;
+            }
+
+            _active = false;
+            if (s_devToolsLogSuppressionDepth > 0)
+            {
+                s_devToolsLogSuppressionDepth--;
+            }
+        }
     }
 
     private sealed class ClassesChangedAdapter(Action onChanged) : IClassesChangedListener
