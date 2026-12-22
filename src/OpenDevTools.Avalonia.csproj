@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>Modern, open-source local F12 DevTools for Avalonia 12+ with live property editors, change tracking, source navigation, and an always-on event flight recorder.</Description>
+    <Description>Modern, open-source local F12 DevTools for Avalonia 12+ with live property editors, change tracking, source navigation, an always-on event flight recorder, and a structured log console.</Description>
     <Authors>Sylinko;The Avalonia Project</Authors>
     <PackageProjectUrl>https://github.com/Sylinko/OpenDevTools.Avalonia</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Sylinko/OpenDevTools.Avalonia</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>avalonia;devtools;diagnostics;f12;inspector;opendevtools</PackageTags>
+    <PackageTags>avalonia;devtools;diagnostics;f12;inspector;opendevtools;console;logging</PackageTags>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 

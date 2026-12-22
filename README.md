@@ -34,14 +34,29 @@ While Accelerate represents the official flagship tooling, many developers and o
 
 ## ⭐ Features
 
-- **Hybrid, Visual & Logical Trees**: Inspect element hierarchies seamlessly across three tree modes with fast search and live selection sync
-- **Interactive Element Picker & Box Model**: Hold `Ctrl+Shift` to pick elements directly in the host window (scroll wheel cycles overlapping layers), complete with a live Box Model adorner
-- **Dual-Mode Property Explorer**: Switch between **Miller Columns** and **Drill-In** views with sticky group headers, persisted resizable columns, and ReadOnly / CLR / Modified / search filters
-- **Rich Inline & Flyout Property Editors**: Purpose-built editors for colors, brushes & gradients, easing curves, box shadows, thicknesses, system font families, and live cursor previews
-- **Live Change Ledger & Source Navigation**: Track runtime edits with XAML and Portable PDB C# source mapping, one-click Go-to-Source (auto-detected IDE, custom command, or URL schema), and neutral AI Markdown / XAML export
-- **Always-On Event Flight Recorder**: Capture routed events (`Smart` / `All` / `Off`) with host-only self-isolation, coalesced peak/span timing, a 6-lane interactive zoomable timeline, route waterfall, and a 4-tier `[DebuggerDisplay]` payload formatter
-- **Popup Freeze & Controllable Animation Clock**: Freeze host popups and slow down, pause, or single-step (`16.7 ms`) animations from `0.1x` to `5x` without affecting DevTools responsiveness
-- **Themes, Density & Persistent Profiles**: Light/Dark themes, `Compact` / `Comfortable` / `Large` density tiers, alternating rows, and optional profile-scoped JSON settings persistence
+- **Element Inspector & Live Picker**
+  - Inspect hierarchies seamlessly across **Hybrid**, **Visual**, and **Logical** trees with fast search and live selection sync
+  - Hold `Ctrl+Shift` to pick elements directly in the host window (scroll wheel cycles overlapping layers), paired with a live **Box Model** adorner
+  - Inspect applied styles, classes, pseudo-classes, and Value Frames
+- **Property Explorer & Rich Editors**
+  - Switch between **Miller Columns** and **Drill-In** views with sticky group headers, persisted resizable columns, and ReadOnly / CLR / Modified / search filters
+  - Inspect and edit collections, dictionaries, and multidimensional arrays with inline add/remove and drag-to-reorder
+  - Built-in inline & flyout editors for colors, brushes & gradients, easing curves, box shadows, thicknesses, system font families, and live cursor previews — automatically pausing live refresh on the row being edited
+- **Live Change Ledger & Source Navigation**
+  - Track runtime property edits with XAML and Portable PDB C# source mapping
+  - One-click **Go-to-Source** via auto-detected IDE, custom command, or URL schema, plus neutral AI Markdown / XAML export
+- **Always-On Event Flight Recorder**
+  - Toggleable host-only routed event capture with consecutive high-frequency coalescing (`GroupDuplicates`) and pre-subscription multi-line glob `CaptureFilter` (with context-menu `Ignore at Source`)
+  - 6-lane interactive zoomable timeline, route waterfall, sticky auto-scroll, and a 4-tier `[DebuggerDisplay]` payload formatter
+- **Structured Log Console**
+  - Built-in sources for **Avalonia Logger** (live minimum level), `System.Diagnostics.Trace`, passive `TaskScheduler.UnobservedTaskException`, and opt-in `Console.Out` / `Console.Error` tee, plus pluggable `IDevToolsLogCollector` / `IDevToolsLogSource` extensibility
+  - Per-level ring buffers (high-frequency `Verbose` floods never evict `Error` / `Fatal`), consecutive duplicate coalescing, and DevTools self-log isolation
+  - Multi-expand inline detail cards (full message, searchable properties, exception stack traces, element `Locate`) on a custom variable-height virtualizing panel with stable scroll anchoring, stable zebra parity, and sticky auto-scroll
+  - Context-preserving `Ctrl+F` find, structured query & dismissible filter chips, multi-line glob `CaptureFilter`, and Markdown / JSON export
+- **Runtime Controls & Workspace UX**
+  - Freeze host popups and slow down, pause, or single-step (`16.7 ms`) animations from `0.1x` to `5x` without affecting DevTools responsiveness
+  - Hold `Ctrl` (Task Manager–style) to pause live refresh across lists and property views
+  - Light/Dark themes, `Compact` / `Comfortable` / `Large` density tiers, alternating rows, and optional profile-scoped JSON settings persistence
 
 ## ❤️ Sponsor
 
@@ -52,20 +67,28 @@ This project is fully open-source and free. Your support will improve this proje
 
 ## ✈️ Roadmap
 
-- [x] Hybrid, Visual, and Logical element trees
-- [x] Interactive element picker and Box Model adorner
-- [x] Property explorer (Miller Columns & Drill-In) with search, filters, and sticky group headers
-- [x] Rich inline & flyout property editors (Color, Brush, Easing, BoxShadows, Thickness, FontFamily, Cursor)
-- [x] Styles, classes, pseudo-classes, and Value Frames inspector
-- [x] Live Change Ledger with XAML/PDB source mapping, Go-to-Source, and AI Markdown / XAML export
-- [x] Always-on Event Flight Recorder with 6-lane interactive timeline and route waterfall
-- [x] Popup freeze and isolated controllable animation clock
-- [x] Light/Dark themes, density tiers, alternating rows, and persistent settings profiles
-- [ ] Trace / log console
-- [ ] Performance profiler and frame graph
-- [ ] 3D View
-- [ ] Search history and autocomplete
-- [ ] MCP server / AI agent integration
+- **Elements & Inspection**
+  - [x] Hybrid, Visual, and Logical element trees
+  - [x] Interactive element picker and Box Model adorner
+  - [x] Styles, classes, pseudo-classes, and Value Frames inspector
+  - [ ] 3D View
+- **Properties & Live Editing**
+  - [x] Dual-mode property explorer (Miller Columns & Drill-In) with search, filters, and collection editing
+  - [x] Rich inline & flyout property editors (Color, Brush, Easing, BoxShadows, Thickness, FontFamily, Cursor)
+  - [x] Live Change Ledger with XAML/PDB source mapping, Go-to-Source, and AI Markdown / XAML export
+- **Events & Diagnostics**
+  - [x] Always-on Event Flight Recorder with 6-lane interactive timeline, route waterfall, and glob `CaptureFilter`
+  - [x] Popup freeze and isolated controllable animation clock
+  - [ ] Performance profiler and frame graph
+- **Console & Logging**
+  - [x] Structured log console (Avalonia Logger, Trace, StdOut/Err, UnobservedTaskException & pluggable `IDevToolsLogSource`)
+  - [ ] Interactive C# REPL / expression evaluator with completion
+  - [ ] Companion logging adapters (Serilog, NLog, OpenTelemetry, `Microsoft.Extensions.Logging`)
+  - [ ] Dockable bottom Console drawer
+- **Workspace & Integrations**
+  - [x] Light/Dark themes, density tiers, alternating rows, hold-`Ctrl` refresh pause, and persistent settings profiles
+  - [ ] Search history and autocomplete
+  - [ ] MCP server / AI agent integration
 
 ## 🚀 Getting Started
 
@@ -108,7 +131,7 @@ public partial class App : Application
 
 ### 3. Configure options
 
-Pass a `DevToolsOptions` instance to customize startup behavior, settings isolation, source navigation, and the event recorder:
+Pass a `DevToolsOptions` instance to customize startup behavior, settings isolation, source navigation, the event recorder, and the log console:
 
 ```csharp
 using Avalonia.Input;
@@ -132,14 +155,46 @@ this.AttachDevTools(new DevToolsOptions
         GroupDuplicates = true,
         MaxEventCount = 10_000,
         MaxMemoryMegabytes = 16,
+        CaptureFilter = "-InputElement.PointerMoved\n-InputElement.PointerWheelChanged",
+    },
+    Console = new ConsoleOptions
+    {
+        MaxLogCount = 10_000,
+        AvaloniaLoggerMinLevel = DevToolsLogLevel.Warning,
+        CaptureStandardOutput = false,
+        GroupConsecutiveDuplicates = true,
+        CaptureFilter = "-Avalonia/Visual",
     },
 });
 #endif
 ```
 
-### 4. Keyboard shortcuts
+### 4. Custom log sources & direct logging
 
-All defaults can be customized via `DevToolsOptions.HotKeys` (`HotKeyConfiguration`):
+Write structured logs directly from anywhere in your app, plug in custom `IDevToolsLogSource` implementations (for example, Serilog, NLog, OpenTelemetry, or `ILogger`), or open a specific view programmatically:
+
+```csharp
+using OpenDevTools.Avalonia;
+
+// Emit a structured log entry linked to a control (safe from any thread).
+this.GetDevToolsLogCollector()?.Log(
+    DevToolsLogLevel.Information,
+    "Loaded document",
+    source: "App",
+    category: "Editor",
+    properties: [new KeyValuePair<string, object?>("LineCount", 128)],
+    visualSource: this);
+
+// Register a custom IDevToolsLogSource dynamically (or add to options.Console.Sources).
+using var sourceHandle = this.GetDevToolsLogCollector()?.RegisterSource(myCustomLogSource);
+
+// Open or activate DevTools directly on the Console tab.
+this.OpenDevTools(DevToolsViewKind.Console);
+```
+
+### 5. Keyboard shortcuts
+
+All global defaults can be customized via `DevToolsOptions.HotKeys` (`HotKeyConfiguration`):
 
 | Action | Default Shortcut |
 | --- | --- |
@@ -150,6 +205,16 @@ All defaults can be customized via `DevToolsOptions.HotKeys` (`HotKeyConfigurati
 | Freeze Value Frames | `Alt+S` |
 | Resume Value Frames | `Alt+D` |
 | Screenshot Selected Control | `F8` |
+
+In-window shortcuts & interactions:
+
+| Action | Shortcut |
+| --- | --- |
+| Pause Live Refresh (Task Manager–style) | Hold `Ctrl` |
+| Open Find Bar (Console) | `Ctrl+F` |
+| Clear Logs (Console) | `Ctrl+L` |
+| Solo Level Filter (Console) | `Alt+Click` level pill |
+| Close Find Bar / Clear Timeline Selection or Zoom | `Esc` |
 
 ## ❤️ Acknowledgements
 
