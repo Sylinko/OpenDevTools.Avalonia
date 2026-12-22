@@ -13,6 +13,7 @@ public sealed class ConsoleOptions
 
     /// <summary>
     /// Gets or sets the default maximum number of log records retained per severity level.
+    /// Persisted and runtime values are clamped to <c>100</c>–<c>200,000</c> per level.
     /// Defaults to <c>10,000</c> per level.
     /// </summary>
     public int MaxLogCount { get; set; } = 10_000;
@@ -54,7 +55,19 @@ public sealed class ConsoleOptions
     public bool GroupConsecutiveDuplicates { get; set; } = true;
 
     /// <summary>
+    /// Gets or sets the default glob capture filter applied before formatting in the built-in Avalonia logger
+    /// source and before buffering for all sources when no persisted user preference exists. Rules may be separated
+    /// by newlines, commas, or semicolons; prefix a rule with <c>-</c> or <c>!</c> to exclude it and use <c>#</c>
+    /// for full-line or inline comments (e.g. <c>-Avalonia/Visual</c>). Wildcards <c>*</c> and <c>?</c> match
+    /// case-insensitively against <c>Source/Category</c>, <c>Source</c>, and <c>Category</c>. If any include rule
+    /// is present, only entries matching an include rule (and no exclude rule) are captured.
+    /// Defaults to <see cref="string.Empty"/> (capture all enabled sources).
+    /// </summary>
+    public string CaptureFilter { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets the collection of additional custom log sources to register when DevTools attaches.
+    /// Any <see langword="null"/> entries are ignored.
     /// </summary>
     public IList<IDevToolsLogSource> Sources { get; } = [];
 }

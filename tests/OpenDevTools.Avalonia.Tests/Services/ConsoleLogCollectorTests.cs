@@ -287,6 +287,36 @@ public class ConsoleLogCollectorTests
     }
 
     [Test]
+    public void Write_IgnoresRecordsWhenShouldCaptureIsFalse()
+    {
+        var opts = new ConsoleOptions
+        {
+            CaptureOnAttach = false,
+            CaptureAvaloniaLogger = false,
+            CaptureSystemTrace = false,
+            CaptureStandardOutput = false,
+            CaptureUnobservedTaskExceptions = false,
+        };
+        using var settings = CreateInMemorySettings(opts);
+        using var collector = new ConsoleLogCollectorService(settings, opts);
+
+        collector.Log(DevToolsLogLevel.Information, "dropped-while-closed");
+        Assert.Multiple(() =>
+        {
+            Assert.That(collector.ShouldCapture, Is.False);
+            Assert.That(collector.Count, Is.EqualTo(0));
+        });
+
+        collector.SetDevToolsWindowOpen(true);
+        collector.Log(DevToolsLogLevel.Information, "captured-while-open");
+        Assert.Multiple(() =>
+        {
+            Assert.That(collector.ShouldCapture, Is.True);
+            Assert.That(collector.Count, Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public void Write_IsThreadSafeUnderConcurrentIngestion()
     {
         var opts = new ConsoleOptions
@@ -838,6 +868,80 @@ public class ConsoleLogCollectorTests
                 Assert.That(pausedProbe.ToStringCallCount, Is.EqualTo(0));
                 Assert.That(records[0].Properties?[0].Key, Is.EqualTo("Target"));
                 Assert.That(records[0].Properties?[0].Value, Is.EqualTo("rendered-once"));
+            });
+        }
+        finally
+        {
+            source.Stop();
+            Logger.Sink = previousSink;
+        }
+    }
+
+    [Test]
+    public void ConsoleCaptureFilter_ShortCircuitsAvaloniaIsEnabled_AndSkipsCollectorFormatting()
+    {
+        var consoleOptions = new ConsoleOptions
+        {
+            CaptureAvaloniaLogger = false,
+            CaptureSystemTrace = false,
+            CaptureStandardOutput = false,
+            CaptureUnobservedTaskExceptions = false,
+            CaptureFilter = "-Avalonia/Visual, -App/Noisy",
+        };
+        using var settings = new DevToolsSettingsService(
+            new DevToolsOptions
+            {
+                PersistSettings = false,
+                Console = consoleOptions,
+            });
+        using var collector = new ConsoleLogCollectorService(settings, consoleOptions);
+
+        var previousSink = Logger.Sink;
+        using var source = new AvaloniaLoggerLogSource(
+            DevToolsLogLevel.Verbose,
+            OpenDevTools.Avalonia.Common.CaptureFilter.Parse(settings.ConsoleCaptureFilter));
+        try
+        {
+            Logger.Sink = null;
+            source.Start(collector);
+
+            var visualEnabledBefore = Logger.Sink?.IsEnabled(LogEventLevel.Verbose, "Visual");
+            var bindingEnabledBefore = Logger.Sink?.IsEnabled(LogEventLevel.Verbose, "Binding");
+
+            var noisyProbe = new CountingToStringObject("noisy");
+            collector.Log(
+                DevToolsLogLevel.Information,
+                "filtered-out",
+                source: "App",
+                category: "Noisy",
+                properties: [new KeyValuePair<string, object?>("probe", noisyProbe)]);
+
+            var allowedProbe = new CountingToStringObject("allowed");
+            collector.Log(
+                DevToolsLogLevel.Information,
+                "allowed",
+                source: "App",
+                category: "Keep",
+                properties: [new KeyValuePair<string, object?>("probe", allowedProbe)]);
+
+            settings.ConsoleCaptureFilter = "-Avalonia/Binding";
+            source.CaptureFilter = OpenDevTools.Avalonia.Common.CaptureFilter.Parse(settings.ConsoleCaptureFilter);
+            var visualEnabledAfter = Logger.Sink?.IsEnabled(LogEventLevel.Verbose, "Visual");
+            var bindingEnabledAfter = Logger.Sink?.IsEnabled(LogEventLevel.Verbose, "Binding");
+
+            var records = new List<DevToolsLogRecord>();
+            collector.CopySnapshot(records, out _);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(visualEnabledBefore, Is.False);
+                Assert.That(bindingEnabledBefore, Is.True);
+                Assert.That(visualEnabledAfter, Is.True);
+                Assert.That(bindingEnabledAfter, Is.False);
+                Assert.That(noisyProbe.ToStringCallCount, Is.EqualTo(0));
+                Assert.That(allowedProbe.ToStringCallCount, Is.EqualTo(1));
+                Assert.That(records, Has.Count.EqualTo(1));
+                Assert.That(records[0].Message, Is.EqualTo("allowed"));
             });
         }
         finally

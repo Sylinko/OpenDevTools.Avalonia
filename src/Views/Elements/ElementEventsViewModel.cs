@@ -71,7 +71,6 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
             () => openInGlobalEventsAction?.Invoke(_target),
             () => openInGlobalEventsAction is not null);
         CopyFilteredForAiCommand = new RelayCommand(CopyFilteredForAi, () => Events.Count > 0);
-        ClearAllEventsCommand = new RelayCommand(() => _session.EventRecorder.Clear());
         ToggleAutoScrollCommand = new RelayCommand(() => IsAutoScrollEnabled = !IsAutoScrollEnabled);
 
         _session.EventRecorder.RecordingChanged += OnRecordingChanged;
@@ -137,8 +136,8 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         private set => SetProperty(ref field, value);
     } = string.Empty;
 
-    public string EmptyHintText => _session.EventRecorder.Mode == EventRecorderMode.Off ?
-        "Event recorder is Off. Enable Smart or All mode in the Events tab or Settings to record events." :
+    public string EmptyHintText => !_session.EventRecorder.IsEnabled ?
+        "Event capture is disabled. Enable capture in the Events toolbar or Settings to record events." :
         Scope switch
         {
             EventTargetScope.SourceOnly => "No events originated directly on this element yet.",
@@ -151,8 +150,6 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
     public RelayCommand OpenInGlobalEventsCommand { get; }
 
     public RelayCommand CopyFilteredForAiCommand { get; }
-
-    public ICommand ClearAllEventsCommand { get; }
 
     public RelayCommand ToggleAutoScrollCommand { get; }
 

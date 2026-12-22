@@ -1,177 +1,148 @@
 <UserControl
   x:Class="OpenDevTools.Avalonia.Views.Events.EventsView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
-  xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:root="using:OpenDevTools.Avalonia"
-  xmlns:timeline="using:OpenDevTools.Avalonia.Controls.Timeline" x:Name="Self"
-  x:DataType="events:EventsViewModel">
+  xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:timeline="using:OpenDevTools.Avalonia.Controls.Timeline"
+  x:Name="Self" x:DataType="events:EventsViewModel">
 
   <Grid RowDefinitions="Auto,Auto,*">
     <!--  Row 0: 32px Toolbar  -->
     <Border
       Classes="dev-pane-header" Grid.Row="0"
       Height="32" Padding="4,0,8,0">
-      <DockPanel LastChildFill="True">
+      <Grid ColumnSpacing="5">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition
+            Width="2*" MinWidth="120"
+            MaxWidth="276"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
         <StackPanel
-          DockPanel.Dock="Right" VerticalAlignment="Center"
-          Orientation="Horizontal" Spacing="6">
-          <TextBlock
-            Classes="muted" VerticalAlignment="Center"
-            controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="11"
-            Text="{Binding TelemetrySummaryText}"
-            TextTrimming="CharacterEllipsis"/>
+          Grid.Column="0" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="2">
           <Button
-            Classes="dev-small-btn"
-            Command="{Binding CopyFilteredForAiCommand}"
-            ToolTip.Tip="Copy filtered events as neutral Markdown for AI or notes">
-            <StackPanel
-              Orientation="Horizontal" Spacing="4">
-              <controls:DevIcon
-                Kind="{Binding CopyFeedback.IconKind}"
-                Size="12"/>
-              <TextBlock
-                VerticalAlignment="Center"
-                Text="{Binding CopyFeedback.Label}"/>
-            </StackPanel>
+            Classes="dev-icon-btn dev-record-btn" Width="24"
+            Height="24"
+            Classes.recording="{Binding IsActivelyRecording}"
+            Command="{Binding TogglePauseCommand}"
+            ToolTip.Tip="{Binding PauseToolTip}"/>
+
+          <Button
+            Classes="dev-icon-btn" Width="24"
+            Height="24"
+            Command="{Binding ClearCommand}"
+            ToolTip.Tip="Clear recorded events">
+            <controls:DevIcon
+              Kind="Trash" Size="13"/>
           </Button>
+
+          <ToggleButton
+            Classes="dev-icon-btn" Width="24"
+            Height="24"
+            Command="{Binding ToggleAutoScrollCommand}"
+            IsChecked="{Binding IsAutoScrollEnabled, Mode=OneWay}"
+            ToolTip.Tip="{Binding AutoScrollToolTip}">
+            <controls:DevIcon
+              Kind="ArrowBarToDown" Size="13"/>
+          </ToggleButton>
         </StackPanel>
 
-        <StackPanel
-          DockPanel.Dock="Left" VerticalAlignment="Center"
-          Orientation="Horizontal" Spacing="5">
-          <StackPanel
-            Orientation="Horizontal" Spacing="2">
-            <Button
-              Classes="dev-icon-btn dev-record-btn" Width="24"
-              Height="24"
-              Classes.recording="{Binding IsActivelyRecording}"
-              Command="{Binding TogglePauseCommand}"
-              ToolTip.Tip="{Binding PauseToolTip}">
-              <Panel
-                Width="14" Height="14">
-                <Ellipse
-                  Classes="record-ring" Width="14"
-                  Height="14" StrokeThickness="1.6"/>
-                <Border
-                  Classes="record-stop" Width="5.5"
-                  Height="5.5" HorizontalAlignment="Center"
-                  VerticalAlignment="Center" CornerRadius="1.5"
-                  IsVisible="{Binding IsActivelyRecording}"/>
-                <Ellipse
-                  Classes="record-dot" Width="6"
-                  Height="6" HorizontalAlignment="Center"
-                  VerticalAlignment="Center"
-                  IsVisible="{Binding !IsActivelyRecording}"/>
-              </Panel>
-            </Button>
-
-            <Button
-              Classes="dev-icon-btn" Width="24"
-              Height="24"
-              Command="{Binding ClearCommand}"
-              ToolTip.Tip="Clear recorded events">
-              <controls:DevIcon
-                Kind="Trash" Size="13"/>
-            </Button>
-
-            <ToggleButton
-              Classes="dev-icon-btn" Width="24"
-              Height="24"
-              Command="{Binding ToggleAutoScrollCommand}"
-              IsChecked="{Binding IsAutoScrollEnabled, Mode=OneWay}"
-              ToolTip.Tip="{Binding AutoScrollToolTip}">
-              <controls:DevIcon
-                Kind="ArrowBarToDown" Size="13"/>
-            </ToggleButton>
-          </StackPanel>
-
-          <controls:SegmentedControl SelectedOption="{Binding RecorderMode, Mode=TwoWay}">
-            <controls:SegmentedControlItem
-              ToolTip.Tip="Always-on recording with high-frequency coalescing"
-              Value="{x:Static root:EventRecorderMode.Smart}">
-              <TextBlock Text="Smart"/>
-            </controls:SegmentedControlItem>
-            <controls:SegmentedControlItem
-              ToolTip.Tip="Record every routed event without coalescing"
-              Value="{x:Static root:EventRecorderMode.All}">
-              <TextBlock Text="All"/>
-            </controls:SegmentedControlItem>
-            <controls:SegmentedControlItem
-              ToolTip.Tip="Disable recording and unsubscribe from all events"
-              Value="{x:Static root:EventRecorderMode.Off}">
-              <TextBlock Text="Off"/>
-            </controls:SegmentedControlItem>
-          </controls:SegmentedControl>
-
+        <Grid
+          Grid.Column="1" VerticalAlignment="Center"
+          ColumnDefinitions="*,Auto" ColumnSpacing="3">
           <controls:FilterTextBox
-            Width="245" PlaceholderText="Filter events, source, payload..."
+            Grid.Column="0" MinWidth="90"
+            HorizontalAlignment="Stretch" PlaceholderText="Filter events, source, payload..."
             Text="{Binding Filter.FilterText, Mode=TwoWay}"
             UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
             UseRegexFilter="{Binding Filter.UseRegex}"
             UseWholeWordFilter="{Binding Filter.UseWholeWord}"/>
 
           <Button
-            Classes="dev-icon-btn" Width="24"
-            Height="24"
+            Classes="dev-icon-btn" Grid.Column="1"
+            Width="24" Height="24"
             Classes.active="{Binding HasActiveFilterOptions}"
             ToolTip.Tip="Category and condition filters">
             <controls:DevIcon
               Kind="Sliders" Size="14"/>
             <Button.Flyout>
-              <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                <MenuItem
-                  Header="Input"
-                  IsChecked="{Binding ShowInput, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <MenuItem
-                  Header="Focus"
-                  IsChecked="{Binding ShowFocus, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <MenuItem
-                  Header="Control"
-                  IsChecked="{Binding ShowControl, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <MenuItem
-                  Header="Layout"
-                  IsChecked="{Binding ShowLayout, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <MenuItem
-                  Header="Lifecycle"
-                  IsChecked="{Binding ShowLifecycle, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <MenuItem
-                  Header="Other"
-                  IsChecked="{Binding ShowOther, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <Separator/>
-                <MenuItem
-                  Header="Handled only"
-                  IsChecked="{Binding HandledOnly, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <MenuItem
-                  Header="Unhandled only"
-                  IsChecked="{Binding UnhandledOnly, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <MenuItem
-                  Header="Slow only (≥ 2 ms)"
-                  IsChecked="{Binding SlowOnly, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <MenuItem
-                  Header="Hide coalesced high-frequency"
-                  IsChecked="{Binding HideCoalescedHighFrequency, Mode=TwoWay}"
-                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
-                <Separator/>
-                <MenuItem
-                  Command="{Binding ResetFiltersCommand}"
-                  Header="Reset filters">
-                  <MenuItem.Icon>
-                    <controls:DevIcon
-                      Kind="Reset" Size="12"/>
-                  </MenuItem.Icon>
-                </MenuItem>
-              </MenuFlyout>
+              <Flyout Placement="BottomEdgeAlignedLeft">
+                <StackPanel
+                  Width="270" Spacing="8">
+                  <TextBlock
+                    Classes="dev-label" Text="Categories"/>
+                  <UniformGrid Columns="2">
+                    <CheckBox
+                      Content="Input"
+                      IsChecked="{Binding ShowInput, Mode=TwoWay}"/>
+                    <CheckBox
+                      Content="Focus"
+                      IsChecked="{Binding ShowFocus, Mode=TwoWay}"/>
+                    <CheckBox
+                      Content="Control"
+                      IsChecked="{Binding ShowControl, Mode=TwoWay}"/>
+                    <CheckBox
+                      Content="Layout"
+                      IsChecked="{Binding ShowLayout, Mode=TwoWay}"/>
+                    <CheckBox
+                      Content="Lifecycle"
+                      IsChecked="{Binding ShowLifecycle, Mode=TwoWay}"/>
+                    <CheckBox
+                      Content="Other"
+                      IsChecked="{Binding ShowOther, Mode=TwoWay}"/>
+                  </UniformGrid>
+                  <Border
+                    Height="1"
+                    Background="{DynamicResource DevBorderBrush}"/>
+                  <TextBlock
+                    Classes="dev-label" Text="Conditions"/>
+                  <StackPanel Spacing="4">
+                    <CheckBox
+                      Content="Handled only"
+                      IsChecked="{Binding HandledOnly, Mode=TwoWay}"/>
+                    <CheckBox
+                      Content="Unhandled only"
+                      IsChecked="{Binding UnhandledOnly, Mode=TwoWay}"/>
+                    <CheckBox
+                      Content="Slow only (≥ 2 ms)"
+                      IsChecked="{Binding SlowOnly, Mode=TwoWay}"/>
+                    <CheckBox
+                      Content="Hide coalesced high-frequency"
+                      IsChecked="{Binding HideCoalescedHighFrequency, Mode=TwoWay}"/>
+                  </StackPanel>
+                  <Border
+                    Height="1"
+                    Background="{DynamicResource DevBorderBrush}"/>
+                  <TextBlock
+                    Classes="dev-label" Text="Capture"/>
+                  <StackPanel Spacing="3">
+                    <TextBlock
+                      Classes="muted" FontSize="11"
+                      Text="Capture filter (one per line; -/! exclude, # comment)"/>
+                    <TextBox
+                      Classes="dev-multiline-input" Height="72"
+                      PlaceholderText="# One rule per line&#10;-InputElement.PointerMoved&#10;-InputElement.PointerWheelChanged"
+                      Text="{Binding CaptureFilter, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                  </StackPanel>
+                  <CheckBox
+                    Content="Group consecutive high-frequency events"
+                    IsChecked="{Binding GroupDuplicates, Mode=TwoWay}"/>
+                  <Button
+                    Classes="dev-small-btn" HorizontalAlignment="Right"
+                    Command="{Binding ResetFiltersCommand}"
+                    Content="Reset Filters"/>
+                </StackPanel>
+              </Flyout>
             </Button.Flyout>
           </Button>
+        </Grid>
 
+        <StackPanel
+          Grid.Column="2" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="5">
           <!--  Dismissible Pinned Target Chip  -->
           <Border
             Padding="5,1,2,1" VerticalAlignment="Center"
@@ -265,8 +236,31 @@
           </Border>
         </StackPanel>
 
-        <Panel/>
-      </DockPanel>
+        <StackPanel
+          Grid.Column="4" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="6">
+          <TextBlock
+            Classes="muted" MaxWidth="220"
+            VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+            FontSize="11"
+            Text="{Binding TelemetrySummaryText}"
+            TextTrimming="CharacterEllipsis"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding CopyFilteredForAiCommand}"
+            ToolTip.Tip="Copy filtered events as neutral Markdown for AI or notes">
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                Kind="{Binding CopyFeedback.IconKind}"
+                Size="12"/>
+              <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding CopyFeedback.Label}"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
     </Border>
 
     <!--  Row 1: Reusable Multi-Lane Interactive Timeline Strip  -->
@@ -517,6 +511,7 @@
             x:Name="EventsList" Classes="dev-event-list"
             controls:ListBoxAssist.AlternateRows="True"
             controls:ListBoxAssist.AutoScroll="{Binding IsAutoScrollEnabled, Mode=TwoWay}"
+            AutoScrollToSelectedItem="False"
             ItemsSource="{Binding FilteredEvents}"
             SelectedItem="{Binding SelectedEvent, Mode=TwoWay}">
             <ListBox.ContextFlyout>
@@ -544,6 +539,14 @@
                 <MenuItem
                   Command="{Binding FilterByRowSourceCommand}"
                   Header="Filter by Source"/>
+                <MenuItem
+                  Command="{Binding IgnoreRowEventAtSourceCommand}"
+                  Header="Ignore Event at Source">
+                  <MenuItem.Icon>
+                    <controls:DevIcon
+                      Kind="Ban" Size="12"/>
+                  </MenuItem.Icon>
+                </MenuItem>
                 <Separator/>
                 <MenuItem
                   Command="{Binding CopyRowForAiCommand}"

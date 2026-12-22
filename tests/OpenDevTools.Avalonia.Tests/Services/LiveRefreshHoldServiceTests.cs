@@ -21,14 +21,14 @@ namespace OpenDevTools.Avalonia.Tests.Services;
 [TestFixture]
 public class LiveRefreshHoldServiceTests
 {
-    private static void WithSession(EventRecorderMode recorderMode, Action<DevToolsSession> action)
+    private static void WithSession(bool recorderEnabled, Action<DevToolsSession> action)
     {
         AvaloniaTestFixture.RunWithSession(
             action,
             new DevToolsOptions
             {
                 PersistSettings = false,
-                EventRecorder = new EventRecorderOptions { InitialMode = recorderMode },
+                EventRecorder = new EventRecorderOptions { Enabled = recorderEnabled },
             });
     }
 
@@ -37,100 +37,110 @@ public class LiveRefreshHoldServiceTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            WithSession(EventRecorderMode.Off, session =>
-            {
-                var window = new DevToolsWindow(session)
+            WithSession(
+                recorderEnabled: false,
+                session =>
                 {
-                    Width = 800,
-                    Height = 600,
-                };
-                window.Show();
-                try
-                {
-                    window.UpdateLayout();
+                    var window = new DevToolsWindow(session)
+                    {
+                        Width = 800,
+                        Height = 600,
+                    };
+                    window.Show();
+                    try
+                    {
+                        window.UpdateLayout();
+                        Assert.That(session.RefreshHold.IsHeld, Is.False);
+
+                        // Pure LeftCtrl press holds refresh.
+                        window.RaiseEvent(
+                            new KeyEventArgs
+                            {
+                                RoutedEvent = InputElement.KeyDownEvent,
+                                Key = Key.LeftCtrl,
+                                KeyModifiers = KeyModifiers.None,
+                            });
+                        Assert.That(session.RefreshHold.IsHeld, Is.True);
+
+                        // LeftCtrl release ends hold.
+                        window.RaiseEvent(
+                            new KeyEventArgs
+                            {
+                                RoutedEvent = InputElement.KeyUpEvent,
+                                Key = Key.LeftCtrl,
+                                KeyModifiers = KeyModifiers.None,
+                            });
+                        Assert.That(session.RefreshHold.IsHeld, Is.False);
+
+                        // Adding Shift while holding Ctrl immediately releases hold.
+                        window.RaiseEvent(
+                            new KeyEventArgs
+                            {
+                                RoutedEvent = InputElement.KeyDownEvent,
+                                Key = Key.RightCtrl,
+                                KeyModifiers = KeyModifiers.None,
+                            });
+                        Assert.That(session.RefreshHold.IsHeld, Is.True);
+
+                        window.RaiseEvent(
+                            new KeyEventArgs
+                            {
+                                RoutedEvent = InputElement.KeyDownEvent,
+                                Key = Key.LeftShift,
+                                KeyModifiers = KeyModifiers.Control,
+                            });
+                        Assert.That(session.RefreshHold.IsHeld, Is.False);
+
+                        // Pressing Ctrl while Shift is already held does not engage hold.
+                        window.RaiseEvent(
+                            new KeyEventArgs
+                            {
+                                RoutedEvent = InputElement.KeyDownEvent,
+                                Key = Key.LeftCtrl,
+                                KeyModifiers = KeyModifiers.Shift,
+                            });
+                        Assert.That(session.RefreshHold.IsHeld, Is.False);
+
+                        // Self-healing guard releases hold on pointer movement without Ctrl modifier.
+                        window.RaiseEvent(
+                            new KeyEventArgs
+                            {
+                                RoutedEvent = InputElement.KeyDownEvent,
+                                Key = Key.LeftCtrl,
+                                KeyModifiers = KeyModifiers.None,
+                            });
+                        Assert.That(session.RefreshHold.IsHeld, Is.True);
+
+                        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+                        window.RaiseEvent(
+                            new PointerEventArgs(
+                                InputElement.PointerMovedEvent,
+                                window,
+                                pointer,
+                                window,
+                                new Point(10, 10),
+                                timestamp: 1,
+                                PointerPointProperties.None,
+                                KeyModifiers.None));
+                        Assert.That(session.RefreshHold.IsHeld, Is.False);
+
+                        // Closing the window always releases hold.
+                        window.RaiseEvent(
+                            new KeyEventArgs
+                            {
+                                RoutedEvent = InputElement.KeyDownEvent,
+                                Key = Key.LeftCtrl,
+                                KeyModifiers = KeyModifiers.None,
+                            });
+                        Assert.That(session.RefreshHold.IsHeld, Is.True);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+
                     Assert.That(session.RefreshHold.IsHeld, Is.False);
-
-                    // Pure LeftCtrl press holds refresh.
-                    window.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.LeftCtrl,
-                        KeyModifiers = KeyModifiers.None,
-                    });
-                    Assert.That(session.RefreshHold.IsHeld, Is.True);
-
-                    // LeftCtrl release ends hold.
-                    window.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyUpEvent,
-                        Key = Key.LeftCtrl,
-                        KeyModifiers = KeyModifiers.None,
-                    });
-                    Assert.That(session.RefreshHold.IsHeld, Is.False);
-
-                    // Adding Shift while holding Ctrl immediately releases hold.
-                    window.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.RightCtrl,
-                        KeyModifiers = KeyModifiers.None,
-                    });
-                    Assert.That(session.RefreshHold.IsHeld, Is.True);
-
-                    window.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.LeftShift,
-                        KeyModifiers = KeyModifiers.Control,
-                    });
-                    Assert.That(session.RefreshHold.IsHeld, Is.False);
-
-                    // Pressing Ctrl while Shift is already held does not engage hold.
-                    window.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.LeftCtrl,
-                        KeyModifiers = KeyModifiers.Shift,
-                    });
-                    Assert.That(session.RefreshHold.IsHeld, Is.False);
-
-                    // Self-healing guard releases hold on pointer movement without Ctrl modifier.
-                    window.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.LeftCtrl,
-                        KeyModifiers = KeyModifiers.None,
-                    });
-                    Assert.That(session.RefreshHold.IsHeld, Is.True);
-
-                    var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
-                    window.RaiseEvent(new PointerEventArgs(
-                        InputElement.PointerMovedEvent,
-                        window,
-                        pointer,
-                        window,
-                        new Point(10, 10),
-                        timestamp: 1,
-                        PointerPointProperties.None,
-                        KeyModifiers.None));
-                    Assert.That(session.RefreshHold.IsHeld, Is.False);
-
-                    // Closing the window always releases hold.
-                    window.RaiseEvent(new KeyEventArgs
-                    {
-                        RoutedEvent = InputElement.KeyDownEvent,
-                        Key = Key.LeftCtrl,
-                        KeyModifiers = KeyModifiers.None,
-                    });
-                    Assert.That(session.RefreshHold.IsHeld, Is.True);
-                }
-                finally
-                {
-                    window.Close();
-                }
-
-                Assert.That(session.RefreshHold.IsHeld, Is.False);
-            });
+                });
         });
     }
 
@@ -139,64 +149,67 @@ public class LiveRefreshHoldServiceTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            WithSession(EventRecorderMode.Smart, session =>
-            {
-                var button = new Button { Name = "TargetButton" };
-                var hostWindow = new Window { Content = button, Width = 300, Height = 200 };
-                hostWindow.Show();
-                try
+            WithSession(
+                recorderEnabled: true,
+                session =>
                 {
-                    hostWindow.UpdateLayout();
-                    session.EventRecorder.SetDevToolsWindowOpen(true);
-                    session.EventRecorder.SyncRegisteredEvents();
-                    session.EventRecorder.Clear();
-
-                    using var eventsVm = new EventsViewModel(session, () => null, _ => { })
+                    var button = new Button { Name = "TargetButton" };
+                    var hostWindow = new Window { Content = button, Width = 300, Height = 200 };
+                    hostWindow.Show();
+                    try
                     {
-                        IsViewActive = true,
-                    };
-                    using var elementEventsVm = new ElementEventsViewModel(button, session, () => null, _ => { }, null);
+                        hostWindow.UpdateLayout();
+                        session.EventRecorder.SetDevToolsWindowOpen(true);
+                        session.EventRecorder.SyncRegisteredEvents();
+                        session.EventRecorder.Clear();
 
-                    eventsVm.RefreshNow();
-                    elementEventsVm.RefreshNow();
-                    var initialGlobalCount = eventsVm.FilteredEvents.Count;
-                    var initialElementCount = elementEventsVm.Events.Count;
-                    var initialRecorderCount = session.EventRecorder.Count;
+                        using var eventsVm = new EventsViewModel(session, () => null, _ => { })
+                        {
+                            IsViewActive = true,
+                        };
+                        using var elementEventsVm = new ElementEventsViewModel(button, session, () => null, _ => { }, null);
 
-                    session.RefreshHold.SetHeld(true);
+                        eventsVm.RefreshNow();
+                        elementEventsVm.RefreshNow();
+                        var initialGlobalCount = eventsVm.FilteredEvents.Count;
+                        var initialElementCount = elementEventsVm.Events.Count;
+                        var initialRecorderCount = session.EventRecorder.Count;
 
-                    var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
-                    button.RaiseEvent(new PointerPressedEventArgs(
-                        button,
-                        pointer,
-                        hostWindow,
-                        new Point(10, 10),
-                        timestamp: 10,
-                        new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
-                        KeyModifiers.None));
-                    Dispatcher.UIThread.RunJobs();
+                        session.RefreshHold.SetHeld(true);
 
-                    Assert.Multiple(() =>
+                        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+                        button.RaiseEvent(
+                            new PointerPressedEventArgs(
+                                button,
+                                pointer,
+                                hostWindow,
+                                new Point(10, 10),
+                                timestamp: 10,
+                                new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+                                KeyModifiers.None));
+                        Dispatcher.UIThread.RunJobs();
+
+                        Assert.Multiple(() =>
+                        {
+                            Assert.That(session.EventRecorder.Count, Is.GreaterThan(initialRecorderCount));
+                            Assert.That(eventsVm.FilteredEvents.Count, Is.EqualTo(initialGlobalCount));
+                            Assert.That(elementEventsVm.Events.Count, Is.EqualTo(initialElementCount));
+                        });
+
+                        session.RefreshHold.SetHeld(false);
+                        Dispatcher.UIThread.RunJobs();
+
+                        Assert.Multiple(() =>
+                        {
+                            Assert.That(eventsVm.FilteredEvents.Count, Is.GreaterThan(initialGlobalCount));
+                            Assert.That(elementEventsVm.Events.Count, Is.GreaterThan(initialElementCount));
+                        });
+                    }
+                    finally
                     {
-                        Assert.That(session.EventRecorder.Count, Is.GreaterThan(initialRecorderCount));
-                        Assert.That(eventsVm.FilteredEvents.Count, Is.EqualTo(initialGlobalCount));
-                        Assert.That(elementEventsVm.Events.Count, Is.EqualTo(initialElementCount));
-                    });
-
-                    session.RefreshHold.SetHeld(false);
-                    Dispatcher.UIThread.RunJobs();
-
-                    Assert.Multiple(() =>
-                    {
-                        Assert.That(eventsVm.FilteredEvents.Count, Is.GreaterThan(initialGlobalCount));
-                        Assert.That(elementEventsVm.Events.Count, Is.GreaterThan(initialElementCount));
-                    });
-                }
-                finally
-                {
-                    hostWindow.Close();
-                }
-            });
+                        hostWindow.Close();
+                    }
+                });
         });
     }
 

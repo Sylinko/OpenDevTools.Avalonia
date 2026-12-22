@@ -26,23 +26,31 @@ public class EventFlightRecorderTests
             "TestDirect",
             RoutingStrategies.Direct);
 
+    private static readonly RoutedEvent<RoutedEventArgs> TestFilteredEvent =
+        RoutedEvent.Register<EventFlightRecorderTests, RoutedEventArgs>(
+            "TestFiltered",
+            RoutingStrategies.Direct);
+
     private static DevToolsSettingsService CreateMemorySettings(
-        EventRecorderMode mode = EventRecorderMode.Smart,
+        bool enabled = true,
         int maxCount = 10_000,
         int maxMemoryMb = 16,
-        bool captureHighFrequency = true)
+        bool groupDuplicates = true,
+        string captureFilter = "")
     {
-        return new DevToolsSettingsService(new DevToolsOptions
-        {
-            PersistSettings = false,
-            EventRecorder = new EventRecorderOptions
+        return new DevToolsSettingsService(
+            new DevToolsOptions
             {
-                InitialMode = mode,
-                MaxEventCount = maxCount,
-                MaxMemoryMegabytes = maxMemoryMb,
-                CaptureHighFrequencyInSmartMode = captureHighFrequency,
-            },
-        });
+                PersistSettings = false,
+                EventRecorder = new EventRecorderOptions
+                {
+                    Enabled = enabled,
+                    MaxEventCount = maxCount,
+                    MaxMemoryMegabytes = maxMemoryMb,
+                    GroupDuplicates = groupDuplicates,
+                    CaptureFilter = captureFilter,
+                },
+            });
     }
 
     [Test]
@@ -50,7 +58,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.All);
+            using var settings = CreateMemorySettings(groupDuplicates: false);
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
 
             var leaf = new Border { Name = "Leaf" };
@@ -107,7 +115,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.All);
+            using var settings = CreateMemorySettings(groupDuplicates: false);
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
 
             var label = new TextBlock { Name = "Caption", Text = "Click me" };
@@ -141,7 +149,10 @@ public class EventFlightRecorderTests
 
                 Assert.That(entry.IsHandled, Is.True);
                 Assert.That(entry.Source?.Matches(label), Is.True);
-                Assert.That(entry.HandledBy?.Matches(button), Is.True, $"Expected Button to handle event, actual: {entry.HandledBy?.LastKnownDescription}");
+                Assert.That(
+                    entry.HandledBy?.Matches(button),
+                    Is.True,
+                    $"Expected Button to handle event, actual: {entry.HandledBy?.LastKnownDescription}");
                 Assert.That(entry.HandledBy?.Matches(label), Is.False);
                 Assert.That(entry.Hops.Count(h => h.DidHandle), Is.EqualTo(1));
             }
@@ -157,7 +168,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.All);
+            using var settings = CreateMemorySettings(groupDuplicates: false);
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
 
             // Bubble instance handler on inner Border.
@@ -206,7 +217,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.All);
+            using var settings = CreateMemorySettings(groupDuplicates: false);
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
 
             var target = new Border { Name = "SlowTarget" };
@@ -215,14 +226,16 @@ public class EventFlightRecorderTests
             try
             {
                 var waitTicks = StopwatchHelper.TimeSpanToTicks(TimeSpan.FromMilliseconds(3));
-                target.AddHandler(TestDirectEvent, (_, _) =>
-                {
-                    var start = Stopwatch.GetTimestamp();
-                    while (Stopwatch.GetTimestamp() - start < waitTicks)
+                target.AddHandler(
+                    TestDirectEvent,
+                    (_, _) =>
                     {
-                        // Busy-wait briefly so hop duration is deterministically measurable.
-                    }
-                });
+                        var start = Stopwatch.GetTimestamp();
+                        while (Stopwatch.GetTimestamp() - start < waitTicks)
+                        {
+                            // Busy-wait briefly so hop duration is deterministically measurable.
+                        }
+                    });
 
                 target.RaiseEvent(new RoutedEventArgs(TestDirectEvent));
 
@@ -243,7 +256,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.Smart);
+            using var settings = CreateMemorySettings();
             using var recorder = new EventFlightRecorderService(
                 settings,
                 new EventRecorderOptions { HighFrequencyCoalesceWindow = TimeSpan.FromSeconds(5) });
@@ -265,42 +278,45 @@ public class EventFlightRecorderTests
 
                 void RaiseMove(double x, double y)
                 {
-                    surface.RaiseEvent(new PointerEventArgs(
-                        InputElement.PointerMovedEvent,
-                        surface,
-                        pointer,
-                        window,
-                        new Point(x, y),
-                        timestamp: 1,
-                        PointerPointProperties.None,
-                        KeyModifiers.None));
+                    surface.RaiseEvent(
+                        new PointerEventArgs(
+                            InputElement.PointerMovedEvent,
+                            surface,
+                            pointer,
+                            window,
+                            new Point(x, y),
+                            timestamp: 1,
+                            PointerPointProperties.None,
+                            KeyModifiers.None));
                 }
 
                 void RaiseWheel(double dx, double dy)
                 {
-                    surface.RaiseEvent(new PointerWheelEventArgs(
-                        surface,
-                        pointer,
-                        window,
-                        new Point(10, 10),
-                        timestamp: 1,
-                        PointerPointProperties.None,
-                        KeyModifiers.None,
-                        new Vector(dx, dy)));
+                    surface.RaiseEvent(
+                        new PointerWheelEventArgs(
+                            surface,
+                            pointer,
+                            window,
+                            new Point(10, 10),
+                            timestamp: 1,
+                            PointerPointProperties.None,
+                            KeyModifiers.None,
+                            new Vector(dx, dy)));
                 }
 
                 RaiseMove(1, 2);
                 RaiseMove(5, 6);
                 RaiseMove(20, 30);
 
-                surface.RaiseEvent(new PointerPressedEventArgs(
-                    surface,
-                    pointer,
-                    window,
-                    new Point(20, 30),
-                    timestamp: 2,
-                    new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
-                    KeyModifiers.None));
+                surface.RaiseEvent(
+                    new PointerPressedEventArgs(
+                        surface,
+                        pointer,
+                        window,
+                        new Point(20, 30),
+                        timestamp: 2,
+                        new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed),
+                        KeyModifiers.None));
 
                 RaiseMove(25, 35);
                 RaiseMove(40, 50);
@@ -323,7 +339,7 @@ public class EventFlightRecorderTests
                 Assert.That(smartEntries[3].PayloadSummary, Does.Not.Contain("×2"));
 
                 recorder.Clear();
-                settings.EventRecorderMode = EventRecorderMode.All;
+                settings.EventRecorderGroupDuplicates = false;
                 RaiseMove(10, 10);
                 RaiseMove(11, 11);
 
@@ -340,11 +356,15 @@ public class EventFlightRecorderTests
     }
 
     [Test]
-    public void SmartMode_RespectsCaptureHighFrequencyFalse()
+    public void CaptureFilter_SkipsSubscribingExcludedEvents_AndUpdatesLive()
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.Smart, captureHighFrequency: false);
+            // Ensure static fields are initialized before EventFlightRecorderService snapshots RoutedEventRegistry.
+            _ = TestDirectEvent;
+            _ = TestFilteredEvent;
+
+            using var settings = CreateMemorySettings(captureFilter: "-TestFiltered, -InputElement.PointerMoved");
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
 
             var surface = new Border { Name = "Surface" };
@@ -352,22 +372,72 @@ public class EventFlightRecorderTests
             window.Show();
             try
             {
+                Assert.That(TestFilteredEvent.HasRaisedSubscriptions, Is.False);
+                Assert.That(TestDirectEvent.HasRaisedSubscriptions, Is.True);
+
                 recorder.Clear();
                 var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
-                surface.RaiseEvent(new PointerEventArgs(
-                    InputElement.PointerMovedEvent,
-                    surface,
-                    pointer,
-                    window,
-                    new Point(10, 10),
-                    timestamp: 1,
-                    PointerPointProperties.None,
-                    KeyModifiers.None));
+                surface.RaiseEvent(
+                    new PointerEventArgs(
+                        InputElement.PointerMovedEvent,
+                        surface,
+                        pointer,
+                        window,
+                        new Point(10, 10),
+                        timestamp: 1,
+                        PointerPointProperties.None,
+                        KeyModifiers.None));
+                surface.RaiseEvent(new RoutedEventArgs(TestFilteredEvent));
                 surface.RaiseEvent(new RoutedEventArgs(TestDirectEvent));
 
                 var entries = recorder.GetSnapshot();
                 Assert.That(entries.Count, Is.EqualTo(1));
                 Assert.That(entries[0].RoutedEvent, Is.SameAs(TestDirectEvent));
+
+                // Clearing the capture filter subscribes previously excluded events live.
+                settings.EventRecorderCaptureFilter = string.Empty;
+                Assert.That(TestFilteredEvent.HasRaisedSubscriptions, Is.True);
+                surface.RaiseEvent(new RoutedEventArgs(TestFilteredEvent));
+                Assert.That(recorder.GetSnapshot().Last().RoutedEvent, Is.SameAs(TestFilteredEvent));
+
+                // Re-adding the exclude rule unsubscribes it live.
+                settings.EventRecorderCaptureFilter = "-EventFlightRecorderTests.TestFiltered";
+                Assert.That(TestFilteredEvent.HasRaisedSubscriptions, Is.False);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void LazyControlType_AutoDiscoversNewlyRegisteredRoutedEvent_OnFirstHostEvent()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            using var settings = CreateMemorySettings(groupDuplicates: false);
+            using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
+
+            var lazyEvent = RoutedEvent.Register<UnseenHostControl, RoutedEventArgs>(
+                $"Lazy_{Guid.NewGuid():N}",
+                RoutingStrategies.Direct);
+            Assert.That(lazyEvent.HasRaisedSubscriptions, Is.False);
+
+            var hostControl = new UnseenHostControl { Name = "LazyHost" };
+            var window = new Window { Content = hostControl };
+            window.Show();
+            try
+            {
+                hostControl.RaiseEvent(new RoutedEventArgs(TestDirectEvent));
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs(
+                    global::Avalonia.Threading.DispatcherPriority.Background);
+
+                Assert.That(lazyEvent.HasRaisedSubscriptions, Is.True);
+
+                recorder.Clear();
+                hostControl.RaiseEvent(new RoutedEventArgs(lazyEvent));
+                Assert.That(recorder.GetSnapshot().Any(e => ReferenceEquals(e.RoutedEvent, lazyEvent)), Is.True);
             }
             finally
             {
@@ -382,7 +452,7 @@ public class EventFlightRecorderTests
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
             // Count-based eviction.
-            using (var countSettings = CreateMemorySettings(EventRecorderMode.All, maxCount: 100, maxMemoryMb: 0))
+            using (var countSettings = CreateMemorySettings(groupDuplicates: false, maxCount: 100, maxMemoryMb: 0))
             using (var countRecorder = new EventFlightRecorderService(countSettings, new EventRecorderOptions()))
             {
                 var target = new Border();
@@ -408,7 +478,7 @@ public class EventFlightRecorderTests
             }
 
             // Memory-based soft cap eviction using a deep chain so each event estimates ~4+ KB.
-            using (var memSettings = CreateMemorySettings(EventRecorderMode.All, maxCount: 1000, maxMemoryMb: 1))
+            using (var memSettings = CreateMemorySettings(groupDuplicates: false, maxCount: 1000, maxMemoryMb: 1))
             using (var memRecorder = new EventFlightRecorderService(memSettings, new EventRecorderOptions()))
             {
                 var root = new Border();
@@ -443,11 +513,11 @@ public class EventFlightRecorderTests
     }
 
     [Test]
-    public void OffMode_AndRecordOnAttachFalse_UnsubscribeUntilActive()
+    public void DisabledPaused_AndRecordOnAttachFalse_UnsubscribeUntilActive()
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.Off);
+            using var settings = CreateMemorySettings(enabled: false);
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions { RecordOnAttach = false });
 
             var target = new Border();
@@ -455,7 +525,6 @@ public class EventFlightRecorderTests
             window.Show();
             try
             {
-                Assert.That(recorder.ShouldSubscribe, Is.False);
                 Assert.That(recorder.IsActivelyRecording, Is.False);
                 Assert.That(recorder.SubscribedEventCount, Is.EqualTo(0));
 
@@ -463,26 +532,40 @@ public class EventFlightRecorderTests
                 Assert.That(recorder.Count, Is.EqualTo(0));
 
                 // Still inactive while window is closed and RecordOnAttach is false.
-                settings.EventRecorderMode = EventRecorderMode.Smart;
-                Assert.That(recorder.ShouldSubscribe, Is.False);
+                settings.EventRecorderEnabled = true;
+                Assert.That(recorder.IsActivelyRecording, Is.False);
                 Assert.That(recorder.SubscribedEventCount, Is.EqualTo(0));
                 target.RaiseEvent(new RoutedEventArgs(TestDirectEvent));
                 Assert.That(recorder.Count, Is.EqualTo(0));
 
                 // Opening DevTools activates subscriptions.
                 recorder.SetDevToolsWindowOpen(true);
-                Assert.That(recorder.ShouldSubscribe, Is.True);
                 Assert.That(recorder.IsActivelyRecording, Is.True);
                 Assert.That(recorder.SubscribedEventCount, Is.GreaterThan(0));
                 target.RaiseEvent(new RoutedEventArgs(TestDirectEvent));
                 Assert.That(recorder.Count, Is.EqualTo(1));
 
-                // Closing DevTools unsubscribes again.
-                recorder.SetDevToolsWindowOpen(false);
-                Assert.That(recorder.ShouldSubscribe, Is.False);
+                // Pausing truly unsubscribes all routed events so HasRaisedSubscriptions drops to false.
+                recorder.IsPaused = true;
+                Assert.That(recorder.IsActivelyRecording, Is.False);
                 Assert.That(recorder.SubscribedEventCount, Is.EqualTo(0));
+                Assert.That(TestDirectEvent.HasRaisedSubscriptions, Is.False);
                 target.RaiseEvent(new RoutedEventArgs(TestDirectEvent));
                 Assert.That(recorder.Count, Is.EqualTo(1));
+
+                // Resuming resubscribes routed events.
+                recorder.IsPaused = false;
+                Assert.That(recorder.IsActivelyRecording, Is.True);
+                Assert.That(recorder.SubscribedEventCount, Is.GreaterThan(0));
+                target.RaiseEvent(new RoutedEventArgs(TestDirectEvent));
+                Assert.That(recorder.Count, Is.EqualTo(2));
+
+                // Closing DevTools unsubscribes again.
+                recorder.SetDevToolsWindowOpen(false);
+                Assert.That(recorder.IsActivelyRecording, Is.False);
+                Assert.That(recorder.SubscribedEventCount, Is.EqualTo(0));
+                target.RaiseEvent(new RoutedEventArgs(TestDirectEvent));
+                Assert.That(recorder.Count, Is.EqualTo(2));
             }
             finally
             {
@@ -510,15 +593,18 @@ public class EventFlightRecorderTests
                 // prior to initial subscription (avoids beforefieldinit lazy initialization when this test runs first).
                 _ = TestDirectEvent;
 
-                using var session = new DevToolsSession(app, new DevToolsOptions
-                {
-                    PersistSettings = false,
-                    EventRecorder = new EventRecorderOptions
+                using var session = new DevToolsSession(
+                    app,
+                    new DevToolsOptions
                     {
-                        InitialMode = EventRecorderMode.All,
-                        RecordOnAttach = true,
-                    },
-                });
+                        PersistSettings = false,
+                        EventRecorder = new EventRecorderOptions
+                        {
+                            Enabled = true,
+                            GroupDuplicates = false,
+                            RecordOnAttach = true,
+                        },
+                    });
 
                 var hostTarget = new Border { Name = "HostTarget" };
                 var hostWindow = new Window { Content = hostTarget };
@@ -571,15 +657,18 @@ public class EventFlightRecorderTests
             var originalClock = AvaloniaInternals.GetGlobalClock();
             try
             {
-                using var session = new DevToolsSession(app, new DevToolsOptions
-                {
-                    PersistSettings = false,
-                    EventRecorder = new EventRecorderOptions
+                using var session = new DevToolsSession(
+                    app,
+                    new DevToolsOptions
                     {
-                        InitialMode = EventRecorderMode.All,
-                        RecordOnAttach = true,
-                    },
-                });
+                        PersistSettings = false,
+                        EventRecorder = new EventRecorderOptions
+                        {
+                            Enabled = true,
+                            GroupDuplicates = false,
+                            RecordOnAttach = true,
+                        },
+                    });
 
                 var listBox = new ListBox
                 {
@@ -625,7 +714,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.All);
+            using var settings = CreateMemorySettings(groupDuplicates: false);
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
 
             var hostControl = new Border { Name = "HostCard" };
@@ -688,7 +777,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.All);
+            using var settings = CreateMemorySettings(groupDuplicates: false);
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
 
             var child = new Border { Name = "Child" };
@@ -721,7 +810,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.All);
+            using var settings = CreateMemorySettings(groupDuplicates: false);
             using var recorder = new EventFlightRecorderService(settings, new EventRecorderOptions());
 
             var child = new Border { Name = "ActionItem" };
@@ -765,7 +854,7 @@ public class EventFlightRecorderTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            using var settings = CreateMemorySettings(EventRecorderMode.Smart);
+            using var settings = CreateMemorySettings();
             using var recorder = new EventFlightRecorderService(
                 settings,
                 new EventRecorderOptions
@@ -781,33 +870,36 @@ public class EventFlightRecorderTests
             {
                 var moveIndex = 0;
                 var slowTicks = StopwatchHelper.TimeSpanToTicks(TimeSpan.FromMilliseconds(4));
-                surface.AddHandler(InputElement.PointerMovedEvent, (_, _) =>
-                {
-                    moveIndex++;
-                    if (moveIndex == 2)
+                surface.AddHandler(
+                    InputElement.PointerMovedEvent,
+                    (_, _) =>
                     {
-                        var start = Stopwatch.GetTimestamp();
-                        while (Stopwatch.GetTimestamp() - start < slowTicks)
+                        moveIndex++;
+                        if (moveIndex == 2)
                         {
-                            // Make the second occurrence the slowest sample in the burst.
+                            var start = Stopwatch.GetTimestamp();
+                            while (Stopwatch.GetTimestamp() - start < slowTicks)
+                            {
+                                // Make the second occurrence the slowest sample in the burst.
+                            }
                         }
-                    }
-                });
+                    });
 
                 recorder.Clear();
                 var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
 
                 void RaiseMove(double x, double y)
                 {
-                    surface.RaiseEvent(new PointerEventArgs(
-                        InputElement.PointerMovedEvent,
-                        surface,
-                        pointer,
-                        window,
-                        new Point(x, y),
-                        timestamp: (ulong)moveIndex,
-                        PointerPointProperties.None,
-                        KeyModifiers.None));
+                    surface.RaiseEvent(
+                        new PointerEventArgs(
+                            InputElement.PointerMovedEvent,
+                            surface,
+                            pointer,
+                            window,
+                            new Point(x, y),
+                            timestamp: (ulong)moveIndex,
+                            PointerPointProperties.None,
+                            KeyModifiers.None));
                 }
 
                 // Burst 1: fast -> slow (4ms) -> fast, separated by idle gap still well inside 120ms max span.
@@ -1056,6 +1148,8 @@ public class EventFlightRecorderTests
             throw new InvalidOperationException("Boom");
         }
     }
+
+    private sealed class UnseenHostControl : Border;
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (TrackedElementRef Ref, WeakReference Weak) CreateEphemeralTrackedRef()

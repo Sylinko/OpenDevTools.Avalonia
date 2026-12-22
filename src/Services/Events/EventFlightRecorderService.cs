@@ -12,8 +12,8 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
     private readonly EventRecorderOptions _options;
     private readonly DevToolsRootRegistry? _rootRegistry;
     private readonly Lock _syncLock = new();
-    private readonly HashSet<RoutedEvent> _subscribedEvents = [];
-    private readonly List<IDisposable> _eventSubscriptions = [];
+    private readonly HashSet<Type> _seenSourceTypes = [];
+    private readonly Dictionary<RoutedEvent, (IDisposable Raised, IDisposable RouteFinished)> _eventSubscriptions = [];
     private readonly List<InFlightEvent> _inFlight = [];
 
     private RecordedEventEntry?[] _ring;
@@ -24,9 +24,14 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
     private long _totalRecordedCount;
     private long _droppedCount;
     private long _lastPruneTicks;
-    private bool _isDevToolsWindowOpen;
-    private bool _isDisposed;
-    private bool _isSubscribed;
+    private volatile bool _isEnabled;
+    private volatile bool _groupDuplicates;
+    private int _maxMemoryMegabytes;
+    private volatile bool _isPaused;
+    private volatile bool _isDisposed;
+    private volatile bool _isDevToolsWindowOpen;
+    private volatile CaptureFilter _captureFilter;
+    private int _deferredSyncScheduled;
     private RoutedEventArgs? _lastIgnoredArgs;
 
     public EventFlightRecorderService(
@@ -39,7 +44,11 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
         _rootRegistry = rootRegistry;
 
         SessionStartStopwatchTicks = Stopwatch.GetTimestamp();
+        _isEnabled = _settings.EventRecorderEnabled;
+        _groupDuplicates = _settings.EventRecorderGroupDuplicates;
+        _maxMemoryMegabytes = _settings.EventRecorderMaxMemoryMegabytes;
         _ring = new RecordedEventEntry?[Math.Max(1, _settings.EventRecorderMaxCount)];
+        _captureFilter = CaptureFilter.Parse(_settings.EventRecorderCaptureFilter);
 
         _settings.PropertyChanged += OnSettingsPropertyChanged;
         if (_rootRegistry is not null)
@@ -52,30 +61,38 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     public long SessionStartStopwatchTicks { get; }
 
-    public EventRecorderMode Mode
+    public bool IsEnabled
     {
-        get => _settings.EventRecorderMode;
-        set => _settings.EventRecorderMode = value;
+        get => _isEnabled;
+        set => _settings.EventRecorderEnabled = value;
     }
 
     public bool IsPaused
     {
-        get;
+        get => _isPaused;
         set
         {
-            if (SetProperty(ref field, value))
+            var changed = false;
+            lock (_syncLock)
             {
+                if (_isPaused != value)
+                {
+                    _isPaused = value;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                UpdateSubscriptionState();
+                RaisePropertyChanged();
                 RaisePropertyChanged(nameof(IsActivelyRecording));
                 RecordingChanged?.Invoke(EventRecorderChangeKind.StateChanged, null);
             }
         }
     }
 
-    public bool IsDevToolsWindowOpen => _isDevToolsWindowOpen;
-
-    public bool ShouldSubscribe => !_isDisposed && Mode != EventRecorderMode.Off && (_options.RecordOnAttach || _isDevToolsWindowOpen);
-
-    public bool IsActivelyRecording => ShouldSubscribe && !IsPaused;
+    public bool IsActivelyRecording => !_isDisposed && _isEnabled && !_isPaused && (_options.RecordOnAttach || _isDevToolsWindowOpen);
 
     public int Count
     {
@@ -127,22 +144,12 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
         {
             lock (_syncLock)
             {
-                return _subscribedEvents.Count;
+                return _eventSubscriptions.Count;
             }
         }
     }
 
     public event Action<EventRecorderChangeKind, RecordedEventEntry?>? RecordingChanged;
-
-    public void Pause()
-    {
-        IsPaused = true;
-    }
-
-    public void Resume()
-    {
-        IsPaused = false;
-    }
 
     public void SetDevToolsWindowOpen(bool isOpen)
     {
@@ -153,8 +160,6 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
         _isDevToolsWindowOpen = isOpen;
         UpdateSubscriptionState();
-        RaisePropertyChanged(nameof(IsDevToolsWindowOpen));
-        RaisePropertyChanged(nameof(ShouldSubscribe));
         RaisePropertyChanged(nameof(IsActivelyRecording));
         RecordingChanged?.Invoke(EventRecorderChangeKind.StateChanged, null);
     }
@@ -178,25 +183,68 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     public void SyncRegisteredEvents()
     {
-        if (!ShouldSubscribe)
+        if (!IsActivelyRecording)
         {
             return;
         }
 
-        RoutedEvent[] snapshot;
-        try
+        if (!Dispatcher.UIThread.CheckAccess())
         {
-            snapshot = RoutedEventRegistry.Instance.GetAllRegistered().ToArray();
+            ScheduleDeferredSync();
+            return;
         }
-        catch (InvalidOperationException)
+
+        if (!TrySnapshotRegisteredEvents(out var snapshot))
         {
-            try
-            {
-                snapshot = RoutedEventRegistry.Instance.GetAllRegistered().ToArray();
-            }
-            catch (InvalidOperationException)
+            ScheduleDeferredSync();
+            return;
+        }
+
+        var filter = _captureFilter;
+        List<IDisposable>? toDispose = null;
+        lock (_syncLock)
+        {
+            if (!IsActivelyRecording)
             {
                 return;
+            }
+
+            List<RoutedEvent>? toRemove = null;
+            foreach (var pair in _eventSubscriptions)
+            {
+                if (!IsEventAllowed(filter, pair.Key))
+                {
+                    toRemove ??= [];
+                    toRemove.Add(pair.Key);
+                }
+            }
+
+            if (toRemove is not null)
+            {
+                toDispose = new List<IDisposable>(toRemove.Count * 2);
+                foreach (var evt in toRemove)
+                {
+                    var subs = _eventSubscriptions[evt];
+                    toDispose.Add(subs.Raised);
+                    toDispose.Add(subs.RouteFinished);
+                    _eventSubscriptions.Remove(evt);
+                }
+            }
+
+            for (var i = _inFlight.Count - 1; i >= 0; i--)
+            {
+                if (!IsEventAllowed(filter, _inFlight[i].RoutedEvent))
+                {
+                    _inFlight.RemoveAt(i);
+                }
+            }
+        }
+
+        if (toDispose is not null)
+        {
+            foreach (var sub in toDispose)
+            {
+                sub.Dispose();
             }
         }
 
@@ -208,22 +256,40 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     public void EnsureEventSubscribed(RoutedEvent routedEvent)
     {
-        if (!ShouldSubscribe)
+        if (!IsActivelyRecording || !IsEventAllowed(_captureFilter, routedEvent))
         {
             return;
         }
 
         lock (_syncLock)
         {
-            if (!_isSubscribed || !_subscribedEvents.Add(routedEvent))
+            if (!IsActivelyRecording ||
+                !IsEventAllowed(_captureFilter, routedEvent) ||
+                _eventSubscriptions.ContainsKey(routedEvent))
             {
                 return;
             }
+        }
 
-            var raisedSub = routedEvent.Raised.Subscribe(args => OnEventRaised(routedEvent, args.Item1, args.Item2));
-            var finishedSub = routedEvent.RouteFinished.Subscribe(e => OnRouteFinished(routedEvent, e));
-            _eventSubscriptions.Add(raisedSub);
-            _eventSubscriptions.Add(finishedSub);
+        var raisedSub = routedEvent.Raised.Subscribe(args => OnEventRaised(routedEvent, args.Item1, args.Item2));
+        var finishedSub = routedEvent.RouteFinished.Subscribe(e => OnRouteFinished(routedEvent, e));
+
+        var committed = false;
+        lock (_syncLock)
+        {
+            if (IsActivelyRecording &&
+                IsEventAllowed(_captureFilter, routedEvent) &&
+                !_eventSubscriptions.ContainsKey(routedEvent))
+            {
+                _eventSubscriptions[routedEvent] = (raisedSub, finishedSub);
+                committed = true;
+            }
+        }
+
+        if (!committed)
+        {
+            raisedSub.Dispose();
+            finishedSub.Dispose();
         }
     }
 
@@ -279,12 +345,17 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        if (_isDisposed)
+        lock (_syncLock)
         {
-            return;
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _isDisposed = true;
+            _seenSourceTypes.Clear();
         }
 
-        _isDisposed = true;
         _settings.PropertyChanged -= OnSettingsPropertyChanged;
         if (_rootRegistry is not null)
         {
@@ -296,13 +367,26 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderMode))
+        if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderEnabled))
         {
+            _isEnabled = _settings.EventRecorderEnabled;
             UpdateSubscriptionState();
-            RaisePropertyChanged(nameof(Mode));
-            RaisePropertyChanged(nameof(ShouldSubscribe));
+            RaisePropertyChanged(nameof(IsEnabled));
             RaisePropertyChanged(nameof(IsActivelyRecording));
             RecordingChanged?.Invoke(EventRecorderChangeKind.StateChanged, null);
+        }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderCaptureFilter))
+        {
+            var nextFilter = CaptureFilter.Parse(_settings.EventRecorderCaptureFilter);
+            if (!nextFilter.RulesEqual(_captureFilter))
+            {
+                _captureFilter = nextFilter;
+                UpdateSubscriptionState();
+            }
+        }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderGroupDuplicates))
+        {
+            _groupDuplicates = _settings.EventRecorderGroupDuplicates;
         }
         else if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderMaxCount))
         {
@@ -315,6 +399,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
         }
         else if (e.PropertyName == nameof(DevToolsSettingsService.EventRecorderMaxMemoryMegabytes))
         {
+            Volatile.Write(ref _maxMemoryMegabytes, _settings.EventRecorderMaxMemoryMegabytes);
             bool evicted;
             lock (_syncLock)
             {
@@ -338,13 +423,8 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     private void UpdateSubscriptionState()
     {
-        if (ShouldSubscribe)
+        if (IsActivelyRecording)
         {
-            lock (_syncLock)
-            {
-                _isSubscribed = true;
-            }
-
             SyncRegisteredEvents();
         }
         else
@@ -355,21 +435,84 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     private void UnsubscribeAllEvents()
     {
-        List<IDisposable> toDispose;
+        List<IDisposable>? toDispose = null;
         lock (_syncLock)
         {
-            _isSubscribed = false;
-            _subscribedEvents.Clear();
             _inFlight.Clear();
             _lastIgnoredArgs = null;
-            toDispose = [.. _eventSubscriptions];
-            _eventSubscriptions.Clear();
+            if (_eventSubscriptions.Count > 0)
+            {
+                toDispose = new List<IDisposable>(_eventSubscriptions.Count * 2);
+                foreach (var pair in _eventSubscriptions)
+                {
+                    toDispose.Add(pair.Value.Raised);
+                    toDispose.Add(pair.Value.RouteFinished);
+                }
+
+                _eventSubscriptions.Clear();
+            }
         }
 
-        foreach (var dispose in toDispose)
+        if (toDispose is not null)
         {
-            dispose.Dispose();
+            foreach (var dispose in toDispose)
+            {
+                dispose.Dispose();
+            }
         }
+    }
+
+    private void ScheduleDeferredSync()
+    {
+        if (_isDisposed || Interlocked.Exchange(ref _deferredSyncScheduled, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    Volatile.Write(ref _deferredSyncScheduled, 0);
+                    if (IsActivelyRecording)
+                    {
+                        SyncRegisteredEvents();
+                    }
+                },
+                DispatcherPriority.Background);
+        }
+        catch
+        {
+            Volatile.Write(ref _deferredSyncScheduled, 0);
+        }
+    }
+
+    private static bool IsEventAllowed(CaptureFilter filter, RoutedEvent routedEvent) =>
+        filter.IsAllowedPair(routedEvent.OwnerType.Name, '.', routedEvent.Name);
+
+    private static bool TrySnapshotRegisteredEvents(out RoutedEvent[] snapshot)
+    {
+        // Avalonia's RoutedEventRegistry stores registered events in an unsynchronized
+        // Dictionary<Type, List<RoutedEvent>>, so concurrent control static constructors
+        // on background threads can invalidate enumeration or bucket reads during resize.
+        // Retry up to 3 times before deferring back to the UI dispatcher queue.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                snapshot = RoutedEventRegistry.Instance.GetAllRegistered().ToArray();
+                return true;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IndexOutOfRangeException or NullReferenceException or
+                                           KeyNotFoundException or ArgumentException)
+            {
+                // Retry on the next attempt before deferring to the UI dispatcher queue.
+            }
+        }
+
+        snapshot = [];
+        return false;
     }
 
     private void OnEventRaised(RoutedEvent routedEvent, object sender, RoutedEventArgs e)
@@ -382,10 +525,11 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
         var nowTicks = Stopwatch.GetTimestamp();
         object? sourceToExtract = null;
         var needCreate = false;
+        var scheduleDeferredSync = false;
 
         lock (_syncLock)
         {
-            if (!_isSubscribed || !IsActivelyRecording || ReferenceEquals(e, _lastIgnoredArgs))
+            if (!IsActivelyRecording || ReferenceEquals(e, _lastIgnoredArgs))
             {
                 return;
             }
@@ -399,17 +543,20 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
                     return;
                 }
 
-                if (Mode == EventRecorderMode.Smart &&
-                    !_settings.EventRecorderCaptureHighFrequency &&
-                    EventClassification.IsHighFrequency(routedEvent))
+                // Auto-discover routed events registered lazily when new host control types appear.
+                if (_seenSourceTypes.Add(sourceObj.GetType()))
                 {
-                    _lastIgnoredArgs = e;
-                    return;
+                    scheduleDeferredSync = true;
                 }
 
                 needCreate = true;
                 sourceToExtract = sourceObj;
             }
+        }
+
+        if (scheduleDeferredSync)
+        {
+            ScheduleDeferredSync();
         }
 
         // Format event payload strictly outside _syncLock to prevent re-entrancy deadlocks
@@ -418,7 +565,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
         lock (_syncLock)
         {
-            if (!_isSubscribed || !IsActivelyRecording || ReferenceEquals(e, _lastIgnoredArgs))
+            if (!IsActivelyRecording || ReferenceEquals(e, _lastIgnoredArgs))
             {
                 return;
             }
@@ -502,6 +649,11 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     private void OnRouteFinished(RoutedEvent routedEvent, RoutedEventArgs e)
     {
+        if (!IsActivelyRecording)
+        {
+            return;
+        }
+
         var isFinalPhase =
             e.Route == RoutingStrategies.Direct ||
             e.Route == RoutingStrategies.Bubble ||
@@ -513,6 +665,11 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
         lock (_syncLock)
         {
+            if (!IsActivelyRecording)
+            {
+                return;
+            }
+
             if (ReferenceEquals(e, _lastIgnoredArgs))
             {
                 if (isFinalPhase)
@@ -598,7 +755,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
         out RecordedEventEntry? coalescedEntry)
     {
         coalescedEntry = null;
-        if (Mode != EventRecorderMode.Smart ||
+        if (!_groupDuplicates ||
             !EventClassification.IsHighFrequency(active.RoutedEvent) ||
             _count == 0 ||
             active.HandledBy is not null ||
@@ -656,7 +813,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
 
     private void EnforceMemoryLimitLocked()
     {
-        var maxMegabytes = _settings.EventRecorderMaxMemoryMegabytes;
+        var maxMegabytes = Volatile.Read(ref _maxMemoryMegabytes);
         if (maxMegabytes <= 0)
         {
             return;

@@ -220,10 +220,11 @@ public class DevToolsSettingsServiceTests
             SettingsProfile = "EventRecorderProfile",
             EventRecorder = new EventRecorderOptions
             {
-                InitialMode = EventRecorderMode.All,
+                Enabled = false,
                 MaxEventCount = 25_000,
                 MaxMemoryMegabytes = 32,
-                CaptureHighFrequencyInSmartMode = false,
+                GroupDuplicates = false,
+                CaptureFilter = "-PointerMoved",
             },
         };
 
@@ -231,17 +232,19 @@ public class DevToolsSettingsServiceTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(first.EventRecorderMode, Is.EqualTo(EventRecorderMode.All));
+                Assert.That(first.EventRecorderEnabled, Is.False);
                 Assert.That(first.EventRecorderMaxCount, Is.EqualTo(25_000));
                 Assert.That(first.EventRecorderMaxMemoryMegabytes, Is.EqualTo(32));
-                Assert.That(first.EventRecorderCaptureHighFrequency, Is.False);
+                Assert.That(first.EventRecorderGroupDuplicates, Is.False);
+                Assert.That(first.EventRecorderCaptureFilter, Is.EqualTo("-PointerMoved"));
                 Assert.That(first.TimelineWheelMode, Is.EqualTo(TimelineWheelMode.Zoom));
             });
 
-            first.EventRecorderMode = EventRecorderMode.Off;
+            first.EventRecorderEnabled = true;
             first.EventRecorderMaxCount = 2_000;
             first.EventRecorderMaxMemoryMegabytes = 0;
-            first.EventRecorderCaptureHighFrequency = true;
+            first.EventRecorderGroupDuplicates = true;
+            first.EventRecorderCaptureFilter = "-InputElement.Pointer*";
             first.TimelineWheelMode = TimelineWheelMode.Pan;
             first.SaveNow();
         }
@@ -253,29 +256,32 @@ public class DevToolsSettingsServiceTests
                        SettingsProfile = "EventRecorderProfile",
                        EventRecorder = new EventRecorderOptions
                        {
-                           InitialMode = EventRecorderMode.Smart,
+                           Enabled = false,
                            MaxEventCount = 10_000,
                            MaxMemoryMegabytes = 16,
-                           CaptureHighFrequencyInSmartMode = false,
+                           GroupDuplicates = false,
+                           CaptureFilter = "-KeyUp",
                        },
                    }))
         {
             Assert.Multiple(() =>
             {
-                Assert.That(second.EventRecorderMode, Is.EqualTo(EventRecorderMode.Off));
+                Assert.That(second.EventRecorderEnabled, Is.True);
                 Assert.That(second.EventRecorderMaxCount, Is.EqualTo(2_000));
                 Assert.That(second.EventRecorderMaxMemoryMegabytes, Is.EqualTo(0));
-                Assert.That(second.EventRecorderCaptureHighFrequency, Is.True);
+                Assert.That(second.EventRecorderGroupDuplicates, Is.True);
+                Assert.That(second.EventRecorderCaptureFilter, Is.EqualTo("-InputElement.Pointer*"));
                 Assert.That(second.TimelineWheelMode, Is.EqualTo(TimelineWheelMode.Pan));
             });
 
             second.ResetToDefaults();
             Assert.Multiple(() =>
             {
-                Assert.That(second.EventRecorderMode, Is.EqualTo(EventRecorderMode.Smart));
+                Assert.That(second.EventRecorderEnabled, Is.False);
                 Assert.That(second.EventRecorderMaxCount, Is.EqualTo(10_000));
                 Assert.That(second.EventRecorderMaxMemoryMegabytes, Is.EqualTo(16));
-                Assert.That(second.EventRecorderCaptureHighFrequency, Is.False);
+                Assert.That(second.EventRecorderGroupDuplicates, Is.False);
+                Assert.That(second.EventRecorderCaptureFilter, Is.EqualTo("-KeyUp"));
                 Assert.That(second.TimelineWheelMode, Is.EqualTo(TimelineWheelMode.Zoom));
             });
         }
@@ -297,6 +303,7 @@ public class DevToolsSettingsServiceTests
                 CaptureStandardOutput = true,
                 CaptureUnobservedTaskExceptions = false,
                 GroupConsecutiveDuplicates = false,
+                CaptureFilter = "-Avalonia/Visual",
             },
         };
 
@@ -311,6 +318,7 @@ public class DevToolsSettingsServiceTests
                 Assert.That(first.ConsoleCaptureStandardOutput, Is.True);
                 Assert.That(first.ConsoleCaptureUnobservedTaskExceptions, Is.False);
                 Assert.That(first.ConsoleGroupDuplicates, Is.False);
+                Assert.That(first.ConsoleCaptureFilter, Is.EqualTo("-Avalonia/Visual"));
             });
 
             first.ConsoleMaxLogCount = 10; // Clamped to min.
@@ -322,6 +330,7 @@ public class DevToolsSettingsServiceTests
             first.ConsoleCaptureStandardOutput = false;
             first.ConsoleCaptureUnobservedTaskExceptions = true;
             first.ConsoleGroupDuplicates = true;
+            first.ConsoleCaptureFilter = "-Binding";
             first.SaveNow();
         }
 
@@ -339,6 +348,7 @@ public class DevToolsSettingsServiceTests
                            CaptureStandardOutput = true,
                            CaptureUnobservedTaskExceptions = false,
                            GroupConsecutiveDuplicates = false,
+                           CaptureFilter = "-Trace",
                        },
                    }))
         {
@@ -351,6 +361,7 @@ public class DevToolsSettingsServiceTests
                 Assert.That(second.ConsoleCaptureStandardOutput, Is.False);
                 Assert.That(second.ConsoleCaptureUnobservedTaskExceptions, Is.True);
                 Assert.That(second.ConsoleGroupDuplicates, Is.True);
+                Assert.That(second.ConsoleCaptureFilter, Is.EqualTo("-Binding"));
             });
 
             second.ResetToDefaults();
@@ -363,6 +374,7 @@ public class DevToolsSettingsServiceTests
                 Assert.That(second.ConsoleCaptureStandardOutput, Is.True);
                 Assert.That(second.ConsoleCaptureUnobservedTaskExceptions, Is.False);
                 Assert.That(second.ConsoleGroupDuplicates, Is.False);
+                Assert.That(second.ConsoleCaptureFilter, Is.EqualTo("-Trace"));
             });
         }
     }

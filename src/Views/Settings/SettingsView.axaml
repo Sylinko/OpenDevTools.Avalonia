@@ -369,24 +369,15 @@
                 Grid.Column="0" VerticalAlignment="Center"
                 Spacing="1">
                 <TextBlock
-                  FontWeight="SemiBold" Text="Recording mode"/>
+                  FontWeight="SemiBold" Text="Routed event capture"/>
                 <TextBlock
                   Classes="muted" FontSize="11"
-                  Text="Smart coalesces noisy pointer events"/>
+                  Text="Unsubscribes all events when off"/>
               </StackPanel>
-              <controls:SegmentedControl
+              <CheckBox
                 Grid.Column="1" VerticalAlignment="Center"
-                SelectedOption="{Binding EventRecorderMode, Mode=TwoWay}">
-                <controls:SegmentedControlItem
-                  Content="Smart"
-                  Value="{x:Static root:EventRecorderMode.Smart}"/>
-                <controls:SegmentedControlItem
-                  Content="All"
-                  Value="{x:Static root:EventRecorderMode.All}"/>
-                <controls:SegmentedControlItem
-                  Content="Off"
-                  Value="{x:Static root:EventRecorderMode.Off}"/>
-              </controls:SegmentedControl>
+                Content="Capture routed events"
+                IsChecked="{Binding EventRecorderEnabled, Mode=TwoWay}"/>
             </Grid>
           </Border>
 
@@ -446,6 +437,26 @@
             <Grid
               ColumnDefinitions="200,*" ColumnSpacing="12">
               <StackPanel
+                Grid.Column="0" Margin="0,4,0,0"
+                VerticalAlignment="Top" Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Capture filter"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="One glob rule per line; - or ! to exclude, # for comments" TextWrapping="Wrap"/>
+              </StackPanel>
+              <TextBox
+                Classes="dev-multiline-input" Grid.Column="1"
+                MinHeight="72" MaxHeight="140"
+                PlaceholderText="# One rule per line&#10;-InputElement.PointerMoved&#10;-InputElement.PointerWheelChanged"
+                Text="{Binding EventRecorderCaptureFilter, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
                 Grid.Column="0" VerticalAlignment="Center"
                 Spacing="1">
                 <TextBlock
@@ -456,8 +467,8 @@
               </StackPanel>
               <CheckBox
                 Grid.Column="1" VerticalAlignment="Center"
-                Content="Coalesce pointer move/hover/wheel in Smart mode"
-                IsChecked="{Binding EventRecorderCaptureHighFrequency, Mode=TwoWay}"/>
+                Content="Group consecutive high-frequency events"
+                IsChecked="{Binding EventRecorderGroupDuplicates, Mode=TwoWay}"/>
             </Grid>
           </Border>
 
@@ -549,13 +560,7 @@
                   Classes="dev-inline-combo" MinWidth="130"
                   IsEnabled="{Binding ConsoleCaptureAvaloniaLogger}"
                   ItemsSource="{Binding ConsoleAvaloniaMinLevelOptions}"
-                  SelectedItem="{Binding SelectedConsoleAvaloniaMinLevel, Mode=TwoWay}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="settings:SettingsViewModel+LogLevelOption">
-                      <TextBlock Text="{Binding DisplayName}"/>
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
+                  SelectedItem="{Binding ConsoleAvaloniaLoggerMinLevel, Mode=TwoWay}"/>
               </StackPanel>
             </Grid>
           </Border>
@@ -588,6 +593,26 @@
             </Grid>
           </Border>
 
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" Margin="0,4,0,0"
+                VerticalAlignment="Top" Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Capture filter"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="One glob rule per line; - or ! to exclude, # for comments" TextWrapping="Wrap"/>
+              </StackPanel>
+              <TextBox
+                Classes="dev-multiline-input" Grid.Column="1"
+                MinHeight="72" MaxHeight="140"
+                PlaceholderText="# One rule per line&#10;-Avalonia/Visual&#10;-Binding"
+                Text="{Binding ConsoleCaptureFilter, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+            </Grid>
+          </Border>
+
           <Border
             Classes="dev-section" BorderThickness="0">
             <Grid
@@ -601,13 +626,10 @@
                   Classes="muted" FontSize="11"
                   Text="Duplicate entry coalescing"/>
               </StackPanel>
-              <StackPanel
+              <CheckBox
                 Grid.Column="1" VerticalAlignment="Center"
-                Spacing="6">
-                <CheckBox
-                  Content="Group consecutive identical log entries"
-                  IsChecked="{Binding ConsoleGroupDuplicates, Mode=TwoWay}"/>
-              </StackPanel>
+                Content="Group consecutive identical log entries"
+                IsChecked="{Binding ConsoleGroupDuplicates, Mode=TwoWay}"/>
             </Grid>
           </Border>
         </StackPanel>

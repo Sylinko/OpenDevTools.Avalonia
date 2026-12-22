@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Controls.Timeline;
@@ -98,9 +99,9 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
         TogglePauseCommand = new RelayCommand(() =>
         {
-            if (RecorderMode == EventRecorderMode.Off)
+            if (!IsRecorderEnabled)
             {
-                RecorderMode = EventRecorderMode.Smart;
+                IsRecorderEnabled = true;
                 IsPaused = false;
             }
             else
@@ -121,6 +122,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         LocateRowHandlerCommand = new RelayCommand(LocateRowHandler, () => SelectedEvent?.Entry.HandledBy?.IsAlive == true);
         FilterByRowEventCommand = new RelayCommand(FilterByRowEvent, () => SelectedEvent is not null);
         FilterByRowSourceCommand = new RelayCommand(FilterByRowSource, () => SelectedEvent?.Entry.Source is not null);
+        IgnoreRowEventAtSourceCommand = new RelayCommand(IgnoreRowEventAtSource, () => SelectedEvent is not null);
         CopyRowForAiCommand = new RelayCommand(CopyRowForAi, () => SelectedEvent is not null);
         ToggleSortCommand = new RelayCommand<EventsSortColumn>(ToggleSort);
         ResetSortCommand = new RelayCommand(ResetSort, () => !IsDefaultSort);
@@ -325,10 +327,22 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     public bool HasAnyEvents => FilteredEvents.Count > 0;
 
-    public EventRecorderMode RecorderMode
+    public bool IsRecorderEnabled
     {
-        get => _session.EventRecorder.Mode;
-        set => _session.EventRecorder.Mode = value;
+        get => _session.EventRecorder.IsEnabled;
+        set => _session.EventRecorder.IsEnabled = value;
+    }
+
+    public bool GroupDuplicates
+    {
+        get => _session.Settings.EventRecorderGroupDuplicates;
+        set => _session.Settings.EventRecorderGroupDuplicates = value;
+    }
+
+    public string CaptureFilter
+    {
+        get => _session.Settings.EventRecorderCaptureFilter;
+        set => _session.Settings.EventRecorderCaptureFilter = value;
     }
 
     public bool IsPaused
@@ -353,20 +367,18 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     public string AutoScrollToolTip => IsAutoScrollEnabled ? "Auto-scroll enabled (scroll up to pause)" : "Auto-scroll paused (click to follow tail)";
 
-    public string PauseToolTip => IsActivelyRecording ? "Stop recording"
-        : RecorderMode == EventRecorderMode.Off ? "Start recording"
+    public string PauseToolTip => IsActivelyRecording ? "Pause recording"
+        : !IsRecorderEnabled ? "Enable event capture"
         : "Resume recording";
 
-    public string EmptyStateTitle => RecorderMode == EventRecorderMode.Off ? "Event recorder is turned off"
+    public string EmptyStateTitle => !IsRecorderEnabled ? "Event capture is disabled"
         : _totalSnapshotCount == 0 ? "No routed events recorded yet"
         : "No events match current filters";
 
-    public string EmptyStateDescription => RecorderMode == EventRecorderMode.Off
-        ?
-        "Switch mode to Smart or All in the toolbar (or in Settings) to start capturing routed events." :
+    public string EmptyStateDescription => !IsRecorderEnabled ?
+        "Click the record button or enable Capture routed events in Settings to start capturing routed events." :
         _totalSnapshotCount == 0 ?
-            "Interact with the host window to capture routed events, tunnel/bubble routes, and handler attribution."
-            :
+            "Interact with the host window to capture routed events, tunnel/bubble routes, and handler attribution." :
             "Adjust category toggles, search text, target pin, or clear the timeline range selection.";
 
     public bool ShowInput
@@ -501,7 +513,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
         SlowOnly ||
         HideCoalescedHighFrequency ||
         HasTimeRange ||
-        HasPinnedTarget;
+        HasPinnedTarget ||
+        !string.IsNullOrWhiteSpace(CaptureFilter);
 
     public string TelemetrySummaryText
     {
@@ -640,6 +653,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
     public RelayCommand FilterByRowEventCommand { get; }
 
     public RelayCommand FilterByRowSourceCommand { get; }
+
+    public RelayCommand IgnoreRowEventAtSourceCommand { get; }
 
     public RelayCommand CopyRowForAiCommand { get; }
 
@@ -865,6 +880,12 @@ internal sealed class EventsViewModel : ActivatableViewModel
         }
     }
 
+    public void IgnoreEntryEventAtSource(RecordedEventEntry entry)
+    {
+        var pattern = $"{entry.RoutedEvent.OwnerType.Name}.{entry.RoutedEvent.Name}";
+        CaptureFilter = Common.CaptureFilter.AppendExclude(CaptureFilter, pattern);
+    }
+
     public void CopyEntryForAi(RecordedEventEntry entry)
     {
         if (_clipboardProvider() is not { } clipboard)
@@ -890,7 +911,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
             UnhandledOnly = false;
             SlowOnly = false;
             HideCoalescedHighFrequency = false;
-            Filter.FilterText = string.Empty;
+            Filter.ApplyState(FilterMatcherState.Default, notify: false);
+            _filterVersion++;
             SelectedTimeRange = null;
             PinnedTargetFilter = null;
             ViewportRange = null;
@@ -1421,7 +1443,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         public void Dispose() => owner.EndFilterBatch();
     }
 
-    private void SetCategoryOption(ref bool backingField, bool value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+    private void SetCategoryOption(ref bool backingField, bool value, [CallerMemberName] string? propertyName = null)
     {
         if (SetProperty(ref backingField, value, propertyName))
         {
@@ -1441,7 +1463,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         }
     }
 
-    private void SetFilterOption(ref bool backingField, bool value, [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+    private void SetFilterOption(ref bool backingField, bool value, [CallerMemberName] string? propertyName = null)
     {
         if (SetProperty(ref backingField, value, propertyName))
         {
@@ -1517,6 +1539,11 @@ internal sealed class EventsViewModel : ActivatableViewModel
     {
         SortColumn = column;
         SortDirection = direction;
+        if (!IsDefaultSort && IsAutoScrollEnabled)
+        {
+            IsAutoScrollEnabled = false;
+        }
+
         _filterVersion++;
         RaisePropertyChanged(nameof(IsDefaultSort));
         RaisePropertyChanged(nameof(IsTimeSorted));
@@ -1639,7 +1666,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         double min,
         double max,
         Action<double> persistToSettings,
-        [System.Runtime.CompilerServices.CallerMemberName] string? propertyName = null)
+        [CallerMemberName] string? propertyName = null)
     {
         var clamped = Math.Clamp(double.IsFinite(value) ? value : defaultValue, min, max);
         if (Math.Abs(backingField - clamped) < 0.01)
@@ -1661,6 +1688,15 @@ internal sealed class EventsViewModel : ActivatableViewModel
         {
             case nameof(DevToolsSettingsService.TimelineWheelMode):
                 RaisePropertyChanged(nameof(TimelineWheelMode));
+                break;
+
+            case nameof(DevToolsSettingsService.EventRecorderGroupDuplicates):
+                RaisePropertyChanged(nameof(GroupDuplicates));
+                break;
+
+            case nameof(DevToolsSettingsService.EventRecorderCaptureFilter):
+                RaisePropertyChanged(nameof(CaptureFilter));
+                RaisePropertyChanged(nameof(HasActiveFilterOptions));
                 break;
 
             case nameof(DevToolsSettingsService.EventTimeColumnWidth):
@@ -1732,19 +1768,13 @@ internal sealed class EventsViewModel : ActivatableViewModel
             return;
         }
 
-        if (kind == EventRecorderChangeKind.Coalesced && entry is not null)
+        if (kind == EventRecorderChangeKind.Coalesced && entry is not null && IsViewActive)
         {
             _coalescedSequenceIds.Add(entry.SequenceId);
         }
 
         if (kind == EventRecorderChangeKind.StateChanged)
         {
-            RaisePropertyChanged(nameof(RecorderMode));
-            RaisePropertyChanged(nameof(IsPaused));
-            RaisePropertyChanged(nameof(IsActivelyRecording));
-            RaisePropertyChanged(nameof(PauseToolTip));
-            RaisePropertyChanged(nameof(EmptyStateTitle));
-            RaisePropertyChanged(nameof(EmptyStateDescription));
             return;
         }
 
@@ -1753,7 +1783,10 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     private void OnRecorderPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not (nameof(EventFlightRecorderService.Mode) or nameof(EventFlightRecorderService.IsPaused)))
+        if (IsDisposed ||
+            e.PropertyName is not (
+                nameof(EventFlightRecorderService.IsEnabled) or
+                nameof(EventFlightRecorderService.IsPaused)))
         {
             return;
         }
@@ -1764,15 +1797,15 @@ internal sealed class EventsViewModel : ActivatableViewModel
             return;
         }
 
-        if (e.PropertyName is nameof(EventFlightRecorderService.Mode))
+        if (e.PropertyName == nameof(EventFlightRecorderService.IsEnabled))
         {
-            RaisePropertyChanged(nameof(RecorderMode));
+            RaisePropertyChanged(nameof(IsRecorderEnabled));
             RaisePropertyChanged(nameof(IsActivelyRecording));
             RaisePropertyChanged(nameof(PauseToolTip));
             RaisePropertyChanged(nameof(EmptyStateTitle));
             RaisePropertyChanged(nameof(EmptyStateDescription));
         }
-        else if (e.PropertyName is nameof(EventFlightRecorderService.IsPaused))
+        else if (e.PropertyName == nameof(EventFlightRecorderService.IsPaused))
         {
             RaisePropertyChanged(nameof(IsPaused));
             RaisePropertyChanged(nameof(IsActivelyRecording));
@@ -1799,6 +1832,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         LocateRowHandlerCommand.RaiseCanExecuteChanged();
         FilterByRowEventCommand.RaiseCanExecuteChanged();
         FilterByRowSourceCommand.RaiseCanExecuteChanged();
+        IgnoreRowEventAtSourceCommand.RaiseCanExecuteChanged();
         CopyRowForAiCommand.RaiseCanExecuteChanged();
     }
 
@@ -1831,6 +1865,14 @@ internal sealed class EventsViewModel : ActivatableViewModel
         if (SelectedEvent?.Entry.Source is { } source)
         {
             PinnedTargetFilter = source;
+        }
+    }
+
+    private void IgnoreRowEventAtSource()
+    {
+        if (SelectedEvent is { } row)
+        {
+            IgnoreEntryEventAtSource(row.Entry);
         }
     }
 

@@ -32,13 +32,15 @@ internal sealed class DevToolsSettingsData
 
     public string? CustomEditorUrlTemplate { get; set; }
 
-    public EventRecorderMode? EventRecorderMode { get; set; }
+    public bool? EventRecorderEnabled { get; set; }
 
     public int? EventRecorderMaxCount { get; set; }
 
     public int? EventRecorderMaxMemoryMegabytes { get; set; }
 
-    public bool? EventRecorderCaptureHighFrequency { get; set; }
+    public bool? EventRecorderGroupDuplicates { get; set; }
+
+    public string? EventRecorderCaptureFilter { get; set; }
 
     public TimelineWheelMode? TimelineWheelMode { get; set; }
 
@@ -65,6 +67,8 @@ internal sealed class DevToolsSettingsData
     public bool? ConsoleCaptureUnobservedTaskExceptions { get; set; }
 
     public bool? ConsoleGroupDuplicates { get; set; }
+
+    public string? ConsoleCaptureFilter { get; set; }
 
     public bool? IsAccelerateBannerDismissed { get; set; }
 }

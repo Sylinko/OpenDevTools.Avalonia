@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using Avalonia.Input.Platform;
-using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.Console;
 
@@ -9,15 +8,12 @@ namespace OpenDevTools.Avalonia.Views.Console;
 internal sealed class ConsoleSourceToggleItem(ConsoleSourceDescriptor descriptor, Action<string, bool> setEnabledAction) : ObservableObject
 {
     private bool _isEnabled = descriptor.IsEnabled;
-    private bool _isRunning = descriptor.IsRunning;
 
     public string Name { get; } = descriptor.Name;
 
     public string DisplayName { get; } = descriptor.DisplayName;
 
     public string? Description { get; } = descriptor.Description;
-
-    public bool IsBuiltIn { get; } = descriptor.IsBuiltIn;
 
     public bool IsEnabled
     {
@@ -31,16 +27,9 @@ internal sealed class ConsoleSourceToggleItem(ConsoleSourceDescriptor descriptor
         }
     }
 
-    public bool IsRunning
-    {
-        get => _isRunning;
-        set => SetProperty(ref _isRunning, value);
-    }
-
     public void SyncFrom(ConsoleSourceDescriptor descriptor)
     {
         SetProperty(ref _isEnabled, descriptor.IsEnabled, nameof(IsEnabled));
-        SetProperty(ref _isRunning, descriptor.IsRunning, nameof(IsRunning));
     }
 }
 
@@ -57,6 +46,8 @@ internal sealed class ConsoleFilterChipItem(ConsoleFilterChip chip, Action<Conso
 
 internal sealed class ConsoleViewModel : ActivatableViewModel
 {
+    private const int MaxIncrementalEvictionRuns = 256;
+
     private static readonly TimeSpan RefreshThrottleInterval = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan FilterDebounceDelay = TimeSpan.FromMilliseconds(120);
 
@@ -124,7 +115,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         CopyFilteredCommand = new RelayCommand(CopyFiltered, () => Rows.Count > 0);
         ResetFiltersCommand = new RelayCommand(ResetFilters);
         ClearChipsCommand = new RelayCommand(ClearChips, () => FilterChips.Count > 0);
-        ToggleFindBarCommand = new RelayCommand(() => IsFindBarOpen = !IsFindBarOpen);
         CloseFindCommand = new RelayCommand(() => IsFindBarOpen = false);
         FindNextCommand = new RelayCommand(() => NavigateFindMatch(+1), () => _findMatchRows.Count > 0);
         FindPreviousCommand = new RelayCommand(() => NavigateFindMatch(-1), () => _findMatchRows.Count > 0);
@@ -180,13 +170,21 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         set => _session.Settings.ConsoleGroupDuplicates = value;
     }
 
+    public string CaptureFilter
+    {
+        get => _session.Settings.ConsoleCaptureFilter;
+        set => _session.Settings.ConsoleCaptureFilter = value;
+    }
+
+    public bool HasActiveCaptureFilter => !string.IsNullOrWhiteSpace(CaptureFilter);
+
+    public bool IsAvaloniaLoggerEnabled => _session.Settings.ConsoleCaptureAvaloniaLogger;
+
     public bool IsPaused => _session.LogCollector.IsPaused;
 
     public bool IsActivelyCapturing => _session.LogCollector.IsActivelyCapturing;
 
-    public DevIconKind PauseIconKind => IsPaused ? DevIconKind.Play : DevIconKind.Pause;
-
-    public string PauseToolTip => IsPaused ? "Resume log capture" : "Pause log capture";
+    public string PauseToolTip => IsActivelyCapturing ? "Pause log capture" : "Resume log capture";
 
     public bool IsAutoScrollEnabled
     {
@@ -284,11 +282,16 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         get => _isFindBarOpen;
         set
         {
-            if (SetProperty(ref _isFindBarOpen, value) && !value)
+            if (!SetProperty(ref _isFindBarOpen, value))
+            {
+                return;
+            }
+
+            if (!value)
             {
                 ClearFindHighlights();
             }
-            else if (value)
+            else
             {
                 RecomputeFindMatches(scrollToFirst: true);
             }
@@ -341,8 +344,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
     public RelayCommand ResetFiltersCommand { get; }
 
     public RelayCommand ClearChipsCommand { get; }
-
-    public RelayCommand ToggleFindBarCommand { get; }
 
     public RelayCommand CloseFindCommand { get; }
 
@@ -441,6 +442,12 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         RaiseExpandedStateChanged();
     }
 
+    public void IgnoreAtSource(string source, string? category = null)
+    {
+        var pattern = string.IsNullOrWhiteSpace(category) ? source : $"{source}/{category}";
+        CaptureFilter = Common.CaptureFilter.AppendExclude(CaptureFilter, pattern);
+    }
+
     public void ResetFilters()
     {
         _filterDebouncer.Cancel();
@@ -454,13 +461,7 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         ClearChipsCommand.RaiseCanExecuteChanged();
         RaiseAllLevelProperties();
 
-        var hadFilter = Filter.HasActiveFilter || Filter.UseCaseSensitive || Filter.UseWholeWord || Filter.UseRegex;
         Filter.ApplyState(FilterMatcherState.Default, notify: false);
-        if (hadFilter)
-        {
-            RaisePropertyChanged(nameof(Filter));
-        }
-
         ApplyFilterNow();
     }
 
@@ -517,11 +518,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
 
         if (Dispatcher.UIThread.CheckAccess())
         {
-            if (kind == ConsoleLogChangeKind.StateChanged)
-            {
-                RaiseCaptureStateChanged();
-            }
-
             _refreshScheduler.Request();
             return;
         }
@@ -540,7 +536,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
             return;
         }
 
-        RaiseCaptureStateChanged();
         _refreshScheduler.Request();
     }
 
@@ -563,9 +558,25 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
 
     private void OnCollectorPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ConsoleLogCollectorService.IsPaused) or nameof(ConsoleLogCollectorService.IsActivelyCapturing))
+        if (IsDisposed ||
+            e.PropertyName is not (nameof(ConsoleLogCollectorService.IsPaused) or nameof(ConsoleLogCollectorService.IsActivelyCapturing)))
+        {
+            return;
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
         {
             RaiseCaptureStateChanged();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsDisposed)
+                {
+                    RaiseCaptureStateChanged();
+                }
+            });
         }
     }
 
@@ -577,9 +588,18 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         {
             RaisePropertyChanged(nameof(AvaloniaLoggerMinLevel));
         }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.ConsoleCaptureAvaloniaLogger))
+        {
+            RaisePropertyChanged(nameof(IsAvaloniaLoggerEnabled));
+        }
         else if (e.PropertyName == nameof(DevToolsSettingsService.ConsoleGroupDuplicates))
         {
             RaisePropertyChanged(nameof(GroupDuplicates));
+        }
+        else if (e.PropertyName == nameof(DevToolsSettingsService.ConsoleCaptureFilter))
+        {
+            RaisePropertyChanged(nameof(CaptureFilter));
+            RaisePropertyChanged(nameof(HasActiveCaptureFilter));
         }
     }
 
@@ -785,6 +805,7 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         var runStart = -1;
         var runCount = 0;
 
+        var evictedExpanded = false;
         for (var i = 0; i < Rows.Count; i++)
         {
             var row = Rows[i];
@@ -795,7 +816,11 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
 
             if (row.SequenceId <= maxEvictedByLevel[(int)row.Level])
             {
-                _expandedSequenceIds.Remove(row.SequenceId);
+                if (_expandedSequenceIds.Remove(row.SequenceId))
+                {
+                    evictedExpanded = true;
+                }
+
                 row.Dispose();
                 if (runStart < 0)
                 {
@@ -825,7 +850,7 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
             return false;
         }
 
-        if (_evictionRuns.Count <= 16)
+        if (_evictionRuns.Count <= MaxIncrementalEvictionRuns)
         {
             for (var i = _evictionRuns.Count - 1; i >= 0; i--)
             {
@@ -846,6 +871,11 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
 
             Rows.ReplaceAll(_scratchRows);
             _scratchRows.Clear();
+        }
+
+        if (evictedExpanded)
+        {
+            RaiseExpandedStateChanged();
         }
 
         return true;
@@ -953,6 +983,11 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
     {
         if (isExpanded)
         {
+            if (IsAutoScrollEnabled)
+            {
+                IsAutoScrollEnabled = false;
+            }
+
             _expandedSequenceIds.Add(row.SequenceId);
         }
         else
@@ -1054,7 +1089,6 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
     {
         RaisePropertyChanged(nameof(IsPaused));
         RaisePropertyChanged(nameof(IsActivelyCapturing));
-        RaisePropertyChanged(nameof(PauseIconKind));
         RaisePropertyChanged(nameof(PauseToolTip));
     }
 

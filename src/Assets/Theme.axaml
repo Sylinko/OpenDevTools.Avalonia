@@ -515,6 +515,36 @@
     <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
 
+  <Style Selector="TextBox.dev-multiline-input">
+    <Setter Property="AcceptsReturn" Value="True"/>
+    <Setter Property="TextWrapping" Value="NoWrap"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto"/>
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+    <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="Padding" Value="6,5"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Top"/>
+  </Style>
+  <Style Selector="TextBox.dev-multiline-input:pointerover /template/ Border#border">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+  </Style>
+  <Style Selector="TextBox.dev-multiline-input:focus /template/ Border#border">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="TextBox.dev-multiline-input /template/ ScrollViewer">
+    <Setter Property="VerticalAlignment" Value="Stretch"/>
+  </Style>
+  <Style Selector="TextBox.dev-multiline-input /template/ TextPresenter#PART_TextPresenter">
+    <Setter Property="VerticalAlignment" Value="Top"/>
+  </Style>
+
   <Style Selector="Button.dev-crumb">
     <Setter Property="Padding" Value="4,1"/>
     <Setter Property="MinHeight" Value="18"/>
@@ -763,6 +793,9 @@
     <Setter Property="MinHeight" Value="26"/>
     <Setter Property="FontSize" Value="12.5"/>
   </Style>
+  <Style Selector="Window.comfortable TextBox.dev-multiline-input">
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
   <Style Selector="Window.comfortable ComboBox.dev-inline-combo">
     <Setter Property="Height" Value="26"/>
     <Setter Property="MinHeight" Value="26"/>
@@ -828,6 +861,9 @@
   <Style Selector="Window.large TextBox.dev-inline-input">
     <Setter Property="Height" Value="30"/>
     <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large TextBox.dev-multiline-input">
     <Setter Property="FontSize" Value="13.5"/>
   </Style>
   <Style Selector="Window.large ComboBox.dev-inline-combo">
@@ -1251,13 +1287,13 @@
     <Setter Property="Foreground" Value="{DynamicResource DevDangerBrush}"/>
   </Style>
 
-  <Style Selector="ListBox.dev-event-list">
+  <Style Selector="ListBox.dev-event-list, ListBox.dev-console-list">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem, ListBox.dev-console-list > ListBoxItem">
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="MinHeight" Value="0"/>
@@ -1266,20 +1302,20 @@
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Padding" Value="0"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
 
@@ -1429,23 +1465,66 @@
     <Setter Property="Opacity" Value="1"/>
   </Style>
 
-  <Style Selector="Button.dev-record-btn Ellipse.record-ring">
+  <Style Selector="Button.dev-record-btn">
+    <Setter Property="Template">
+      <ControlTemplate TargetType="Button">
+        <Border
+          Name="PART_Border"
+          Padding="{TemplateBinding Padding}"
+          Background="{TemplateBinding Background}"
+          BorderBrush="{TemplateBinding BorderBrush}"
+          BorderThickness="{TemplateBinding BorderThickness}"
+          CornerRadius="{TemplateBinding CornerRadius}">
+          <Panel
+            Width="14" Height="14"
+            HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Ellipse
+              Classes="record-ring" Width="14"
+              Height="14" StrokeThickness="1.6"/>
+            <Border
+              Classes="record-stop" Width="5.5"
+              Height="5.5" HorizontalAlignment="Center"
+              VerticalAlignment="Center" CornerRadius="1.5"/>
+            <Ellipse
+              Classes="record-dot" Width="6"
+              Height="6" HorizontalAlignment="Center"
+              VerticalAlignment="Center"/>
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.dev-record-btn:pointerover /template/ Border#PART_Border">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn:pressed /template/ Border#PART_Border">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn /template/ Ellipse.record-ring">
     <Setter Property="Stroke" Value="{DynamicResource DevMutedTextBrush}"/>
   </Style>
-  <Style Selector="Button.dev-record-btn:pointerover Ellipse.record-ring">
+  <Style Selector="Button.dev-record-btn:pointerover /template/ Ellipse.record-ring">
     <Setter Property="Stroke" Value="{DynamicResource DevTextBrush}"/>
   </Style>
-  <Style Selector="Button.dev-record-btn Ellipse.record-dot">
+  <Style Selector="Button.dev-record-btn /template/ Ellipse.record-dot">
     <Setter Property="Fill" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="IsVisible" Value="True"/>
   </Style>
-  <Style Selector="Button.dev-record-btn:pointerover Ellipse.record-dot">
+  <Style Selector="Button.dev-record-btn:pointerover /template/ Ellipse.record-dot">
     <Setter Property="Fill" Value="{DynamicResource DevTextBrush}"/>
   </Style>
-  <Style Selector="Button.dev-record-btn.recording Ellipse.record-ring">
+  <Style Selector="Button.dev-record-btn /template/ Border.record-stop">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn.recording /template/ Ellipse.record-ring">
     <Setter Property="Stroke" Value="{DynamicResource DevRecordBrush}"/>
   </Style>
-  <Style Selector="Button.dev-record-btn.recording Border.record-stop">
+  <Style Selector="Button.dev-record-btn.recording /template/ Border.record-stop">
     <Setter Property="Background" Value="{DynamicResource DevRecordBrush}"/>
+    <Setter Property="IsVisible" Value="True"/>
+  </Style>
+  <Style Selector="Button.dev-record-btn.recording /template/ Ellipse.record-dot">
+    <Setter Property="IsVisible" Value="False"/>
   </Style>
 
   <Style Selector="Border.dev-banner">
@@ -1494,38 +1573,6 @@
   </Style>
 
   <!--  Console View Styles (Option A: Uniform Collapsed Rows + Multi-Expand Inline Cards)  -->
-  <Style Selector="ListBox.dev-console-list">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
-  </Style>
-  <Style Selector="ListBox.dev-console-list > ListBoxItem">
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinHeight" Value="0"/>
-    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-  </Style>
-  <Style Selector="ListBox.dev-console-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="0"/>
-  </Style>
-  <Style Selector="ListBox.dev-console-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
-  </Style>
-  <Style Selector="ListBox.dev-console-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
-  </Style>
-  <Style Selector="ListBox.dev-console-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
-  </Style>
-  <Style Selector="ListBox.dev-console-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
-  </Style>
-
   <Style Selector="Border.dev-console-row">
     <Setter Property="Height" Value="22"/>
     <Setter Property="Padding" Value="0,0,6,0"/>
@@ -1536,6 +1583,15 @@
   </Style>
   <Style Selector="Window.large Border.dev-console-row">
     <Setter Property="Height" Value="32"/>
+  </Style>
+  <Style Selector="controls|VariableHeightVirtualizingStackPanel.dev-console-panel">
+    <Setter Property="EstimatedItemHeight" Value="22"/>
+  </Style>
+  <Style Selector="Window.comfortable controls|VariableHeightVirtualizingStackPanel.dev-console-panel">
+    <Setter Property="EstimatedItemHeight" Value="27"/>
+  </Style>
+  <Style Selector="Window.large controls|VariableHeightVirtualizingStackPanel.dev-console-panel">
+    <Setter Property="EstimatedItemHeight" Value="32"/>
   </Style>
   <Style Selector="Border.dev-console-row.wrn">
     <Setter Property="Background" Value="{DynamicResource DevConsoleWarnRowBg}"/>

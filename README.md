@@ -128,7 +128,8 @@ this.AttachDevTools(new DevToolsOptions
     },
     EventRecorder = new EventRecorderOptions
     {
-        InitialMode = EventRecorderMode.Smart,
+        Enabled = true,
+        GroupDuplicates = true,
         MaxEventCount = 10_000,
         MaxMemoryMegabytes = 16,
     },

@@ -252,6 +252,12 @@ public class ConsoleViewTests
                 detail?.FilteredProperties[0].FilterCommand.Execute(null);
                 Assert.That(window.ViewModel.Console.FilterChips.Count, Is.EqualTo(1));
                 Assert.That(window.ViewModel.Console.FilterChips[0].DisplayText, Is.EqualTo("method=GET"));
+
+                window.ViewModel.Console.IgnoreAtSource("Avalonia", "Visual");
+                window.ViewModel.Console.IgnoreAtSource("Avalonia", "Visual");
+                window.ViewModel.Console.IgnoreAtSource("Trace");
+                Assert.That(window.ViewModel.Console.CaptureFilter, Is.EqualTo("-Avalonia/Visual\n-Trace"));
+                Assert.That(session.Settings.ConsoleCaptureFilter, Is.EqualTo("-Avalonia/Visual\n-Trace"));
             }
             finally
             {
@@ -603,6 +609,383 @@ public class ConsoleViewTests
     }
 
     [Test]
+    public void ConsoleView_ExpandingAndCollapsingRow_KeepsRowHeaderStableWithoutUpwardJump()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var options = new DevToolsOptions
+            {
+                PersistSettings = false,
+                Console = new ConsoleOptions
+                {
+                    MaxLogCount = 500,
+                    CaptureAvaloniaLogger = false,
+                    CaptureSystemTrace = false,
+                    CaptureStandardOutput = false,
+                    CaptureUnobservedTaskExceptions = false,
+                    GroupConsecutiveDuplicates = false,
+                },
+            };
+
+            using var session = new DevToolsSession(app, options);
+            var window = new DevToolsWindow(session) { Width = 1100, Height = 500 };
+            window.Show();
+            try
+            {
+                window.ViewModel.SelectView(DevToolsViewKind.Console);
+                var vm = window.ViewModel.Console;
+                var props = Enumerable.Range(1, 8)
+                    .Select(k => new KeyValuePair<string, object?>($"prop{k}", $"value-{k}"))
+                    .ToArray();
+                for (var i = 0; i < 400; i++)
+                {
+                    session.LogCollector.Log(DevToolsLogLevel.Information, $"log-message-{i}", source: "App", category: "Cat", properties: props);
+                }
+
+                vm.SyncNow();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                var consoleView = window.GetVisualDescendants().OfType<ConsoleView>().First();
+                var listBox = consoleView.FindControl<ListBox>("ConsoleList");
+                Assert.That(listBox, Is.Not.Null);
+                if (listBox is null)
+                {
+                    return;
+                }
+
+                var scrollViewer = listBox.GetVisualDescendants().OfType<ScrollViewer>().First();
+                var targetIndex = 390;
+                var container = listBox.ContainerFromIndex(targetIndex);
+                var header = container?.GetVisualDescendants().OfType<Border>().FirstOrDefault(static b => b.Name == "PART_RowHeader");
+                Assert.That(container, Is.Not.Null);
+                Assert.That(header, Is.Not.Null);
+                if (container is null || header is null)
+                {
+                    return;
+                }
+
+                var extentBefore = scrollViewer.Extent.Height;
+                var headerYBefore = header.TranslatePoint(default, scrollViewer)?.Y;
+                var clickPoint = header.TranslatePoint(new Point(20, header.Bounds.Height / 2), window);
+                Assert.That(headerYBefore, Is.Not.Null);
+                Assert.That(clickPoint, Is.Not.Null);
+                if (headerYBefore is null || clickPoint is null)
+                {
+                    return;
+                }
+
+                window.MouseDown(clickPoint.Value, MouseButton.Left);
+                window.MouseUp(clickPoint.Value, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+
+                var row = vm.Rows[targetIndex];
+                var containerAfterExpand = listBox.ContainerFromIndex(targetIndex);
+                var headerAfterExpand = containerAfterExpand?.GetVisualDescendants()
+                    .OfType<Border>()
+                    .FirstOrDefault(static b => b.Name == "PART_RowHeader");
+                var headerYAfterExpand = headerAfterExpand?.TranslatePoint(default, scrollViewer)?.Y;
+                var extentDelta = scrollViewer.Extent.Height - extentBefore;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(row.IsExpanded, Is.True);
+                    Assert.That(vm.IsAutoScrollEnabled, Is.False);
+                    Assert.That(headerAfterExpand, Is.Not.Null);
+                    Assert.That(headerYAfterExpand, Is.EqualTo(headerYBefore.Value).Within(1.0));
+                    Assert.That(extentDelta, Is.GreaterThan(50.0).And.LessThan(500.0));
+                });
+
+                // Collapse the same row again: extent returns to collapsed baseline and header stays in place.
+                var collapsePoint = headerAfterExpand?.TranslatePoint(new Point(20, headerAfterExpand.Bounds.Height / 2), window);
+                Assert.That(collapsePoint, Is.Not.Null);
+                if (collapsePoint is null)
+                {
+                    return;
+                }
+
+                window.MouseDown(collapsePoint.Value, MouseButton.Left);
+                window.MouseUp(collapsePoint.Value, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+
+                var containerAfterCollapse = listBox.ContainerFromIndex(targetIndex);
+                var headerAfterCollapse = containerAfterCollapse?.GetVisualDescendants()
+                    .OfType<Border>()
+                    .FirstOrDefault(static b => b.Name == "PART_RowHeader");
+                var headerYAfterCollapse = headerAfterCollapse?.TranslatePoint(default, scrollViewer)?.Y;
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(row.IsExpanded, Is.False);
+                    Assert.That(headerAfterCollapse, Is.Not.Null);
+                    Assert.That(headerYAfterCollapse, Is.EqualTo(headerYBefore.Value).Within(1.0));
+                    Assert.That(scrollViewer.Extent.Height, Is.EqualTo(extentBefore).Within(1.0));
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void ConsoleView_PausedLeadingEviction_KeepsVisibleRowAnchored_AndUpdatesAlternateRowParity()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var options = new DevToolsOptions
+            {
+                PersistSettings = false,
+                Console = new ConsoleOptions
+                {
+                    MaxLogCount = 100,
+                    CaptureAvaloniaLogger = false,
+                    CaptureSystemTrace = false,
+                    CaptureStandardOutput = false,
+                    CaptureUnobservedTaskExceptions = false,
+                    GroupConsecutiveDuplicates = false,
+                },
+            };
+
+            using var session = new DevToolsSession(app, options);
+            var window = new DevToolsWindow(session) { Width = 1100, Height = 450 };
+            window.Show();
+            try
+            {
+                window.ViewModel.SelectView(DevToolsViewKind.Console);
+                var vm = window.ViewModel.Console;
+                for (var i = 0; i < 100; i++)
+                {
+                    session.LogCollector.Log(DevToolsLogLevel.Information, $"seed-{i}");
+                }
+
+                vm.SyncNow();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                var consoleView = window.GetVisualDescendants().OfType<ConsoleView>().First();
+                var listBox = consoleView.FindControl<ListBox>("ConsoleList");
+                Assert.That(listBox, Is.Not.Null);
+                if (listBox is null)
+                {
+                    return;
+                }
+
+                var scrollViewer = listBox.GetVisualDescendants().OfType<ScrollViewer>().First();
+                vm.IsAutoScrollEnabled = false;
+                scrollViewer.Offset = new Vector(0, 810); // Row 30 at top.
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+
+                var anchorRow = vm.Rows[35];
+                var anchorContainerBefore = listBox.ContainerFromIndex(35);
+                var anchorYBefore = anchorContainerBefore?.TranslatePoint(default, scrollViewer)?.Y;
+                var altBefore = anchorContainerBefore?.Classes.Contains("alt-row");
+                Assert.That(anchorYBefore, Is.Not.Null);
+                Assert.That(altBefore, Is.True);
+
+                // Push 5 new rows so 5 oldest rows evict from index 0 (index 35 -> 30, visual zebra parity stays intact).
+                for (var i = 100; i < 105; i++)
+                {
+                    session.LogCollector.Log(DevToolsLogLevel.Information, $"evict-{i}");
+                }
+
+                vm.SyncNow();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                var newIndex = vm.Rows.IndexOf(anchorRow);
+                var anchorContainerAfter = listBox.ContainerFromIndex(newIndex);
+                var anchorYAfter = anchorContainerAfter?.TranslatePoint(default, scrollViewer)?.Y;
+                Assert.Multiple(() =>
+                {
+                    Assert.That(newIndex, Is.EqualTo(30));
+                    Assert.That(anchorContainerAfter, Is.Not.Null);
+                    Assert.That(anchorYAfter, Is.EqualTo(anchorYBefore).Within(1.0));
+                    Assert.That(anchorContainerAfter?.Classes.Contains("alt-row"), Is.True);
+                    Assert.That(listBox.ContainerFromIndex(newIndex + 1)?.Classes.Contains("alt-row"), Is.False);
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void ConsoleView_FullRingContinuousMixedLevelEviction_KeepsSelectedRowPinned_AndZebraStable()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var options = new DevToolsOptions
+            {
+                PersistSettings = false,
+                Console = new ConsoleOptions
+                {
+                    MaxLogCount = 80,
+                    CaptureAvaloniaLogger = false,
+                    CaptureSystemTrace = false,
+                    CaptureStandardOutput = false,
+                    CaptureUnobservedTaskExceptions = false,
+                    GroupConsecutiveDuplicates = false,
+                },
+            };
+
+            using var session = new DevToolsSession(app, options);
+            var window = new DevToolsWindow(session) { Width = 1100, Height = 450 };
+            window.Show();
+            try
+            {
+                window.ViewModel.SelectView(DevToolsViewKind.Console);
+                var vm = window.ViewModel.Console;
+
+                // Seed 80 Verbose rows interspersed with 25 Information rows so Verbose hits cap while Information survives.
+                var infoCount = 0;
+                for (var i = 0; i < 80; i++)
+                {
+                    session.LogCollector.Log(DevToolsLogLevel.Verbose, $"vrb-seed-{i}");
+                    if (i % 3 == 0 && infoCount < 25)
+                    {
+                        session.LogCollector.Log(DevToolsLogLevel.Information, $"inf-seed-{infoCount++}");
+                    }
+                }
+
+                while (infoCount < 25)
+                {
+                    session.LogCollector.Log(DevToolsLogLevel.Information, $"inf-seed-{infoCount++}");
+                }
+
+                vm.SyncNow();
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                var consoleView = window.GetVisualDescendants().OfType<ConsoleView>().First();
+                var listBox = consoleView.FindControl<ListBox>("ConsoleList");
+                Assert.That(listBox, Is.Not.Null);
+                if (listBox is null)
+                {
+                    return;
+                }
+
+                var scrollViewer = listBox.GetVisualDescendants().OfType<ScrollViewer>().First();
+                vm.IsAutoScrollEnabled = false;
+                scrollViewer.Offset = new Vector(0, 675);
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+
+                // Pick a surviving Information row near the middle of the viewport.
+                ConsoleLogRowViewModel? selectedRow = null;
+                var selectedIndex = -1;
+                for (var i = 0; i < vm.Rows.Count; i++)
+                {
+                    if (vm.Rows[i].Level != DevToolsLogLevel.Information)
+                    {
+                        continue;
+                    }
+
+                    var container = listBox.ContainerFromIndex(i);
+                    var y = container?.TranslatePoint(default, scrollViewer)?.Y;
+                    if (y is > 80 and < 260)
+                    {
+                        selectedRow = vm.Rows[i];
+                        selectedIndex = i;
+                        break;
+                    }
+                }
+
+                Assert.That(selectedRow, Is.Not.Null);
+                if (selectedRow is null)
+                {
+                    return;
+                }
+
+                vm.SelectedRow = selectedRow;
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                var selectedContainerBefore = listBox.ContainerFromIndex(selectedIndex);
+                var selectedYBefore = selectedContainerBefore?.TranslatePoint(default, scrollViewer)?.Y;
+                var selectedAltBefore = selectedContainerBefore?.Classes.Contains("alt-row");
+                Assert.That(selectedYBefore, Is.Not.Null);
+                Assert.That(selectedAltBefore, Is.Not.Null);
+
+                int[] batches = [3, 7, 1, 11, 5, 9, 2, 13];
+                var seq = 0;
+                foreach (var batch in batches)
+                {
+                    for (var j = 0; j < batch; j++)
+                    {
+                        session.LogCollector.Log(DevToolsLogLevel.Verbose, $"vrb-stream-{seq++}");
+                    }
+
+                    vm.SyncNow();
+                    window.UpdateLayout();
+                    Dispatcher.UIThread.RunJobs();
+
+                    var newIndex = vm.Rows.IndexOf(selectedRow);
+                    Assert.That(newIndex, Is.GreaterThanOrEqualTo(0), $"Selected row lost after batch {batch}");
+
+                    var selectedContainerAfter = listBox.ContainerFromIndex(newIndex);
+                    var selectedYAfter = selectedContainerAfter?.TranslatePoint(default, scrollViewer)?.Y;
+                    var neighborContainer = listBox.ContainerFromIndex(newIndex + 1);
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(selectedContainerAfter, Is.Not.Null, $"Selected container missing after batch {batch}");
+                        Assert.That(selectedYAfter, Is.EqualTo(selectedYBefore).Within(1.0), $"Selected row jumped after batch {batch}");
+                        Assert.That(
+                            selectedContainerAfter?.Classes.Contains("alt-row"),
+                            Is.EqualTo(selectedAltBefore),
+                            $"Zebra parity flipped after batch {batch}");
+                        Assert.That(
+                            neighborContainer?.Classes.Contains("alt-row"),
+                            Is.EqualTo(!selectedAltBefore),
+                            $"Neighbor zebra parity broke after batch {batch}");
+                    });
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
     public void LiveRefreshScheduler_LeadingEdge_ExecutesFirstPromptlyAndThrottlesBurst()
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
@@ -681,6 +1064,80 @@ public class ConsoleViewTests
                 Assert.That(Internals.AvaloniaInternals.TryGetKnownOwnership(addedChild, out var childIsDevTools), Is.True);
                 Assert.That(childIsDevTools, Is.True);
             });
+        });
+    }
+
+    [Test]
+    public void ConsoleViewModel_ReopeningFindBarPreservesMatchIndex_AndEvictionUpdatesExpandedState()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            using var session = new DevToolsSession(
+                app,
+                new DevToolsOptions
+                {
+                    PersistSettings = false,
+                    Console = new ConsoleOptions
+                    {
+                        MaxLogCount = 100,
+                        CaptureAvaloniaLogger = false,
+                        CaptureSystemTrace = false,
+                        CaptureStandardOutput = false,
+                        CaptureUnobservedTaskExceptions = false,
+                        GroupConsecutiveDuplicates = false,
+                    },
+                });
+            using var vm = new ConsoleViewModel(session, () => null, _ => { });
+            vm.IsViewActive = true;
+
+            session.LogCollector.Log(DevToolsLogLevel.Information, "needle-first");
+            session.LogCollector.Log(DevToolsLogLevel.Information, "needle-second");
+            vm.SyncNow();
+
+            vm.FindQuery = "needle";
+            vm.IsFindBarOpen = true;
+            Assert.That(vm.CurrentFindMatchNumber, Is.EqualTo(1));
+
+            vm.FindNextCommand.Execute(null);
+            Assert.That(vm.CurrentFindMatchNumber, Is.EqualTo(2));
+
+            // Re-assigning true while already open must not reset match navigation to match 1.
+            vm.IsFindBarOpen = true;
+            Assert.That(vm.CurrentFindMatchNumber, Is.EqualTo(2));
+
+            // Expanding a row disengages AutoScroll; evicting it updates expanded state and CollapseAllCommand.
+            Assert.That(vm.IsAutoScrollEnabled, Is.True);
+            vm.Rows[0].IsExpanded = true;
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.IsAutoScrollEnabled, Is.False);
+                Assert.That(vm.HasExpandedRows, Is.True);
+                Assert.That(vm.ExpandedCount, Is.EqualTo(1));
+                Assert.That(vm.CollapseAllCommand.CanExecute(null), Is.True);
+            });
+
+            for (var i = 0; i < 100; i++)
+            {
+                session.LogCollector.Log(DevToolsLogLevel.Information, $"evict-{i}");
+            }
+
+            vm.SyncNow();
+            Assert.Multiple(() =>
+            {
+                Assert.That(vm.HasExpandedRows, Is.False);
+                Assert.That(vm.ExpandedCount, Is.EqualTo(0));
+                Assert.That(vm.CollapseAllCommand.CanExecute(null), Is.False);
+            });
+
+            vm.CaptureFilter = "-Avalonia/Visual";
+            Assert.That(vm.HasActiveCaptureFilter, Is.True);
         });
     }
 }

@@ -35,9 +35,7 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
     private readonly Lock _sourcesLock = new();
 
     private readonly AvaloniaLoggerLogSource _avaloniaSource;
-    private readonly SystemTraceLogSource _traceSource;
-    private readonly StandardOutputLogSource _stdOutSource;
-    private readonly UnobservedTaskExceptionLogSource _taskExceptionSource;
+    private readonly BuiltInSourceDescriptor[] _builtInSources;
     private readonly List<SourceEntry> _sources = [];
     private readonly LevelRing[] _rings;
 
@@ -49,7 +47,8 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
     private long _totalCapturedCount;
     private volatile bool _isPaused;
     private bool _groupDuplicates;
-    private bool _isDevToolsWindowOpen;
+    private volatile CaptureFilter _captureFilter;
+    private volatile bool _isDevToolsWindowOpen;
     private volatile bool _isDisposed;
 
     public ConsoleLogCollectorService(DevToolsSettingsService settings, ConsoleOptions options)
@@ -68,19 +67,47 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
         }
 
         _groupDuplicates = _settings.ConsoleGroupDuplicates;
+        _captureFilter = CaptureFilter.Parse(_settings.ConsoleCaptureFilter);
 
-        _avaloniaSource = new AvaloniaLoggerLogSource(_settings.ConsoleAvaloniaLoggerMinLevel);
-        _traceSource = new SystemTraceLogSource();
-        _stdOutSource = new StandardOutputLogSource();
-        _taskExceptionSource = new UnobservedTaskExceptionLogSource();
+        _avaloniaSource = new AvaloniaLoggerLogSource(_settings.ConsoleAvaloniaLoggerMinLevel, _captureFilter);
+        _builtInSources =
+        [
+            new(
+                _avaloniaSource,
+                nameof(DevToolsSettingsService.ConsoleCaptureAvaloniaLogger),
+                () => _settings.ConsoleCaptureAvaloniaLogger,
+                enabled => _settings.ConsoleCaptureAvaloniaLogger = enabled),
+            new(
+                new SystemTraceLogSource(),
+                nameof(DevToolsSettingsService.ConsoleCaptureSystemTrace),
+                () => _settings.ConsoleCaptureSystemTrace,
+                enabled => _settings.ConsoleCaptureSystemTrace = enabled),
+            new(
+                new StandardOutputLogSource(),
+                nameof(DevToolsSettingsService.ConsoleCaptureStandardOutput),
+                () => _settings.ConsoleCaptureStandardOutput,
+                enabled => _settings.ConsoleCaptureStandardOutput = enabled),
+            new(
+                new UnobservedTaskExceptionLogSource(),
+                nameof(DevToolsSettingsService.ConsoleCaptureUnobservedTaskExceptions),
+                () => _settings.ConsoleCaptureUnobservedTaskExceptions,
+                enabled => _settings.ConsoleCaptureUnobservedTaskExceptions = enabled),
+        ];
 
-        _sources.Add(new SourceEntry(_avaloniaSource, isBuiltIn: true, _settings.ConsoleCaptureAvaloniaLogger));
-        _sources.Add(new SourceEntry(_traceSource, isBuiltIn: true, _settings.ConsoleCaptureSystemTrace));
-        _sources.Add(new SourceEntry(_stdOutSource, isBuiltIn: true, _settings.ConsoleCaptureStandardOutput));
-        _sources.Add(new SourceEntry(_taskExceptionSource, isBuiltIn: true, _settings.ConsoleCaptureUnobservedTaskExceptions));
+        foreach (var builtIn in _builtInSources)
+        {
+            _sources.Add(new SourceEntry(builtIn.Source, isBuiltIn: true, builtIn.IsEnabledGetter()));
+        }
 
         foreach (var customSource in _options.Sources)
         {
+            // Host code may add null entries to the public IList<IDevToolsLogSource> despite NRT annotations.
+            // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+            if (customSource is null)
+            {
+                continue;
+            }
+
             if (!_sources.Any(entry => ReferenceEquals(entry.Source, customSource)))
             {
                 _sources.Add(new SourceEntry(customSource, isBuiltIn: false, isEnabled: true));
@@ -118,8 +145,6 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
             }
         }
     }
-
-    public bool IsDevToolsWindowOpen => _isDevToolsWindowOpen;
 
     public bool ShouldCapture => !_isDisposed && (_options.CaptureOnAttach || _isDevToolsWindowOpen);
 
@@ -237,20 +262,13 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
             return;
         }
 
-        switch (name)
+        foreach (var builtIn in _builtInSources)
         {
-            case AvaloniaLoggerLogSource.SourceName:
-                _settings.ConsoleCaptureAvaloniaLogger = enabled;
+            if (string.Equals(builtIn.Source.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                builtIn.SetEnabled(enabled);
                 return;
-            case SystemTraceLogSource.SourceName:
-                _settings.ConsoleCaptureSystemTrace = enabled;
-                return;
-            case StandardOutputLogSource.SourceName:
-                _settings.ConsoleCaptureStandardOutput = enabled;
-                return;
-            case UnobservedTaskExceptionLogSource.SourceName:
-                _settings.ConsoleCaptureUnobservedTaskExceptions = enabled;
-                return;
+            }
         }
 
         var changed = false;
@@ -282,7 +300,6 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
 
         _isDevToolsWindowOpen = isOpen;
         UpdateSourceStates();
-        RaisePropertyChanged(nameof(IsDevToolsWindowOpen));
         RaisePropertyChanged(nameof(ShouldCapture));
         RaisePropertyChanged(nameof(IsActivelyCapturing));
         LogsChanged?.Invoke(ConsoleLogChangeKind.StateChanged, null);
@@ -292,13 +309,18 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
     {
         ArgumentNullException.ThrowIfNull(record);
 
-        if (_isDisposed || _isPaused)
+        if (!ShouldCapture || _isPaused)
+        {
+            return;
+        }
+
+        var source = string.IsNullOrWhiteSpace(record.Source) ? "App" : record.Source;
+        if (!_captureFilter.IsAllowedPair(source, '/', record.Category))
         {
             return;
         }
 
         var timestamp = record.Timestamp == default ? DateTimeOffset.UtcNow : record.Timestamp.ToUniversalTime();
-        var source = string.IsNullOrWhiteSpace(record.Source) ? "App" : record.Source;
         var threadId = record.ThreadId <= 0 ? Environment.CurrentManagedThreadId : record.ThreadId;
         var level = (int)record.Level is >= 0 and < LevelCount ? record.Level : DevToolsLogLevel.Information;
         var levelIndex = (int)level;
@@ -308,7 +330,7 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
         var isCoalesced = false;
         lock (_syncLock)
         {
-            if (_isDisposed || _isPaused)
+            if (!ShouldCapture || _isPaused)
             {
                 return;
             }
@@ -622,31 +644,39 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
     private void UpdateSourceStates()
     {
         var shouldRunGlobal = ShouldCapture;
-        List<SourceEntry> snapshot;
+        List<(IDevToolsLogSource Source, bool IsEnabled)> snapshot;
         lock (_sourcesLock)
         {
-            snapshot = [.. _sources];
+            snapshot = new List<(IDevToolsLogSource Source, bool IsEnabled)>(_sources.Count);
+            foreach (var entry in _sources)
+            {
+                snapshot.Add((entry.Source, entry.IsEnabled));
+            }
         }
 
-        foreach (var entry in snapshot)
+        foreach (var (source, isEnabled) in snapshot)
         {
-            var shouldRun = shouldRunGlobal && entry.IsEnabled;
-            if (shouldRun && !entry.Source.IsRunning)
+            var shouldRun = shouldRunGlobal && isEnabled;
+            if (shouldRun && !source.IsRunning)
             {
                 try
                 {
-                    entry.Source.Start(this);
+                    source.Start(this);
+                    if (_isDisposed)
+                    {
+                        source.Stop();
+                    }
                 }
                 catch
                 {
                     // Individual faulty sources must not prevent DevTools from attaching.
                 }
             }
-            else if (!shouldRun && entry.Source.IsRunning)
+            else if (!shouldRun && source.IsRunning)
             {
                 try
                 {
-                    entry.Source.Stop();
+                    source.Stop();
                 }
                 catch
                 {
@@ -666,22 +696,26 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
             case nameof(DevToolsSettingsService.ConsoleAvaloniaLoggerMinLevel):
                 _avaloniaSource.MinLevel = _settings.ConsoleAvaloniaLoggerMinLevel;
                 break;
-            case nameof(DevToolsSettingsService.ConsoleCaptureAvaloniaLogger):
-                SetBuiltInEnabled(_avaloniaSource, _settings.ConsoleCaptureAvaloniaLogger);
-                break;
-            case nameof(DevToolsSettingsService.ConsoleCaptureSystemTrace):
-                SetBuiltInEnabled(_traceSource, _settings.ConsoleCaptureSystemTrace);
-                break;
-            case nameof(DevToolsSettingsService.ConsoleCaptureStandardOutput):
-                SetBuiltInEnabled(_stdOutSource, _settings.ConsoleCaptureStandardOutput);
-                break;
-            case nameof(DevToolsSettingsService.ConsoleCaptureUnobservedTaskExceptions):
-                SetBuiltInEnabled(_taskExceptionSource, _settings.ConsoleCaptureUnobservedTaskExceptions);
-                break;
             case nameof(DevToolsSettingsService.ConsoleGroupDuplicates):
                 lock (_syncLock)
                 {
                     _groupDuplicates = _settings.ConsoleGroupDuplicates;
+                }
+
+                break;
+            case nameof(DevToolsSettingsService.ConsoleCaptureFilter):
+                var parsedFilter = CaptureFilter.Parse(_settings.ConsoleCaptureFilter);
+                _captureFilter = parsedFilter;
+                _avaloniaSource.CaptureFilter = parsedFilter;
+                break;
+            default:
+                foreach (var builtIn in _builtInSources)
+                {
+                    if (e.PropertyName == builtIn.SettingsPropertyName)
+                    {
+                        SetBuiltInEnabled(builtIn.Source, builtIn.IsEnabledGetter());
+                        break;
+                    }
                 }
 
                 break;
@@ -1110,6 +1144,13 @@ internal sealed class ConsoleLogCollectorService : ObservableObject, IDevToolsLo
             }
         }
     }
+
+    private readonly record struct BuiltInSourceDescriptor(
+        IDevToolsLogSource Source,
+        string SettingsPropertyName,
+        Func<bool> IsEnabledGetter,
+        Action<bool> SetEnabled
+    );
 
     private sealed class SourceEntry(IDevToolsLogSource source, bool isBuiltIn, bool isEnabled)
     {

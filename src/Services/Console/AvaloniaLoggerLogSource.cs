@@ -1,10 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Logging;
 using Avalonia.LogicalTree;
 using OpenDevTools.Avalonia.Internals;
 
 namespace OpenDevTools.Avalonia.Services.Console;
 
-internal sealed class AvaloniaLoggerLogSource(DevToolsLogLevel minLevel = DevToolsLogLevel.Warning) : IDevToolsLogSource
+internal sealed class AvaloniaLoggerLogSource(DevToolsLogLevel minLevel = DevToolsLogLevel.Warning, CaptureFilter? captureFilter = null)
+    : IDevToolsLogSource
 {
     public const string SourceName = "Avalonia";
 
@@ -14,6 +16,7 @@ internal sealed class AvaloniaLoggerLogSource(DevToolsLogLevel minLevel = DevToo
     private TeeLogSink? _teeSink;
     private ILogSink? _previousSink;
     private int _minLevel = (int)minLevel;
+    private volatile CaptureFilter _captureFilter = captureFilter ?? CaptureFilter.Empty;
     private bool _isDisposed;
 
     public string Name => SourceName;
@@ -26,6 +29,13 @@ internal sealed class AvaloniaLoggerLogSource(DevToolsLogLevel minLevel = DevToo
     {
         get => (DevToolsLogLevel)Volatile.Read(ref _minLevel);
         set => Volatile.Write(ref _minLevel, (int)value);
+    }
+
+    [AllowNull]
+    public CaptureFilter CaptureFilter
+    {
+        get => _captureFilter;
+        set => _captureFilter = value ?? CaptureFilter.Empty;
     }
 
     public bool IsRunning
@@ -61,27 +71,24 @@ internal sealed class AvaloniaLoggerLogSource(DevToolsLogLevel minLevel = DevToo
 
     public void Stop()
     {
-        TeeLogSink? tee;
-        ILogSink? previous;
         lock (_stateLock)
         {
-            tee = _teeSink;
-            previous = _previousSink;
+            var tee = _teeSink;
+            var previous = _previousSink;
             _teeSink = null;
             _previousSink = null;
-        }
-
-        if (tee is null)
-        {
-            return;
-        }
-
-        tee.Deactivate();
-        lock (SinkLock)
-        {
-            if (ReferenceEquals(Logger.Sink, tee))
+            if (tee is null)
             {
-                Logger.Sink = previous;
+                return;
+            }
+
+            tee.Deactivate();
+            lock (SinkLock)
+            {
+                if (ReferenceEquals(Logger.Sink, tee))
+                {
+                    Logger.Sink = previous;
+                }
             }
         }
     }
@@ -119,12 +126,12 @@ internal sealed class AvaloniaLoggerLogSource(DevToolsLogLevel minLevel = DevToo
             return false;
         }
 
-        if (AvaloniaInternals.TryGetKnownOwnership(source, out var isDevTools))
+        if (Dispatcher.UIThread.CheckAccess())
         {
-            return isDevTools;
+            return AvaloniaInternals.DoesBelongToDevTools(source);
         }
 
-        return Dispatcher.UIThread.CheckAccess() && AvaloniaInternals.DoesBelongToDevTools(source);
+        return AvaloniaInternals.TryGetKnownOwnership(source, out var isDevTools) && isDevTools;
     }
 
     private static string SafeDescribeSource(object source)
@@ -158,7 +165,11 @@ internal sealed class AvaloniaLoggerLogSource(DevToolsLogLevel minLevel = DevToo
                 return true;
             }
 
-            return Volatile.Read(ref _isActive) != 0 && !collector.IsPaused && MapLevel(level) >= owner.MinLevel;
+            return Volatile.Read(ref _isActive) != 0 &&
+                !AvaloniaInternals.IsSuppressingDevToolsLogs &&
+                !collector.IsPaused &&
+                MapLevel(level) >= owner.MinLevel &&
+                owner.CaptureFilter.IsAllowedPair(SourceName, '/', area);
         }
 
         public void Log(LogEventLevel level, string area, object? source, string messageTemplate)
@@ -183,13 +194,18 @@ internal sealed class AvaloniaLoggerLogSource(DevToolsLogLevel minLevel = DevToo
 
         private void Capture(LogEventLevel level, string area, object? source, string messageTemplate, object?[]? propertyValues)
         {
-            if (s_isWriting || Volatile.Read(ref _isActive) == 0 || collector.IsPaused)
+            if (s_isWriting ||
+                AvaloniaInternals.IsSuppressingDevToolsLogs ||
+                Volatile.Read(ref _isActive) == 0 ||
+                collector.IsPaused)
             {
                 return;
             }
 
             var mappedLevel = MapLevel(level);
-            if (mappedLevel < owner.MinLevel || ShouldIgnoreSource(source))
+            if (mappedLevel < owner.MinLevel ||
+                !owner.CaptureFilter.IsAllowedPair(SourceName, '/', area) ||
+                ShouldIgnoreSource(source))
             {
                 return;
             }

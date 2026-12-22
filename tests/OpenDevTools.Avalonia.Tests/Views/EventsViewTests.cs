@@ -133,7 +133,7 @@ public class EventsViewTests
             _ = TestSlowEvent;
 
             WithSession(
-                EventRecorderMode.Smart,
+                true,
                 session =>
                 {
                     var label = new TextBlock { Name = "ActionLabel", Text = "Run" };
@@ -273,7 +273,7 @@ public class EventsViewTests
             _ = TestTunnelBubbleEvent;
 
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     var child = new Border { Name = "InnerCard" };
@@ -341,7 +341,7 @@ public class EventsViewTests
             _ = TestTunnelBubbleEvent;
 
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     var child = new Border { Name = "Leaf" };
@@ -409,7 +409,7 @@ public class EventsViewTests
             _ = TestTunnelBubbleEvent;
 
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     var child = new Border { Name = "Child" };
@@ -630,7 +630,7 @@ public class EventsViewTests
             _ = TestSlowEvent;
 
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     var input = new TextBox { Name = "HostInput" };
@@ -736,7 +736,7 @@ public class EventsViewTests
             _ = TestSlowEvent;
 
             WithSession(
-                EventRecorderMode.Smart,
+                true,
                 session =>
                 {
                     var hostTarget = new Border { Name = "HostTarget" };
@@ -785,7 +785,7 @@ public class EventsViewTests
             _ = TestSlowEvent;
 
             WithSession(
-                EventRecorderMode.Smart,
+                true,
                 session =>
                 {
                     var saveScreenshots = string.Equals(
@@ -960,7 +960,7 @@ public class EventsViewTests
             _ = TestSlowEvent;
 
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     var label = new TextBlock { Name = "SortLabel", Text = "Submit" };
@@ -1104,7 +1104,7 @@ public class EventsViewTests
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
             WithSession(
-                EventRecorderMode.Smart,
+                true,
                 session =>
                 {
                     using var vm = new EventsViewModel(session, () => null, _ => { });
@@ -1164,7 +1164,7 @@ public class EventsViewTests
             _ = TestTunnelBubbleEvent;
 
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     var source = new TextBlock { Name = "SourceText" };
@@ -1325,9 +1325,9 @@ public class EventsViewTests
                             Assert.That(bubbleHop.RowToolTip.BadgeText, Is.EqualTo("Bubble ↓"));
                         });
 
-                        // Smart active -> paused -> resumed -> Off -> Start via TogglePauseCommand.
+                        // Enabled active -> paused -> resumed -> Disabled -> Enable via TogglePauseCommand.
                         Assert.That(vm.IsActivelyRecording, Is.True);
-                        Assert.That(vm.PauseToolTip, Is.EqualTo("Stop recording"));
+                        Assert.That(vm.PauseToolTip, Is.EqualTo("Pause recording"));
                         vm.TogglePauseCommand.Execute(null);
                         Assert.That(vm.IsActivelyRecording, Is.False);
                         Assert.That(vm.IsPaused, Is.True);
@@ -1335,13 +1335,34 @@ public class EventsViewTests
                         vm.TogglePauseCommand.Execute(null);
                         Assert.That(vm.IsActivelyRecording, Is.True);
                         Assert.That(vm.IsPaused, Is.False);
-                        vm.RecorderMode = EventRecorderMode.Off;
+                        vm.IsRecorderEnabled = false;
                         Assert.That(vm.IsActivelyRecording, Is.False);
-                        Assert.That(vm.PauseToolTip, Is.EqualTo("Start recording"));
+                        Assert.That(vm.PauseToolTip, Is.EqualTo("Enable event capture"));
                         vm.TogglePauseCommand.Execute(null);
-                        Assert.That(vm.RecorderMode, Is.EqualTo(EventRecorderMode.Smart));
+                        Assert.That(vm.IsRecorderEnabled, Is.True);
                         Assert.That(vm.IsPaused, Is.False);
                         Assert.That(vm.IsActivelyRecording, Is.True);
+
+                        // Ignoring an event at source appends a deduplicated exclude rule.
+                        var sampleEntry = new RecordedEventEntry(
+                            sequenceId: 999,
+                            startTimestamp: DateTimeOffset.UtcNow,
+                            endTimestamp: DateTimeOffset.UtcNow,
+                            startStopwatchTicks: 100,
+                            endStopwatchTicks: 200,
+                            routedEvent: InputElement.PointerMovedEvent,
+                            category: EventCategory.Input,
+                            source: null,
+                            handledBy: null,
+                            finalRoute: RoutingStrategies.Bubble,
+                            observedRoutes: RoutingStrategies.Bubble,
+                            isHandled: false,
+                            payload: default,
+                            hops: []);
+                        vm.IgnoreEntryEventAtSource(sampleEntry);
+                        vm.IgnoreEntryEventAtSource(sampleEntry);
+                        Assert.That(vm.CaptureFilter, Is.EqualTo("-InputElement.PointerMoved"));
+                        Assert.That(session.Settings.EventRecorderCaptureFilter, Is.EqualTo("-InputElement.PointerMoved"));
                     }
                     finally
                     {
@@ -1402,7 +1423,8 @@ public class EventsViewTests
                         PersistSettings = false,
                         EventRecorder = new EventRecorderOptions
                         {
-                            InitialMode = EventRecorderMode.All,
+                            Enabled = true,
+                            GroupDuplicates = false,
                             MaxEventCount = 100,
                         },
                     });
@@ -1482,7 +1504,7 @@ public class EventsViewTests
                     new DevToolsOptions
                     {
                         PersistSettings = false,
-                        EventRecorder = new EventRecorderOptions { InitialMode = EventRecorderMode.All },
+                        EventRecorder = new EventRecorderOptions { Enabled = true, GroupDuplicates = false },
                     });
                 var hostWindow = new Window { Width = 200, Height = 120, Content = new Button { Name = "TargetBtn" } };
                 try
@@ -1531,7 +1553,7 @@ public class EventsViewTests
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     using var vm = new EventsViewModel(session, () => null, _ => { });
@@ -1621,7 +1643,7 @@ public class EventsViewTests
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     using var waterfall = new EventWaterfallViewModel(
@@ -1668,7 +1690,7 @@ public class EventsViewTests
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
             WithSession(
-                EventRecorderMode.All,
+                false,
                 session =>
                 {
                     var hostButton = new Button { Content = "HostTarget" };
@@ -1767,7 +1789,39 @@ public class EventsViewTests
         });
     }
 
-    private static void WithSession(EventRecorderMode initialMode, Action<DevToolsSession> action)
+    [Test]
+    public void EventsViewModel_HasActiveFilterOptionsReflectsCaptureFilter_AndResetFiltersClearsMatcherFlags()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            WithSession(
+                groupDuplicates: true,
+                session =>
+                {
+                    using var vm = new EventsViewModel(session, () => null, _ => { });
+                    Assert.That(vm.HasActiveFilterOptions, Is.False);
+
+                    vm.CaptureFilter = "-InputElement.PointerMoved";
+                    Assert.That(vm.HasActiveFilterOptions, Is.True);
+
+                    vm.Filter.FilterText = "Click";
+                    vm.Filter.UseCaseSensitive = true;
+                    vm.Filter.UseWholeWord = true;
+                    vm.Filter.UseRegex = true;
+
+                    vm.ResetFilters();
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(vm.Filter.FilterText, Is.Empty);
+                        Assert.That(vm.Filter.UseCaseSensitive, Is.False);
+                        Assert.That(vm.Filter.UseWholeWord, Is.False);
+                        Assert.That(vm.Filter.UseRegex, Is.False);
+                    });
+                });
+        });
+    }
+
+    private static void WithSession(bool groupDuplicates, Action<DevToolsSession> action)
     {
         var app = Application.Current;
         Assert.That(app, Is.Not.Null);
@@ -1786,7 +1840,8 @@ public class EventsViewTests
                     PersistSettings = false,
                     EventRecorder = new EventRecorderOptions
                     {
-                        InitialMode = initialMode,
+                        Enabled = true,
+                        GroupDuplicates = groupDuplicates,
                         RecordOnAttach = true,
                         HighFrequencyCoalesceWindow = TimeSpan.FromSeconds(5),
                     },

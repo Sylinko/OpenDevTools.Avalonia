@@ -19,24 +19,7 @@
             Height="24"
             Classes.recording="{Binding IsActivelyCapturing}"
             Command="{Binding TogglePauseCommand}"
-            ToolTip.Tip="{Binding PauseToolTip}">
-            <Panel
-              Width="14" Height="14">
-              <Ellipse
-                Classes="record-ring" Width="14"
-                Height="14" StrokeThickness="1.6"/>
-              <Border
-                Classes="record-stop" Width="5.5"
-                Height="5.5" HorizontalAlignment="Center"
-                VerticalAlignment="Center" CornerRadius="1.5"
-                IsVisible="{Binding IsActivelyCapturing}"/>
-              <Ellipse
-                Classes="record-dot" Width="6"
-                Height="6" HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                IsVisible="{Binding !IsActivelyCapturing}"/>
-            </Panel>
-          </Button>
+            ToolTip.Tip="{Binding PauseToolTip}"/>
 
           <Button
             Classes="dev-icon-btn" Width="24"
@@ -174,7 +157,9 @@
             <!--  Sources Flyout  -->
             <Button
               Classes="dev-icon-btn" Width="24"
-              Height="24" ToolTip.Tip="Configure active log sources">
+              Height="24"
+              Classes.active="{Binding HasActiveCaptureFilter}"
+              ToolTip.Tip="Log sources and capture settings">
               <controls:DevIcon
                 Kind="Sliders" Size="14"/>
               <Button.Flyout>
@@ -212,16 +197,29 @@
                         FontSize="11" Text="Avalonia min level"/>
                       <ComboBox
                         Classes="dev-inline-combo"
+                        IsEnabled="{Binding IsAvaloniaLoggerEnabled}"
                         ItemsSource="{Binding AvaloniaMinLevelOptions}"
                         SelectedItem="{Binding AvaloniaLoggerMinLevel, Mode=TwoWay}"/>
                     </DockPanel>
+                    <StackPanel Spacing="3">
+                      <TextBlock
+                        Classes="muted" FontSize="11"
+                        Text="Capture filter (one per line; -/! exclude, # comment)"/>
+                      <TextBox
+                        Classes="dev-multiline-input" Height="72"
+                        PlaceholderText="# One rule per line&#10;-Avalonia/Visual&#10;-Binding"
+                        Text="{Binding CaptureFilter, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                    </StackPanel>
                     <CheckBox
                       Content="Group consecutive duplicates"
                       IsChecked="{Binding GroupDuplicates, Mode=TwoWay}"/>
+                    <Border
+                      Height="1"
+                      Background="{DynamicResource DevBorderBrush}"/>
                     <Button
                       Classes="dev-small-btn" HorizontalAlignment="Right"
                       Command="{Binding ResetFiltersCommand}"
-                      Content="Reset Filters"/>
+                      Content="Reset View Filters"/>
                   </StackPanel>
                 </Flyout>
               </Button.Flyout>
@@ -385,12 +383,15 @@
         Name="ConsoleList" Classes="dev-console-list"
         controls:ListBoxAssist.AlternateRows="True"
         controls:ListBoxAssist.AutoScroll="{Binding IsAutoScrollEnabled, Mode=TwoWay}"
+        AutoScrollToSelectedItem="False"
         ItemsSource="{Binding Rows}"
         KeyDown="OnConsoleListKeyDown"
         SelectedItem="{Binding SelectedRow, Mode=TwoWay}">
         <ListBox.ItemsPanel>
           <ItemsPanelTemplate>
-            <VirtualizingStackPanel/>
+            <controls:VariableHeightVirtualizingStackPanel
+              Classes="dev-console-panel" CacheLength="0.5"
+              RecycleHysteresisLength="0.5"/>
           </ItemsPanelTemplate>
         </ListBox.ItemsPanel>
         <ListBox.ItemTemplate>

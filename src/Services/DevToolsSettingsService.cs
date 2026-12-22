@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -128,69 +129,57 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetSetting(ref field, value);
     } = ExternalEditorKind.AutoDetect;
 
+    [AllowNull]
     public string CustomEditorCommand
     {
         get;
-        set => SetSetting(ref field, value);
+        set => SetSetting(ref field, value ?? string.Empty);
     } = string.Empty;
 
+    [AllowNull]
     public string CustomEditorArguments
     {
         get;
-        set => SetSetting(ref field, value);
+        set => SetSetting(ref field, value ?? "\"{file}:{line}:{column}\"");
     } = "\"{file}:{line}:{column}\"";
 
+    [AllowNull]
     public string CustomEditorUrlTemplate
     {
         get;
-        set => SetSetting(ref field, value);
+        set => SetSetting(ref field, value ?? "vscode://file/{file}:{line}:{column}");
     } = "vscode://file/{file}:{line}:{column}";
 
-    public EventRecorderMode EventRecorderMode
+    public bool EventRecorderEnabled
     {
         get;
         set => SetSetting(ref field, value);
-    } = EventRecorderMode.Smart;
+    } = true;
 
     public int EventRecorderMaxCount
     {
         get;
-        set
-        {
-            var clamped = Math.Clamp(value, MinEventRecorderMaxCount, MaxEventRecorderMaxCount);
-            if (field == clamped)
-            {
-                return;
-            }
-
-            field = clamped;
-            RaisePropertyChanged();
-            MarkSettingChanged();
-        }
+        set => SetClampedInt(ref field, value, MinEventRecorderMaxCount, MaxEventRecorderMaxCount);
     } = 10_000;
 
     public int EventRecorderMaxMemoryMegabytes
     {
         get;
-        set
-        {
-            var clamped = Math.Clamp(value, MinEventRecorderMaxMemoryMegabytes, MaxEventRecorderMaxMemoryMegabytes);
-            if (field == clamped)
-            {
-                return;
-            }
-
-            field = clamped;
-            RaisePropertyChanged();
-            MarkSettingChanged();
-        }
+        set => SetClampedInt(ref field, value, MinEventRecorderMaxMemoryMegabytes, MaxEventRecorderMaxMemoryMegabytes);
     } = 16;
 
-    public bool EventRecorderCaptureHighFrequency
+    public bool EventRecorderGroupDuplicates
     {
         get;
         set => SetSetting(ref field, value);
     } = true;
+
+    [AllowNull]
+    public string EventRecorderCaptureFilter
+    {
+        get;
+        set => SetSetting(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     public TimelineWheelMode TimelineWheelMode
     {
@@ -256,18 +245,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     public int ConsoleMaxLogCount
     {
         get;
-        set
-        {
-            var clamped = Math.Clamp(value, MinConsoleMaxLogCount, MaxConsoleMaxLogCount);
-            if (field == clamped)
-            {
-                return;
-            }
-
-            field = clamped;
-            RaisePropertyChanged();
-            MarkSettingChanged();
-        }
+        set => SetClampedInt(ref field, value, MinConsoleMaxLogCount, MaxConsoleMaxLogCount);
     } = 10_000;
 
     public bool ConsoleCaptureAvaloniaLogger
@@ -305,6 +283,13 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         get;
         set => SetSetting(ref field, value);
     } = true;
+
+    [AllowNull]
+    public string ConsoleCaptureFilter
+    {
+        get;
+        set => SetSetting(ref field, value ?? string.Empty);
+    } = string.Empty;
 
     public bool IsAccelerateBannerDismissed
     {
@@ -354,66 +339,69 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     public void Load()
     {
-        _isLoading = true;
-        try
+        _saveDebouncer.Cancel();
+        lock (_writeLock)
         {
-            _saveDebouncer.Cancel();
-            lock (_saveLock)
+            _isLoading = true;
+            try
             {
-                _hasPendingSave = false;
-                _hasPendingLocalEdits = false;
-            }
-
-            ApplyDefaultsFromOptions();
-
-            if (!IsPersistenceEnabled)
-            {
-                StorageWarning = null;
-                return;
-            }
-
-            StorageWarning = _fallbackWarning;
-
-            if (string.IsNullOrWhiteSpace(SettingsFilePath))
-            {
-                SetStorageWarning("Settings file path is empty; settings will remain in memory for this session.");
-                return;
-            }
-
-            var directory = Path.GetDirectoryName(SettingsFilePath);
-            if (!string.IsNullOrWhiteSpace(directory) && File.Exists(directory))
-            {
-                SetStorageWarning($"Settings path '{directory}' is a file, not a directory; using in-memory defaults.");
-                return;
-            }
-
-            if (File.Exists(SettingsFilePath))
-            {
-                var json = File.ReadAllText(SettingsFilePath, Encoding.UTF8);
-                var data = JsonSerializer.Deserialize(json, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);
-                if (data is null)
+                lock (_saveLock)
                 {
-                    SetStorageWarning($"Settings file '{SettingsFilePath}' was empty or invalid; using defaults.");
+                    _hasPendingSave = false;
+                    _hasPendingLocalEdits = false;
+                }
+
+                ApplyDefaultsFromOptions();
+
+                if (!IsPersistenceEnabled)
+                {
+                    UpdateStorageWarning(null);
                     return;
                 }
 
-                ApplyPersistedData(data);
-                return;
-            }
+                UpdateStorageWarning(_fallbackWarning);
 
-            // Probe readability of an existing directory so ACL errors surface immediately as warnings.
-            if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
-            {
-                _ = Directory.EnumerateFileSystemEntries(directory).Take(1).ToList();
+                if (string.IsNullOrWhiteSpace(SettingsFilePath))
+                {
+                    SetStorageWarning("Settings file path is empty; settings will remain in memory for this session.");
+                    return;
+                }
+
+                var directory = Path.GetDirectoryName(SettingsFilePath);
+                if (!string.IsNullOrWhiteSpace(directory) && File.Exists(directory))
+                {
+                    SetStorageWarning($"Settings path '{directory}' is a file, not a directory; using in-memory defaults.");
+                    return;
+                }
+
+                if (File.Exists(SettingsFilePath))
+                {
+                    var json = File.ReadAllText(SettingsFilePath, Encoding.UTF8);
+                    var data = JsonSerializer.Deserialize(json, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);
+                    if (data is null)
+                    {
+                        SetStorageWarning($"Settings file '{SettingsFilePath}' was empty or invalid; using defaults.");
+                        return;
+                    }
+
+                    ApplyPersistedData(data);
+                    return;
+                }
+
+                // Probe readability of an existing directory so ACL errors surface immediately as warnings.
+                if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+                {
+                    _ = Directory.EnumerateFileSystemEntries(directory).Take(1).ToList();
+                }
             }
-        }
-        catch (Exception ex)
-        {
-            SetStorageWarning($"Could not read settings from '{SettingsFilePath}': {ex.Message}");
-        }
-        finally
-        {
-            _isLoading = false;
+            catch (Exception ex)
+            {
+                SetStorageWarning($"Could not read settings from '{SettingsFilePath}': {ex.Message}");
+            }
+            finally
+            {
+                _isLoading = false;
+            }
         }
     }
 
@@ -479,20 +467,25 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     public void ResetToDefaults()
     {
-        _isLoading = true;
-        try
+        _saveDebouncer.Cancel();
+        lock (_writeLock)
         {
-            ApplyDefaultsFromOptions();
-        }
-        finally
-        {
-            _isLoading = false;
-        }
+            _isLoading = true;
+            try
+            {
+                ApplyDefaultsFromOptions();
+            }
+            finally
+            {
+                _isLoading = false;
+            }
 
-        lock (_saveLock)
-        {
-            _hasPendingLocalEdits = true;
-            _editVersion++;
+            lock (_saveLock)
+            {
+                _hasPendingLocalEdits = true;
+                _editVersion++;
+                _hasPendingSave = false;
+            }
         }
 
         if (IsPersistenceEnabled)
@@ -539,28 +532,27 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         CustomEditorCommand = string.Empty;
         CustomEditorArguments = "\"{file}:{line}:{column}\"";
         CustomEditorUrlTemplate = "vscode://file/{file}:{line}:{column}";
-        EventRecorderMode = Enum.IsDefined(_options.EventRecorder.InitialMode) ? _options.EventRecorder.InitialMode : EventRecorderMode.Smart;
-        EventRecorderMaxCount = Math.Clamp(_options.EventRecorder.MaxEventCount, MinEventRecorderMaxCount, MaxEventRecorderMaxCount);
-        EventRecorderMaxMemoryMegabytes = Math.Clamp(
-            _options.EventRecorder.MaxMemoryMegabytes,
-            MinEventRecorderMaxMemoryMegabytes,
-            MaxEventRecorderMaxMemoryMegabytes);
-        EventRecorderCaptureHighFrequency = _options.EventRecorder.CaptureHighFrequencyInSmartMode;
+        EventRecorderCaptureFilter = _options.EventRecorder.CaptureFilter;
+        EventRecorderGroupDuplicates = _options.EventRecorder.GroupDuplicates;
+        EventRecorderMaxCount = _options.EventRecorder.MaxEventCount;
+        EventRecorderMaxMemoryMegabytes = _options.EventRecorder.MaxMemoryMegabytes;
+        EventRecorderEnabled = _options.EventRecorder.Enabled;
         TimelineWheelMode = TimelineWheelMode.Zoom;
         EventTimeColumnWidth = DevToolsColumnDefaults.DefaultEventTimeWidth;
         EventNameColumnWidth = DevToolsColumnDefaults.DefaultEventNameWidth;
         EventSourceColumnWidth = DevToolsColumnDefaults.DefaultEventSourceWidth;
         EventHandledByColumnWidth = DevToolsColumnDefaults.DefaultEventHandledByWidth;
         EventDurationColumnWidth = DevToolsColumnDefaults.DefaultEventDurationWidth;
-        ConsoleMaxLogCount = Math.Clamp(_options.Console.MaxLogCount, MinConsoleMaxLogCount, MaxConsoleMaxLogCount);
-        ConsoleCaptureAvaloniaLogger = _options.Console.CaptureAvaloniaLogger;
+        ConsoleCaptureFilter = _options.Console.CaptureFilter;
         ConsoleAvaloniaLoggerMinLevel = Enum.IsDefined(_options.Console.AvaloniaLoggerMinLevel) ?
             _options.Console.AvaloniaLoggerMinLevel :
             DevToolsLogLevel.Warning;
+        ConsoleGroupDuplicates = _options.Console.GroupConsecutiveDuplicates;
+        ConsoleMaxLogCount = _options.Console.MaxLogCount;
+        ConsoleCaptureAvaloniaLogger = _options.Console.CaptureAvaloniaLogger;
         ConsoleCaptureSystemTrace = _options.Console.CaptureSystemTrace;
         ConsoleCaptureStandardOutput = _options.Console.CaptureStandardOutput;
         ConsoleCaptureUnobservedTaskExceptions = _options.Console.CaptureUnobservedTaskExceptions;
-        ConsoleGroupDuplicates = _options.Console.GroupConsecutiveDuplicates;
         IsAccelerateBannerDismissed = false;
     }
 
@@ -626,9 +618,14 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             CustomEditorUrlTemplate = customUrlTemplate;
         }
 
-        if (data.EventRecorderMode is { } recorderMode && Enum.IsDefined(recorderMode))
+        if (data.EventRecorderCaptureFilter is { } eventCaptureFilter)
         {
-            EventRecorderMode = recorderMode;
+            EventRecorderCaptureFilter = eventCaptureFilter;
+        }
+
+        if (data.EventRecorderGroupDuplicates is { } groupDuplicates)
+        {
+            EventRecorderGroupDuplicates = groupDuplicates;
         }
 
         if (data.EventRecorderMaxCount is { } recorderMaxCount)
@@ -641,9 +638,9 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             EventRecorderMaxMemoryMegabytes = recorderMaxMemory;
         }
 
-        if (data.EventRecorderCaptureHighFrequency is { } captureHighFrequency)
+        if (data.EventRecorderEnabled is { } recorderEnabled)
         {
-            EventRecorderCaptureHighFrequency = captureHighFrequency;
+            EventRecorderEnabled = recorderEnabled;
         }
 
         if (data.TimelineWheelMode is { } timelineWheelMode && Enum.IsDefined(timelineWheelMode))
@@ -676,6 +673,21 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             EventDurationColumnWidth = eventDurationWidth;
         }
 
+        if (data.ConsoleCaptureFilter is { } consoleCaptureFilter)
+        {
+            ConsoleCaptureFilter = consoleCaptureFilter;
+        }
+
+        if (data.ConsoleAvaloniaLoggerMinLevel is { } avaloniaMinLevel && Enum.IsDefined(avaloniaMinLevel))
+        {
+            ConsoleAvaloniaLoggerMinLevel = avaloniaMinLevel;
+        }
+
+        if (data.ConsoleGroupDuplicates is { } consoleGroupDuplicates)
+        {
+            ConsoleGroupDuplicates = consoleGroupDuplicates;
+        }
+
         if (data.ConsoleMaxLogCount is { } consoleMaxLogCount)
         {
             ConsoleMaxLogCount = consoleMaxLogCount;
@@ -684,11 +696,6 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         if (data.ConsoleCaptureAvaloniaLogger is { } captureAvaloniaLogger)
         {
             ConsoleCaptureAvaloniaLogger = captureAvaloniaLogger;
-        }
-
-        if (data.ConsoleAvaloniaLoggerMinLevel is { } avaloniaMinLevel && Enum.IsDefined(avaloniaMinLevel))
-        {
-            ConsoleAvaloniaLoggerMinLevel = avaloniaMinLevel;
         }
 
         if (data.ConsoleCaptureSystemTrace is { } captureSystemTrace)
@@ -706,15 +713,21 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             ConsoleCaptureUnobservedTaskExceptions = captureTaskExceptions;
         }
 
-        if (data.ConsoleGroupDuplicates is { } consoleGroupDuplicates)
-        {
-            ConsoleGroupDuplicates = consoleGroupDuplicates;
-        }
-
         if (data.IsAccelerateBannerDismissed is { } dismissed)
         {
             IsAccelerateBannerDismissed = dismissed;
         }
+    }
+
+    private void SetClampedInt(
+        ref int backingField,
+        int value,
+        int min,
+        int max,
+        [CallerMemberName] string? propertyName = null)
+    {
+        var clamped = Math.Clamp(value, min, max);
+        SetSetting(ref backingField, clamped, propertyName);
     }
 
     private void SetClampedDouble(
@@ -726,43 +739,54 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         [CallerMemberName] string? propertyName = null)
     {
         var clamped = Math.Clamp(double.IsFinite(value) ? value : defaultValue, min, max);
-        if (Math.Abs(backingField - clamped) < 0.01)
-        {
-            return;
-        }
-
-        backingField = clamped;
-        RaisePropertyChanged(propertyName);
-        MarkSettingChanged();
-    }
-
-    private void SetSetting<T>(ref T backingField, T value, [CallerMemberName] string? propertyName = null)
-    {
-        if (SetProperty(ref backingField, value, propertyName))
-        {
-            MarkSettingChanged();
-        }
-    }
-
-    private void MarkSettingChanged()
-    {
-        if (_isLoading)
-        {
-            return;
-        }
-
+        var shouldSchedule = false;
         lock (_saveLock)
         {
-            if (_isDisposed)
+            if (Math.Abs(backingField - clamped) < 0.01)
             {
                 return;
             }
 
-            _hasPendingLocalEdits = true;
-            _editVersion++;
+            backingField = clamped;
+            if (!_isLoading && !_isDisposed)
+            {
+                _hasPendingLocalEdits = true;
+                _editVersion++;
+                shouldSchedule = true;
+            }
         }
 
-        ScheduleSave();
+        RaisePropertyChanged(propertyName);
+        if (shouldSchedule)
+        {
+            ScheduleSave();
+        }
+    }
+
+    private void SetSetting<T>(ref T backingField, T value, [CallerMemberName] string? propertyName = null)
+    {
+        var shouldSchedule = false;
+        lock (_saveLock)
+        {
+            if (EqualityComparer<T>.Default.Equals(backingField, value))
+            {
+                return;
+            }
+
+            backingField = value;
+            if (!_isLoading && !_isDisposed)
+            {
+                _hasPendingLocalEdits = true;
+                _editVersion++;
+                shouldSchedule = true;
+            }
+        }
+
+        RaisePropertyChanged(propertyName);
+        if (shouldSchedule)
+        {
+            ScheduleSave();
+        }
     }
 
     private void ScheduleSave()
@@ -830,10 +854,11 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                         CustomEditorCommand = CustomEditorCommand,
                         CustomEditorArguments = CustomEditorArguments,
                         CustomEditorUrlTemplate = CustomEditorUrlTemplate,
-                        EventRecorderMode = EventRecorderMode,
+                        EventRecorderEnabled = EventRecorderEnabled,
                         EventRecorderMaxCount = EventRecorderMaxCount,
                         EventRecorderMaxMemoryMegabytes = EventRecorderMaxMemoryMegabytes,
-                        EventRecorderCaptureHighFrequency = EventRecorderCaptureHighFrequency,
+                        EventRecorderGroupDuplicates = EventRecorderGroupDuplicates,
+                        EventRecorderCaptureFilter = EventRecorderCaptureFilter,
                         TimelineWheelMode = TimelineWheelMode,
                         EventTimeColumnWidth = EventTimeColumnWidth,
                         EventNameColumnWidth = EventNameColumnWidth,
@@ -847,6 +872,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                         ConsoleCaptureStandardOutput = ConsoleCaptureStandardOutput,
                         ConsoleCaptureUnobservedTaskExceptions = ConsoleCaptureUnobservedTaskExceptions,
                         ConsoleGroupDuplicates = ConsoleGroupDuplicates,
+                        ConsoleCaptureFilter = ConsoleCaptureFilter,
                         IsAccelerateBannerDismissed = IsAccelerateBannerDismissed,
                     };
                 }
@@ -896,11 +922,15 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     {
         if (Dispatcher.UIThread.CheckAccess())
         {
-            if (!_isDisposed)
+            lock (_saveLock)
             {
-                StorageWarning = message;
+                if (_isDisposed)
+                {
+                    return;
+                }
             }
 
+            StorageWarning = message;
             return;
         }
 
