@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Resources;
 using OpenDevTools.Avalonia.Inspection.Styles;
 using OpenDevTools.Avalonia.Inspection.Trees;
 using OpenDevTools.Avalonia.Services;
@@ -11,9 +12,10 @@ namespace OpenDevTools.Avalonia.Views.Elements;
 
 internal enum ElementsDetailsTab
 {
-    Styles,
     Properties,
     Layout,
+    Styles,
+    Resources,
     Events,
 }
 
@@ -36,6 +38,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
     private SourceLocation? _selectedSourceLocation;
     private PropertyPaneFilterState _savedPropertyFilterState = PropertyPaneFilterState.Default;
     private StylesFilterState _savedStylesFilterState = StylesFilterState.Default;
+    private ElementResourcesFilterState _savedResourcesFilterState = ElementResourcesFilterState.Default;
     private ElementEventsFilterState _savedElementEventsFilterState = ElementEventsFilterState.Default;
 
     public ElementsViewModel(DevToolsSession session, Action<object>? openInGlobalEvents = null)
@@ -116,10 +119,16 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         {
             if (SetProperty(ref _selectedDetailsTab, value))
             {
-                RaisePropertyChanged(nameof(IsStylesTab));
                 RaisePropertyChanged(nameof(IsPropertiesTab));
                 RaisePropertyChanged(nameof(IsLayoutTab));
+                RaisePropertyChanged(nameof(IsStylesTab));
+                RaisePropertyChanged(nameof(IsResourcesTab));
                 RaisePropertyChanged(nameof(IsEventsTab));
+
+                if (CurrentResources is { } resourcesVm)
+                {
+                    resourcesVm.IsViewActive = IsViewActive && value == ElementsDetailsTab.Resources;
+                }
 
                 if (CurrentEvents is { } eventsVm)
                 {
@@ -129,11 +138,13 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         }
     }
 
-    public bool IsStylesTab => _selectedDetailsTab == ElementsDetailsTab.Styles;
-
     public bool IsPropertiesTab => _selectedDetailsTab == ElementsDetailsTab.Properties;
 
     public bool IsLayoutTab => _selectedDetailsTab == ElementsDetailsTab.Layout;
+
+    public bool IsStylesTab => _selectedDetailsTab == ElementsDetailsTab.Styles;
+
+    public bool IsResourcesTab => _selectedDetailsTab == ElementsDetailsTab.Resources;
 
     public bool IsEventsTab => _selectedDetailsTab == ElementsDetailsTab.Events;
 
@@ -200,6 +211,12 @@ internal sealed class ElementsViewModel : ActivatableViewModel
     public bool HasLayout => _currentLayout is not null;
 
     public PropertiesExplorerViewModel? CurrentProperties
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public ElementResourcesViewModel? CurrentResources
     {
         get;
         private set => SetProperty(ref field, value);
@@ -310,6 +327,36 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         }
     }
 
+    public void NavigateToElementAndProperty(object target, AvaloniaProperty? property = null)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        SelectTarget(target);
+        if (property is not null && ReferenceEquals(SelectedNode?.Target, target))
+        {
+            NavigateToProperty(property);
+        }
+    }
+
+    public void RevealResource(object target, object resourceKey)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(SelectedNode?.Target, target))
+        {
+            SelectTarget(target);
+        }
+
+        SelectedDetailsTab = ElementsDetailsTab.Resources;
+        CurrentResources?.FocusResourceKey(resourceKey);
+    }
+
     public void SetHoveredTreeNode(ElementTreeNode? node)
     {
         if (node?.Target is Visual visual)
@@ -330,6 +377,11 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
     protected override void OnActivated(CompositeDisposable activeDisposables)
     {
+        if (CurrentResources is { } resourcesVm)
+        {
+            resourcesVm.IsViewActive = _selectedDetailsTab == ElementsDetailsTab.Resources;
+        }
+
         if (CurrentEvents is { } eventsVm)
         {
             eventsVm.IsViewActive = _selectedDetailsTab == ElementsDetailsTab.Events;
@@ -338,6 +390,11 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
     protected override void OnDeactivated()
     {
+        if (CurrentResources is { } resourcesVm)
+        {
+            resourcesVm.IsViewActive = false;
+        }
+
         if (CurrentEvents is { } eventsVm)
         {
             eventsVm.IsViewActive = false;
@@ -413,7 +470,12 @@ internal sealed class ElementsViewModel : ActivatableViewModel
                 _session.Settings.PropertyNameColumnWidth,
                 _session.Settings.PropertyValueColumnWidth,
                 _savedPropertyFilterState,
-                _session.RefreshHold);
+                _session.RefreshHold,
+                _session.SourceLocator,
+                _session.SourceNavigationService,
+                _session.SourceSnippetReader,
+                NavigateToElementAndProperty,
+                RevealResource);
             properties.ModeChanged += OnPropertiesModeChanged;
             properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
             properties.ValueColumnWidthChanged += OnPropertiesValueColumnWidthChanged;
@@ -446,6 +508,15 @@ internal sealed class ElementsViewModel : ActivatableViewModel
             CurrentLayout = avaloniaObject is Visual visual
                 ? new ElementLayoutViewModel(visual, _session.MutationRecorder, _session.RefreshHold)
                 : null;
+
+            CurrentResources = new ElementResourcesViewModel(
+                avaloniaObject,
+                _session,
+                () => GetClipboard(avaloniaObject),
+                SelectTarget,
+                InspectResourceValueInProperties,
+                _savedResourcesFilterState,
+                isInitiallyActive: IsViewActive && _selectedDetailsTab == ElementsDetailsTab.Resources);
 
             if (!_isSyncingSelection && avaloniaObject is Visual selectedVisual)
             {
@@ -514,6 +585,13 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
         CurrentLayout?.Dispose();
         CurrentLayout = null;
+
+        if (CurrentResources is { } resourcesVm)
+        {
+            _savedResourcesFilterState = resourcesVm.CaptureFilterState();
+            resourcesVm.Dispose();
+            CurrentResources = null;
+        }
 
         if (CurrentEvents is { } eventsVm)
         {
@@ -629,6 +707,15 @@ internal sealed class ElementsViewModel : ActivatableViewModel
     {
         SelectedDetailsTab = ElementsDetailsTab.Properties;
         CurrentProperties?.NavigateToProperty(property);
+    }
+
+    private void InspectResourceValueInProperties(object value, string label)
+    {
+        SelectedDetailsTab = ElementsDetailsTab.Properties;
+        if (CurrentProperties is { NavigationFrames.Count: > 0 } properties)
+        {
+            properties.OpenAuxiliaryTarget(properties.NavigationFrames[0], value, label);
+        }
     }
 
     private void ToggleSearch()

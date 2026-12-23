@@ -225,37 +225,47 @@
       Classes="dev-splitter" Grid.Column="1"
       ResizeDirection="Columns"/>
 
-    <!--  Right Pane: Underlined Sub-Tabs (Styles | Properties | Layout)  -->
+    <!--  Right Pane: Underlined Sub-Tabs (Properties | Layout | Styles | Resources | Events)  -->
     <DockPanel Grid.Column="2">
       <Border
         Classes="dev-pane-header" DockPanel.Dock="Top">
-        <StackPanel
-          Orientation="Horizontal" Spacing="2">
-          <Button
-            Classes="dev-subtab"
-            Classes.active="{Binding IsStylesTab}"
-            Command="{Binding SelectDetailsTabCommand}"
-            CommandParameter="{x:Static elements:ElementsDetailsTab.Styles}"
-            Content="Styles"/>
-          <Button
-            Classes="dev-subtab"
-            Classes.active="{Binding IsPropertiesTab}"
-            Command="{Binding SelectDetailsTabCommand}"
-            CommandParameter="{x:Static elements:ElementsDetailsTab.Properties}"
-            Content="Properties"/>
-          <Button
-            Classes="dev-subtab"
-            Classes.active="{Binding IsLayoutTab}"
-            Command="{Binding SelectDetailsTabCommand}"
-            CommandParameter="{x:Static elements:ElementsDetailsTab.Layout}"
-            Content="Layout"/>
-          <Button
-            Classes="dev-subtab"
-            Classes.active="{Binding IsEventsTab}"
-            Command="{Binding SelectDetailsTabCommand}"
-            CommandParameter="{x:Static elements:ElementsDetailsTab.Events}"
-            Content="Events"/>
-        </StackPanel>
+        <ScrollViewer
+          Classes="dev-compact-scroll" HorizontalScrollBarVisibility="Auto"
+          VerticalScrollBarVisibility="Disabled">
+          <StackPanel
+            Orientation="Horizontal" Spacing="2">
+            <Button
+              Classes="dev-subtab"
+              Classes.active="{Binding IsPropertiesTab}"
+              Command="{Binding SelectDetailsTabCommand}"
+              CommandParameter="{x:Static elements:ElementsDetailsTab.Properties}"
+              Content="Properties"/>
+            <Button
+              Classes="dev-subtab"
+              Classes.active="{Binding IsLayoutTab}"
+              Command="{Binding SelectDetailsTabCommand}"
+              CommandParameter="{x:Static elements:ElementsDetailsTab.Layout}"
+              Content="Layout"/>
+            <Button
+              Classes="dev-subtab"
+              Classes.active="{Binding IsStylesTab}"
+              Command="{Binding SelectDetailsTabCommand}"
+              CommandParameter="{x:Static elements:ElementsDetailsTab.Styles}"
+              Content="Styles"/>
+            <Button
+              Classes="dev-subtab"
+              Classes.active="{Binding IsResourcesTab}"
+              Command="{Binding SelectDetailsTabCommand}"
+              CommandParameter="{x:Static elements:ElementsDetailsTab.Resources}"
+              Content="Resources"/>
+            <Button
+              Classes="dev-subtab"
+              Classes.active="{Binding IsEventsTab}"
+              Command="{Binding SelectDetailsTabCommand}"
+              CommandParameter="{x:Static elements:ElementsDetailsTab.Events}"
+              Content="Events"/>
+          </StackPanel>
+        </ScrollViewer>
       </Border>
 
       <Panel>
@@ -266,16 +276,20 @@
           Text="No element selected"/>
 
         <Panel IsVisible="{Binding HasSelection}">
-          <Panel IsVisible="{Binding IsStylesTab}">
-            <elements:StylesView ViewModel="{Binding CurrentStyles}"/>
-          </Panel>
-
           <Panel IsVisible="{Binding IsPropertiesTab}">
             <properties:PropertiesView ViewModel="{Binding CurrentProperties}"/>
           </Panel>
 
           <Panel IsVisible="{Binding IsLayoutTab}">
             <elements:LayoutView ViewModel="{Binding CurrentLayout}"/>
+          </Panel>
+
+          <Panel IsVisible="{Binding IsStylesTab}">
+            <elements:StylesView ViewModel="{Binding CurrentStyles}"/>
+          </Panel>
+
+          <Panel IsVisible="{Binding IsResourcesTab}">
+            <elements:ElementResourcesView ViewModel="{Binding CurrentResources}"/>
           </Panel>
 
           <Panel IsVisible="{Binding IsEventsTab}">
