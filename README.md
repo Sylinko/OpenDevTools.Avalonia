@@ -38,7 +38,7 @@ While Accelerate represents the official flagship tooling, many developers and o
   - Inspect hierarchies seamlessly across **Hybrid**, **Visual**, and **Logical** trees with fast search and live selection sync
   - Hold `Ctrl+Shift` to pick elements directly in the host window (scroll wheel cycles overlapping layers), paired with a live **Box Model** adorner
   - Inspect applied styles, classes, pseudo-classes, and Value Frames with style `Go to Source` and cross-tab `Reveal in Resources`
-  - Inspect scoped **Resources** (`Local` / `Ancestors` / `App`) with effective `ThemeVariant` resolution, shadowing indicators, filtering, and source navigation
+  - Inspect and live-edit scoped **Resources** (`Local` / `Ancestors` / `App`) with effective `ThemeVariant` resolution, shadowing indicators, one-click `Override locally`, and reversible resource dictionary change tracking/export
 - **Property Explorer & Rich Editors**
   - Switch between **Miller Columns** and **Drill-In** views with sticky group headers, persisted resizable columns, and ReadOnly / CLR / Modified / search filters
   - Inspect and edit collections, dictionaries, and multidimensional arrays with inline add/remove and drag-to-reorder
@@ -73,7 +73,7 @@ This project is fully open-source and free. Your support will improve this proje
   - [x] Hybrid, Visual, and Logical element trees
   - [x] Interactive element picker and Box Model adorner
   - [x] Styles, classes, pseudo-classes, and Value Frames inspector with `Go to Source`
-  - [x] Scoped `Resources` inspector (`Local` / `Ancestors` / `App`, `ThemeVariant`, shadowing)
+  - [x] Scoped `Resources` inspector with live in-place editing, `Override locally`, and reversible dictionary tracking (`Local` / `Ancestors` / `App`, `ThemeVariant`, shadowing)
   - [ ] 3D View
 - **Properties & Live Editing**
   - [x] Dual-mode property explorer (Miller Columns & Drill-In) with search, filters, and collection editing

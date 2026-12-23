@@ -1,12 +1,14 @@
+using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
 internal sealed record PropertyEditorContext(
     PropertyEntry Entry,
-    PropertiesExplorerViewModel Explorer,
+    PropertiesExplorerViewModel? Explorer,
     Action OpenDrillIn,
-    Func<object?, (bool Success, string? Error)> CommitValue);
+    Func<object?, (bool Success, string? Error)> CommitValue,
+    Func<IClipboard?>? ClipboardProvider = null);
 
 internal interface IPropertyEditorProvider
 {

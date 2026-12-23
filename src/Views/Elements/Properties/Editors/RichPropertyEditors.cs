@@ -299,7 +299,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
             };
             copyBtn.Click += (_, _) =>
             {
-                if (context.Explorer.ClipboardProvider?.Invoke() is { } clipboard && !string.IsNullOrEmpty(editor.Text))
+                if ((context.Explorer?.ClipboardProvider ?? context.ClipboardProvider)?.Invoke() is { } clipboard && !string.IsNullOrEmpty(editor.Text))
                 {
                     clipboard.SetTextAsync(editor.Text).Detach("Failed to copy text value.");
                 }

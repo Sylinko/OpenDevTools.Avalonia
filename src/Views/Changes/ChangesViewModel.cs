@@ -256,6 +256,24 @@ internal sealed class ChangeItemViewModel : ObservableObject
             return (string.Empty, null);
         }
 
+        if (entry.IsResourceDictionaryTarget)
+        {
+            var sb = new StringBuilder();
+            sb.Append("Resource in ");
+            sb.Append(!string.IsNullOrEmpty(entry.ResourceOwnerLabel) ? entry.ResourceOwnerLabel : entry.TargetDescription);
+            if (entry.ResourceThemeVariant is { } themeVariant)
+            {
+                sb.Append(" (").Append(themeVariant).Append(')');
+            }
+
+            if (!entry.OriginallyHadDictionaryKey)
+            {
+                sb.Append(" — new local override");
+            }
+
+            return ("Resource", sb.ToString());
+        }
+
         if (entry.Context.StyleProvenance is { } provenance)
         {
             var sb = new StringBuilder();

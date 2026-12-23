@@ -35,4 +35,7 @@ internal sealed record PropertyMutationRecord(
     FieldInfo? ClrField = null,
     bool IsAttached = false,
     PropertyExpressionSnapshot? OldExpression = null,
-    PropertyExpressionSnapshot? NewExpression = null);
+    PropertyExpressionSnapshot? NewExpression = null,
+    object? DictionaryKey = null,
+    string? ResourceOwnerLabel = null,
+    ThemeVariant? ResourceThemeVariant = null);

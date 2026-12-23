@@ -112,6 +112,18 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
                 $"<!-- Clear/remove {effectiveName} -->");
         }
 
+        if (entry.IsResourceDictionaryTarget && entry.DictionaryKey is { } dictKey)
+        {
+            if (entry.LastMutationKind == PropertyMutationKind.DictionaryRemove)
+            {
+                return new XamlSerializedValue(
+                    XamlSerializedKind.InlineAttribute,
+                    $"<!-- Remove resource {FormatResourceKeyAttribute(dictKey)} -->");
+            }
+
+            return SerializeResourceEntry(dictKey, entry.CurrentValue);
+        }
+
         if (entry.CurrentExpression is { } currentExpr)
         {
             return currentExpr.Recipe is { } recipe
@@ -157,6 +169,112 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
             entry.AvaloniaProperty?.OwnerType);
     }
 
+    private XamlSerializedValue SerializeResourceEntry(object key, object? value)
+    {
+        var keyAttr = FormatResourceKeyAttribute(key);
+        switch (value)
+        {
+            case null:
+                return new XamlSerializedValue(XamlSerializedKind.PropertyElement, $"<x:Null {keyAttr}/>");
+            case ISolidColorBrush solid:
+            {
+                var colorText = DefaultXamlValueSerializer.FormatColor(solid.Color);
+                var opacityAttr = Math.Abs(solid.Opacity - 1.0) >= 0.0005
+                    ? $" Opacity=\"{DefaultXamlValueSerializer.FormatDouble(solid.Opacity)}\""
+                    : string.Empty;
+                return new XamlSerializedValue(
+                    XamlSerializedKind.PropertyElement,
+                    $"<SolidColorBrush {keyAttr} Color=\"{colorText}\"{opacityAttr}/>");
+            }
+            case Color color:
+                return new XamlSerializedValue(
+                    XamlSerializedKind.PropertyElement,
+                    $"<Color {keyAttr}>{DefaultXamlValueSerializer.FormatColor(color)}</Color>");
+        }
+
+        var serialized = _serializer.SerializeValue(value, value.GetType());
+        if (!serialized.IsSupported)
+        {
+            return serialized;
+        }
+
+        if (serialized.Kind == XamlSerializedKind.PropertyElement)
+        {
+            var trimmed = serialized.Text.TrimStart();
+            if (trimmed.StartsWith('<'))
+            {
+                var tagEnd = 1;
+                while (tagEnd < trimmed.Length &&
+                       !char.IsWhiteSpace(trimmed[tagEnd]) &&
+                       trimmed[tagEnd] is not ('>' or '/'))
+                {
+                    tagEnd++;
+                }
+
+                return new XamlSerializedValue(
+                    XamlSerializedKind.PropertyElement,
+                    $"{trimmed[..tagEnd]} {keyAttr}{trimmed[tagEnd..]}");
+            }
+
+            return serialized;
+        }
+
+        var tag = MapResourceElementTag(value.GetType());
+        return new XamlSerializedValue(
+            XamlSerializedKind.PropertyElement,
+            $"<{tag} {keyAttr}>{serialized.Text}</{tag}>");
+    }
+
+    private static string FormatResourceKeyAttribute(object key)
+    {
+        if (key is Type keyType)
+        {
+            return $"x:Key=\"{{x:Type {DefaultXamlValueSerializer.EscapeXmlAttr(keyType.Name)}}}\"";
+        }
+
+        return $"x:Key=\"{DefaultXamlValueSerializer.EscapeXmlAttr(key.ToString() ?? string.Empty)}\"";
+    }
+
+    private static string MapResourceElementTag(Type type)
+    {
+        if (type == typeof(string))
+        {
+            return "x:String";
+        }
+
+        if (type == typeof(double))
+        {
+            return "x:Double";
+        }
+
+        if (type == typeof(float))
+        {
+            return "x:Single";
+        }
+
+        if (type == typeof(int))
+        {
+            return "x:Int32";
+        }
+
+        if (type == typeof(long))
+        {
+            return "x:Int64";
+        }
+
+        if (type == typeof(bool))
+        {
+            return "x:Boolean";
+        }
+
+        if (type == typeof(decimal))
+        {
+            return "x:Decimal";
+        }
+
+        return type.Name;
+    }
+
     private static string StripElementName(string description)
     {
         var hashIndex = description.IndexOf('#');
@@ -175,7 +293,8 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
     {
         if (entry.SourceLocation is not { IsLocalFile: true } location ||
             entry.IsStyleClassChange ||
-            entry.IsSubObjectChange)
+            entry.IsSubObjectChange ||
+            entry.IsResourceDictionaryTarget)
         {
             return null;
         }
@@ -359,19 +478,40 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
                     AppendOriginAnnotation(builder, entry);
                 }
 
-                if (entry.OriginalExpression is { } origExpr && entry.CurrentExpression is null)
+                if (entry.IsResourceDictionaryTarget)
                 {
-                    if (entry.LastMutationKind == PropertyMutationKind.DetachExpression)
+                    builder.Append(" *(resource in `");
+                    builder.Append(!string.IsNullOrEmpty(entry.ResourceOwnerLabel) ? entry.ResourceOwnerLabel : entry.TargetDescription);
+                    builder.Append('`');
+                    if (entry.ResourceThemeVariant is { } themeVariant)
                     {
-                        builder.Append(" *(detached ");
-                        builder.Append(origExpr.Kind);
-                        builder.Append(")*");
+                        builder.Append(", ThemeVariant: `");
+                        builder.Append(themeVariant);
+                        builder.Append('`');
                     }
-                    else if (entry.LastMutationKind == PropertyMutationKind.SetValue && !entry.WasOriginalExpressionDetached)
+
+                    if (!entry.OriginallyHadDictionaryKey)
                     {
-                        builder.Append(" *(local override over ");
-                        builder.Append(origExpr.Kind);
-                        builder.Append(")*");
+                        builder.Append(", new local override");
+                    }
+
+                    builder.Append(")*");
+                }
+
+                if (entry is { OriginalExpression: { } origExpr, CurrentExpression: null })
+                {
+                    switch (entry.LastMutationKind)
+                    {
+                        case PropertyMutationKind.DetachExpression:
+                            builder.Append(" *(detached ");
+                            builder.Append(origExpr.Kind);
+                            builder.Append(")*");
+                            break;
+                        case PropertyMutationKind.SetValue when !entry.WasOriginalExpressionDetached:
+                            builder.Append(" *(local override over ");
+                            builder.Append(origExpr.Kind);
+                            builder.Append(")*");
+                            break;
                     }
                 }
 

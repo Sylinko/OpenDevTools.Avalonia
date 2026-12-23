@@ -1,5 +1,6 @@
 using System.Reflection;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Properties.Collections;
 using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
@@ -50,7 +51,11 @@ internal sealed class ChangeEntry : ObservableObject
         ChangeSourceContext? context = null,
         PropertyExpressionSnapshot? originalExpression = null,
         PropertyExpressionSnapshot? currentExpression = null,
-        bool wasOriginalExpressionDetached = false)
+        bool wasOriginalExpressionDetached = false,
+        object? dictionaryKey = null,
+        bool originallyHadDictionaryKey = true,
+        string? resourceOwnerLabel = null,
+        ThemeVariant? resourceThemeVariant = null)
     {
         Id = id;
         TargetRef = new WeakReference<object>(target);
@@ -69,6 +74,11 @@ internal sealed class ChangeEntry : ObservableObject
         IsAttached = isAttached;
         IsStyleClassChange = isStyleClassChange;
         IsSubObjectChange = !ReferenceEquals(target, rootTarget);
+        IsResourceDictionaryTarget = target is IResourceDictionary;
+        DictionaryKey = dictionaryKey;
+        OriginallyHadDictionaryKey = originallyHadDictionaryKey;
+        ResourceOwnerLabel = resourceOwnerLabel;
+        ResourceThemeVariant = resourceThemeVariant;
         SourceLocation = sourceLocation;
         OriginalValue = originalValue;
         OriginalExpression = originalExpression;
@@ -118,6 +128,16 @@ internal sealed class ChangeEntry : ObservableObject
     public bool IsStyleClassChange { get; }
 
     public bool IsSubObjectChange { get; }
+
+    public bool IsResourceDictionaryTarget { get; }
+
+    public object? DictionaryKey { get; }
+
+    public bool OriginallyHadDictionaryKey { get; }
+
+    public string? ResourceOwnerLabel { get; }
+
+    public ThemeVariant? ResourceThemeVariant { get; }
 
     public SourceLocation? SourceLocation { get; }
 
@@ -406,15 +426,38 @@ internal sealed class ChangeEntry : ObservableObject
         (IsStyleClassChange ||
          AvaloniaProperty is not null ||
          ClrProperty is { CanWrite: true } ||
-         ClrField is { IsInitOnly: false, IsLiteral: false });
+         ClrField is { IsInitOnly: false, IsLiteral: false } ||
+         CanRevertDictionaryTarget());
+
+    private bool CanRevertDictionaryTarget()
+    {
+        if (EntryKind != PropertyEntryKind.DictionaryEntry ||
+            DictionaryKey is null ||
+            !TargetRef.TryGetTarget(out var target))
+        {
+            return false;
+        }
+
+        if (target is IResourceDictionary resourceDictionary)
+        {
+            return !resourceDictionary.IsReadOnly;
+        }
+
+        return CollectionAdapterRegistry.TryCreate(target) is { } adapter &&
+               (OriginallyHadDictionaryKey
+                   ? adapter.Capabilities.HasFlag(CollectionCapabilities.CanReplace)
+                   : adapter.Capabilities.HasFlag(CollectionCapabilities.CanRemove));
+    }
 
     public string DisplayPropertyName => IsStyleClassChange ? $".{PropertyName}" : PropertyName;
 
     public string OldValueSummary => IsStyleClassChange
         ? (OriginalClassPresent ? "present" : "absent")
-        : OriginalExpression is { } origExpr
-            ? origExpr.Summary
-            : PropertyEntry.FormatValueSummary(OriginalValue);
+        : EntryKind == PropertyEntryKind.DictionaryEntry && !OriginallyHadDictionaryKey
+            ? "(not defined)"
+            : OriginalExpression is { } origExpr
+                ? origExpr.Summary
+                : PropertyEntry.FormatValueSummary(OriginalValue);
 
     public string NewValueSummary => IsStyleClassChange
         ? (CurrentClassPresent ? "present" : "absent")

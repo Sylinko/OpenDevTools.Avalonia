@@ -13,6 +13,33 @@ internal partial class ElementResourcesView : DevUserControl<ElementResourcesVie
     {
         viewModel.FocusEntryRequested += OnFocusEntryRequested;
         subscriptions.Add(Disposable.Create(() => viewModel.FocusEntryRequested -= OnFocusEntryRequested));
+        subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
+        SyncValueEditorControl(viewModel);
+    }
+
+    protected override void OnViewModelDetached(ElementResourcesViewModel viewModel)
+    {
+        if (ResourceValueEditorHost is not null)
+        {
+            ResourceValueEditorHost.Child = null;
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is ElementResourcesViewModel viewModel &&
+            e.PropertyName == nameof(ElementResourcesViewModel.SelectedResourceEditorEntry))
+        {
+            SyncValueEditorControl(viewModel);
+        }
+    }
+
+    private void SyncValueEditorControl(ElementResourcesViewModel viewModel)
+    {
+        if (ResourceValueEditorHost is not null)
+        {
+            ResourceValueEditorHost.Child = viewModel.CreateSelectedResourceEditorControl();
+        }
     }
 
     private void OnFocusEntryRequested(object? sender, ElementResourceEntryViewModel entry)

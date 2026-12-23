@@ -16,8 +16,7 @@
             DockPanel.Dock="Right" VerticalAlignment="Center"
             Orientation="Horizontal" Spacing="6">
             <Border
-              Classes="dev-badge accent"
-              ToolTip.Tip="Effective ThemeVariant for this element">
+              Classes="dev-badge accent" ToolTip.Tip="Effective ThemeVariant for this element">
               <TextBlock Text="{Binding EffectiveThemeVariantText}"/>
             </Border>
             <CheckBox
@@ -83,8 +82,7 @@
     <Panel Grid.Row="1">
       <ListBox
         x:Name="ResourceListBox" Classes="dev-resource-list"
-        controls:ListBoxAssist.AlternateRows="True"
-        AutoScrollToSelectedItem="False"
+        controls:ListBoxAssist.AlternateRows="True" AutoScrollToSelectedItem="False"
         ItemsSource="{Binding Resources}"
         SelectedItem="{Binding SelectedResource, Mode=TwoWay}">
         <ListBox.ItemTemplate>
@@ -144,8 +142,8 @@
 
                 <TextBlock
                   Classes="muted mono" Grid.Column="1"
-                  VerticalAlignment="Center"
-                  controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="11"
+                  VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                  FontSize="11"
                   Text="{Binding ValueSummary}"
                   TextTrimming="CharacterEllipsis"/>
 
@@ -188,123 +186,145 @@
       BorderBrush="{DynamicResource DevBorderBrush}"
       BorderThickness="0,1,0,0"
       IsVisible="{Binding HasSelectedResource}">
-      <ContentControl Content="{Binding SelectedResource}">
-        <ContentControl.ContentTemplate>
-          <DataTemplate x:DataType="resources:ElementResourceEntryViewModel">
-            <StackPanel Spacing="4">
-              <Grid
-                ColumnDefinitions="Auto,*" ColumnSpacing="10"
-                RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="2">
-                <TextBlock
-                  Classes="muted" Grid.Row="0"
-                  Grid.Column="0" FontSize="10.5"
-                  Text="Key"/>
-                <StackPanel
-                  Grid.Row="0" Grid.Column="1"
-                  Orientation="Horizontal" Spacing="6">
-                  <SelectableTextBlock
-                    Classes="mono" FontSize="10.5"
-                    FontWeight="SemiBold"
-                    Text="{Binding KeyDisplayText}"
-                    TextWrapping="Wrap"/>
-                  <Border
-                    Classes="dev-badge"
-                    IsVisible="{Binding HasNonStringKey}">
-                    <TextBlock Text="{Binding KeyTypeText}"/>
-                  </Border>
-                </StackPanel>
+      <StackPanel Spacing="4">
+        <Grid
+          ColumnDefinitions="Auto,*" ColumnSpacing="10"
+          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="2">
+          <TextBlock
+            Classes="muted" Grid.Row="0"
+            Grid.Column="0" FontSize="10.5"
+            Text="Key"/>
+          <StackPanel
+            Grid.Row="0" Grid.Column="1"
+            Orientation="Horizontal" Spacing="6">
+            <SelectableTextBlock
+              Classes="mono" FontSize="10.5"
+              FontWeight="SemiBold"
+              Text="{Binding SelectedResource?.KeyDisplayText}"
+              TextWrapping="Wrap"/>
+            <Border
+              Classes="dev-badge"
+              IsVisible="{Binding SelectedResource?.HasNonStringKey}">
+              <TextBlock Text="{Binding SelectedResource?.KeyTypeText}"/>
+            </Border>
+          </StackPanel>
 
-                <TextBlock
-                  Classes="muted" Grid.Row="1"
-                  Grid.Column="0" FontSize="10.5"
-                  Text="Value"/>
-                <StackPanel
-                  Grid.Row="1" Grid.Column="1"
-                  Orientation="Horizontal" Spacing="6">
-                  <Border
-                    Width="10" Height="10"
-                    VerticalAlignment="Center"
-                    Background="{Binding PreviewBrush}"
-                    BorderBrush="{DynamicResource DevBorderBrush}"
-                    BorderThickness="1" CornerRadius="2"
-                    IsVisible="{Binding HasColorPreview}"/>
-                  <SelectableTextBlock
-                    Classes="mono" FontSize="10.5"
-                    Text="{Binding ValueSummary}"
-                    TextWrapping="Wrap"/>
-                  <TextBlock
-                    Classes="muted mono" VerticalAlignment="Center"
-                    FontSize="10.5"
-                    Text="{Binding ValueTypeText}"/>
-                </StackPanel>
-
-                <TextBlock
-                  Classes="muted" Grid.Row="2"
-                  Grid.Column="0" FontSize="10.5"
-                  Text="Owner"/>
-                <StackPanel
-                  Grid.Row="2" Grid.Column="1"
-                  Orientation="Horizontal" Spacing="6">
-                  <TextBlock
-                    Classes="mono" FontSize="10.5"
-                    Text="{Binding OwnerLabel}"
-                    TextWrapping="Wrap"/>
-                  <Border
-                    Classes="dev-badge"
-                    Classes.accent="{Binding IsLocalTier}">
-                    <TextBlock Text="{Binding ScopeTierLabel}"/>
-                  </Border>
-                </StackPanel>
-
-                <TextBlock
-                  Classes="muted" Grid.Row="3"
-                  Grid.Column="0" FontSize="10.5"
-                  IsVisible="{Binding IsShadowed}"
-                  Text="Status"/>
-                <TextBlock
-                  Grid.Row="3" Grid.Column="1"
-                  FontSize="10.5"
-                  Foreground="{DynamicResource DevWarnBrush}"
-                  IsVisible="{Binding IsShadowed}"
-                  Text="{Binding ShadowedInfoText}"
-                  TextWrapping="Wrap"/>
-
-                <TextBlock
-                  Classes="muted" Grid.Row="4"
-                  Grid.Column="0" FontSize="10.5"
-                  IsVisible="{Binding CanGoToSource}"
-                  Text="Source"/>
-                <Button
-                  Classes="dev-link-btn" Grid.Row="4"
-                  Grid.Column="1" HorizontalAlignment="Left"
-                  Command="{Binding GoToSourceCommand}"
-                  Content="{Binding SourceLocationDisplay}"
-                  FontSize="10.5"
-                  IsVisible="{Binding CanGoToSource}"/>
-              </Grid>
-
-              <StackPanel
-                Margin="0,2,0,0" Orientation="Horizontal"
-                Spacing="4">
-                <Button
-                  Classes="dev-small-btn"
-                  Command="{Binding CopyDynamicResourceCommand}"
-                  Content="Copy {DynamicResource}"/>
-                <Button
-                  Classes="dev-small-btn"
-                  Command="{Binding InspectValueCommand}"
-                  Content="Inspect value"
-                  IsVisible="{Binding CanInspectValue}"/>
-                <Button
-                  Classes="dev-small-btn"
-                  Command="{Binding SelectOwnerCommand}"
-                  Content="Select owner"
-                  IsVisible="{Binding CanSelectOwner}"/>
-              </StackPanel>
+          <TextBlock
+            Classes="muted" Grid.Row="1"
+            Grid.Column="0" VerticalAlignment="Center"
+            FontSize="10.5" Text="Value"/>
+          <Grid
+            Grid.Row="1" Grid.Column="1"
+            ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <Border
+              x:Name="ResourceValueEditorHost" Grid.Column="0"
+              MinHeight="22" VerticalAlignment="Center"
+              IsVisible="{Binding CanEditSelectedResource}"/>
+            <StackPanel
+              Grid.Column="0"
+              IsVisible="{Binding !CanEditSelectedResource}"
+              Orientation="Horizontal" Spacing="6">
+              <Border
+                Width="10" Height="10"
+                VerticalAlignment="Center"
+                Background="{Binding SelectedResource?.PreviewBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1" CornerRadius="2"
+                IsVisible="{Binding SelectedResource?.HasColorPreview}"/>
+              <SelectableTextBlock
+                Classes="mono" FontSize="10.5"
+                Text="{Binding SelectedResource?.ValueSummary}"
+                TextWrapping="Wrap"/>
             </StackPanel>
-          </DataTemplate>
-        </ContentControl.ContentTemplate>
-      </ContentControl>
+            <TextBlock
+              Classes="muted mono" Grid.Column="1"
+              VerticalAlignment="Center" FontSize="10.5"
+              Text="{Binding SelectedResource?.ValueTypeText}"/>
+          </Grid>
+
+          <TextBlock
+            Classes="muted" Grid.Row="2"
+            Grid.Column="1" FontSize="10"
+            IsVisible="{Binding HasSelectedResourceEditScopeNote}"
+            Text="{Binding SelectedResourceEditScopeNote}"
+            TextWrapping="Wrap"/>
+
+          <TextBlock
+            Classes="muted" Grid.Row="3"
+            Grid.Column="0" FontSize="10.5"
+            Text="Owner"/>
+          <StackPanel
+            Grid.Row="3" Grid.Column="1"
+            Orientation="Horizontal" Spacing="6">
+            <TextBlock
+              Classes="mono" FontSize="10.5"
+              Text="{Binding SelectedResource?.OwnerLabel}"
+              TextWrapping="Wrap"/>
+            <Border
+              Classes="dev-badge"
+              Classes.accent="{Binding SelectedResource?.IsLocalTier}">
+              <TextBlock Text="{Binding SelectedResource?.ScopeTierLabel}"/>
+            </Border>
+          </StackPanel>
+
+          <TextBlock
+            Classes="muted" Grid.Row="4"
+            Grid.Column="0" FontSize="10.5"
+            IsVisible="{Binding SelectedResource?.IsShadowed}"
+            Text="Status"/>
+          <TextBlock
+            Grid.Row="4" Grid.Column="1"
+            FontSize="10.5"
+            Foreground="{DynamicResource DevWarnBrush}"
+            IsVisible="{Binding SelectedResource?.IsShadowed}"
+            Text="{Binding SelectedResource?.ShadowedInfoText}"
+            TextWrapping="Wrap"/>
+
+          <TextBlock
+            Classes="muted" Grid.Row="5"
+            Grid.Column="0" FontSize="10.5"
+            IsVisible="{Binding SelectedResource?.CanGoToSource}"
+            Text="Source"/>
+          <Button
+            Classes="dev-link-btn" Grid.Row="5"
+            Grid.Column="1" HorizontalAlignment="Left"
+            Command="{Binding SelectedResource?.GoToSourceCommand}"
+            Content="{Binding SelectedResource?.SourceLocationDisplay}"
+            FontSize="10.5"
+            IsVisible="{Binding SelectedResource?.CanGoToSource}"/>
+        </Grid>
+
+        <WrapPanel
+          Margin="0,2,0,0" ItemSpacing="4"
+          LineSpacing="4">
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding SelectedResource?.CopyDynamicResourceCommand}"
+            Content="Copy {DynamicResource}"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding OverrideLocallyCommand}"
+            Content="Override locally"
+            IsVisible="{Binding CanOverrideLocally}"
+            ToolTip.Tip="Copy this resource into the selected element's local Resources dictionary"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding RevertSelectedResourceCommand}"
+            Content="Revert"
+            IsVisible="{Binding CanRevertSelectedResource}"
+            ToolTip.Tip="Undo changes to this resource"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding SelectedResource?.InspectValueCommand}"
+            Content="Inspect value"
+            IsVisible="{Binding SelectedResource?.CanInspectValue}"/>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding SelectedResource?.SelectOwnerCommand}"
+            Content="Select owner"
+            IsVisible="{Binding SelectedResource?.CanSelectOwner}"/>
+        </WrapPanel>
+      </StackPanel>
     </Border>
   </Grid>
 </UserControl>

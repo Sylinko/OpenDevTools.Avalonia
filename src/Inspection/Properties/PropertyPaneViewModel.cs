@@ -2090,7 +2090,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                         DateTimeOffset.Now,
                         RootTarget: _explorer.RootTarget,
                         EntryKind: PropertyEntryKind.DictionaryEntry,
-                        MutationKind: PropertyMutationKind.DictionaryAdd));
+                        MutationKind: PropertyMutationKind.DictionaryAdd,
+                        DictionaryKey: addedKeyOrIndex));
 
                 if (adapter.Count is { } count && count > _itemLoadLimit && (!HasMoreItems || count <= MaxLoadAllCount))
                 {
@@ -2272,7 +2273,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     DateTimeOffset.Now,
                     RootTarget: _explorer.RootTarget,
                     EntryKind: PropertyEntryKind.DictionaryEntry,
-                    MutationKind: PropertyMutationKind.DictionaryRemove));
+                    MutationKind: PropertyMutationKind.DictionaryRemove,
+                    DictionaryKey: key));
 
             RebuildAllEntries();
         }

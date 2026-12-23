@@ -1,4 +1,5 @@
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Properties.Collections;
 using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services.SourceMapping;
@@ -104,7 +105,9 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
 
         CaptureNewEntry:
         var rootTarget = record.RootTarget ?? record.Target;
-        var sourceLocation = _sourceLocator.Locate(rootTarget);
+        var sourceLocation = record is { Target: IResourceDictionary resDict, DictionaryKey: { } resKey } ?
+            _sourceLocator.LocateResource(resDict, resKey) ?? _sourceLocator.Locate(rootTarget) :
+            _sourceLocator.Locate(rootTarget);
         var context = ChangeContextCapture.Capture(record, rootTarget, _sourceLocator);
         var originalClassPresent = isStyleClass && record.MutationKind == PropertyMutationKind.StyleClassRemove;
         var currentClassPresent = isStyleClass && record.MutationKind == PropertyMutationKind.StyleClassAdd;
@@ -133,12 +136,20 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
                     record.MutationKind is PropertyMutationKind.SetExpression or
                         PropertyMutationKind.DetachExpression or
                         PropertyMutationKind.ClearValue;
+                var targetDescription = !string.IsNullOrEmpty(record.ResourceOwnerLabel) ?
+                    record.ResourceOwnerLabel :
+                    FormatElementDescription(record.Target);
+                var rootElementDescription = ReferenceEquals(record.Target, rootTarget) &&
+                    !string.IsNullOrEmpty(record.ResourceOwnerLabel) ?
+                        record.ResourceOwnerLabel :
+                        FormatElementDescription(rootTarget);
+                var originallyHadDictionaryKey = record.MutationKind != PropertyMutationKind.DictionaryAdd;
                 var entry = new ChangeEntry(
                     Guid.NewGuid(),
                     record.Target,
                     rootTarget,
-                    FormatElementDescription(record.Target),
-                    FormatElementDescription(rootTarget),
+                    targetDescription,
+                    rootElementDescription,
                     record.PropertyPath,
                     record.PropertyName,
                     record.EntryKind,
@@ -161,7 +172,11 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
                     context,
                     originalExpression: record.OldExpression,
                     currentExpression: record.NewExpression,
-                    wasOriginalExpressionDetached: initialOriginalDetached);
+                    wasOriginalExpressionDetached: initialOriginalDetached,
+                    dictionaryKey: record.DictionaryKey,
+                    originallyHadDictionaryKey: originallyHadDictionaryKey,
+                    resourceOwnerLabel: record.ResourceOwnerLabel,
+                    resourceThemeVariant: record.ResourceThemeVariant);
 
                 _entries.Add(entry);
                 entriesChanged = true;
@@ -424,11 +439,11 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
                         }
 
                         return origExpr.Recipe is { } fallbackRecipe &&
-                               AvaloniaInternals.TryApplyExpression(avaloniaObject, ap, fallbackRecipe, out _);
+                            AvaloniaInternals.TryApplyExpression(avaloniaObject, ap, fallbackRecipe, out _);
                     }
 
                     return origExpr.Recipe is { } replayRecipe &&
-                           AvaloniaInternals.TryApplyExpression(avaloniaObject, ap, replayRecipe, out _);
+                        AvaloniaInternals.TryApplyExpression(avaloniaObject, ap, replayRecipe, out _);
                 }
 
                 if (ap.IsDirect)
@@ -458,6 +473,35 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
             {
                 clrField.SetValue(target, entry.OriginalValue);
                 return true;
+            }
+
+            if (entry is { EntryKind: PropertyEntryKind.DictionaryEntry, DictionaryKey: { } dictKey })
+            {
+                if (target is IResourceDictionary resourceDictionary)
+                {
+                    if (resourceDictionary.IsReadOnly)
+                    {
+                        return false;
+                    }
+
+                    if (entry.OriginallyHadDictionaryKey)
+                    {
+                        resourceDictionary[dictKey] = entry.OriginalValue;
+                    }
+                    else
+                    {
+                        resourceDictionary.Remove(dictKey);
+                    }
+
+                    return true;
+                }
+
+                if (CollectionAdapterRegistry.TryCreate(target) is { } adapter)
+                {
+                    return entry.OriginallyHadDictionaryKey ?
+                        adapter.TrySetValue(dictKey, entry.OriginalValue, out _) :
+                        adapter.TryRemove(dictKey, out _, out _);
+                }
             }
 
             return false;
@@ -517,11 +561,20 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
     {
         // Structural collection/dictionary mutations are kept as distinct entries
         // so consecutive additions, removals, or moves do not overwrite each other.
-        if (record.MutationKind is PropertyMutationKind.CollectionAdd or
-            PropertyMutationKind.CollectionRemove or
-            PropertyMutationKind.CollectionMove or
-            PropertyMutationKind.DictionaryAdd or
-            PropertyMutationKind.DictionaryRemove)
+        // DictionaryEntry edits and additions sharing the same target + key coalesce so
+        // overriding locally and then tweaking the value stays a single reversible entry.
+        var isCoalescibleDictionaryEntry =
+            record is
+            {
+                EntryKind: PropertyEntryKind.DictionaryEntry, DictionaryKey: not null,
+                MutationKind: PropertyMutationKind.SetValue or PropertyMutationKind.DictionaryAdd
+            };
+        if (!isCoalescibleDictionaryEntry &&
+            record.MutationKind is PropertyMutationKind.CollectionAdd or
+                PropertyMutationKind.CollectionRemove or
+                PropertyMutationKind.CollectionMove or
+                PropertyMutationKind.DictionaryAdd or
+                PropertyMutationKind.DictionaryRemove)
         {
             return -1;
         }
@@ -557,6 +610,13 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
                 }
 
                 continue;
+            }
+
+            if (isCoalescibleDictionaryEntry &&
+                entry.EntryKind == PropertyEntryKind.DictionaryEntry &&
+                Equals(entry.DictionaryKey, record.DictionaryKey))
+            {
+                return i;
             }
 
             if (entry.EntryKind == record.EntryKind &&
@@ -624,7 +684,7 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
 
         if (record.MutationKind == PropertyMutationKind.ClearValue)
         {
-            return !record.HadLocalValue && record.OldExpression is null;
+            return record is { HadLocalValue: false, OldExpression: null };
         }
 
         if (record.MutationKind != PropertyMutationKind.SetValue)
@@ -673,6 +733,11 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
                 return true;
             }
 
+            return false;
+        }
+
+        if (entry is { EntryKind: PropertyEntryKind.DictionaryEntry, OriginallyHadDictionaryKey: false })
+        {
             return false;
         }
 

@@ -112,9 +112,7 @@ internal sealed class DefaultXamlValueSerializer : IXamlValueSerializer
         bool isAttached = false,
         Type? attachedOwnerType = null)
     {
-        var effectiveName = isAttached && attachedOwnerType is not null
-            ? $"{attachedOwnerType.Name}.{propertyName}"
-            : propertyName;
+        var effectiveName = isAttached && attachedOwnerType is not null ? $"{attachedOwnerType.Name}.{propertyName}" : propertyName;
 
         var serialized = SerializeValue(value, declaredType);
         return serialized.Kind switch
@@ -383,7 +381,7 @@ internal sealed class DefaultXamlValueSerializer : IXamlValueSerializer
     private static bool IsFallbackTypeString(Type type, string text)
     {
         return string.Equals(text, type.FullName, StringComparison.Ordinal) ||
-               string.Equals(text, type.Name, StringComparison.Ordinal);
+            string.Equals(text, type.Name, StringComparison.Ordinal);
     }
 
     private static string FormatString(string text)
@@ -392,7 +390,7 @@ internal sealed class DefaultXamlValueSerializer : IXamlValueSerializer
         return text.StartsWith('{') ? "{}" + escaped : escaped;
     }
 
-    private static string EscapeXmlAttr(string text)
+    internal static string EscapeXmlAttr(string text)
     {
         return text
             .Replace("&", "&amp;", StringComparison.Ordinal)
@@ -403,7 +401,7 @@ internal sealed class DefaultXamlValueSerializer : IXamlValueSerializer
             .Replace("\n", "&#xA;", StringComparison.Ordinal);
     }
 
-    private static string FormatDouble(double value)
+    internal static string FormatDouble(double value)
     {
         if (double.IsNaN(value))
         {
@@ -493,7 +491,8 @@ internal sealed class DefaultXamlValueSerializer : IXamlValueSerializer
         var value = rect.Rect;
         if (rect.Unit == RelativeUnit.Relative)
         {
-            return $"{FormatDouble(value.X * 100.0)}%,{FormatDouble(value.Y * 100.0)}%,{FormatDouble(value.Width * 100.0)}%,{FormatDouble(value.Height * 100.0)}%";
+            return
+                $"{FormatDouble(value.X * 100.0)}%,{FormatDouble(value.Y * 100.0)}%,{FormatDouble(value.Width * 100.0)}%,{FormatDouble(value.Height * 100.0)}%";
         }
 
         return FormatRect(value);
@@ -501,21 +500,18 @@ internal sealed class DefaultXamlValueSerializer : IXamlValueSerializer
 
     private static string FormatRelativeScalar(RelativeScalar scalar)
     {
-        return scalar.Unit == RelativeUnit.Relative
-            ? $"{FormatDouble(scalar.Scalar * 100.0)}%"
-            : FormatDouble(scalar.Scalar);
+        return scalar.Unit == RelativeUnit.Relative ? $"{FormatDouble(scalar.Scalar * 100.0)}%" : FormatDouble(scalar.Scalar);
     }
 
     private static string FormatMatrix(Matrix matrix)
     {
-        return $"{FormatDouble(matrix.M11)},{FormatDouble(matrix.M12)},{FormatDouble(matrix.M21)},{FormatDouble(matrix.M22)},{FormatDouble(matrix.M31)},{FormatDouble(matrix.M32)}";
+        return
+            $"{FormatDouble(matrix.M11)},{FormatDouble(matrix.M12)},{FormatDouble(matrix.M21)},{FormatDouble(matrix.M22)},{FormatDouble(matrix.M31)},{FormatDouble(matrix.M32)}";
     }
 
-    private static string FormatColor(Color color)
+    internal static string FormatColor(Color color)
     {
-        return color.A == byte.MaxValue
-            ? $"#{color.R:X2}{color.G:X2}{color.B:X2}"
-            : $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
+        return color.A == byte.MaxValue ? $"#{color.R:X2}{color.G:X2}{color.B:X2}" : $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
     }
 
     private static string FormatBoxShadows(BoxShadows shadows)

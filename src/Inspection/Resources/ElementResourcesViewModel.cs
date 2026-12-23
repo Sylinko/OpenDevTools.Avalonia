@@ -1,8 +1,11 @@
 using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Properties.Collections;
 using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
+using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Inspection.Resources;
 
@@ -252,6 +255,13 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
     private string _summaryText = "0 resources";
     private string _emptyStateText = "Open Resources tab to inspect scoped resources";
     private ElementResourceEntryViewModel? _selectedResource;
+    private PropertyEntry? _selectedResourceEditorEntry;
+    private IPropertyEditorProvider? _selectedResourceEditorProvider;
+    private IResourceDictionary? _selectedResourceEditorDictionary;
+    private object? _selectedResourceEditorKey;
+    private Type? _selectedResourceEditorType;
+    private string _selectedResourceEditScopeNote = string.Empty;
+    private bool _isApplyingLocalEdit;
 
     public ElementResourcesViewModel(
         AvaloniaObject target,
@@ -286,6 +296,8 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
         LifetimeDisposables.Add(_refreshScheduler);
 
         RefreshCommand = new RelayCommand(RefreshSnapshot);
+        RevertSelectedResourceCommand = new RelayCommand(RevertSelectedResource, () => CanRevertSelectedResource);
+        OverrideLocallyCommand = new RelayCommand(OverrideLocally, () => CanOverrideLocally);
 
         if (isInitiallyActive)
         {
@@ -349,13 +361,68 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
             if (SetProperty(ref _selectedResource, value))
             {
                 RaisePropertyChanged(nameof(HasSelectedResource));
+                RaisePropertyChanged(nameof(CanOverrideLocally));
+                OverrideLocallyCommand.RaiseCanExecuteChanged();
+                SyncSelectedResourceEditor(value);
             }
         }
     }
 
     public bool HasSelectedResource => _selectedResource is not null;
 
+    public PropertyEntry? SelectedResourceEditorEntry => _selectedResourceEditorEntry;
+
+    public bool CanEditSelectedResource =>
+        _selectedResourceEditorEntry is not null && _selectedResourceEditorProvider is not null;
+
+    public string SelectedResourceEditScopeNote => _selectedResourceEditScopeNote;
+
+    public bool HasSelectedResourceEditScopeNote => !string.IsNullOrEmpty(_selectedResourceEditScopeNote);
+
+    public bool CanRevertSelectedResource => _selectedResourceEditorEntry?.CanRevertSessionChange is true;
+
+    public bool CanOverrideLocally => _selectedResource is { IsLocalTier: false } && _target is StyledElement;
+
     public RelayCommand RefreshCommand { get; }
+
+    public RelayCommand RevertSelectedResourceCommand { get; }
+
+    public RelayCommand OverrideLocallyCommand { get; }
+
+    public Control? CreateSelectedResourceEditorControl()
+    {
+        if (_selectedResourceEditorEntry is not { } entry || _selectedResourceEditorProvider is null)
+        {
+            return null;
+        }
+
+        var context = new PropertyEditorContext(
+            entry,
+            Explorer: null,
+            () => _selectedResource?.InspectValueCommand.Execute(null),
+            value =>
+            {
+                _isApplyingLocalEdit = true;
+                try
+                {
+                    var success = entry.TrySetValue(value, out var error);
+                    if (success)
+                    {
+                        RaiseRevertStateChanged();
+                        RefreshSnapshot();
+                    }
+
+                    return (success, error);
+                }
+                finally
+                {
+                    _isApplyingLocalEdit = false;
+                }
+            },
+            ClipboardProvider: _clipboardProvider);
+
+        return _selectedResourceEditorProvider.CreateInlineEditor(context);
+    }
 
     public event EventHandler<ElementResourceEntryViewModel>? FocusEntryRequested;
 
@@ -500,6 +567,219 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
                 app.ActualThemeVariantChanged -= OnThemeVariantChanged;
             }));
         }
+
+        _session.MutationRecorder.EntriesChanged += OnMutationEntriesChanged;
+        activeDisposables.Add(Disposable.Create(() =>
+            _session.MutationRecorder.EntriesChanged -= OnMutationEntriesChanged));
+    }
+
+    protected override void OnDisposing()
+    {
+        ClearSelectedResourceEditor();
+    }
+
+    private void OnMutationEntriesChanged(object? sender, EventArgs e)
+    {
+        if (_isApplyingLocalEdit || IsDisposed)
+        {
+            return;
+        }
+
+        _selectedResourceEditorEntry?.SyncSessionModifiedState();
+        RaiseRevertStateChanged();
+        _refreshScheduler.Request();
+    }
+
+    private void RevertSelectedResource()
+    {
+        if (_selectedResourceEditorEntry is not { } entry || !entry.CanRevertSessionChange)
+        {
+            return;
+        }
+
+        _isApplyingLocalEdit = true;
+        try
+        {
+            entry.RevertSessionChange();
+            RaiseRevertStateChanged();
+            RefreshSnapshot();
+        }
+        finally
+        {
+            _isApplyingLocalEdit = false;
+        }
+    }
+
+    private void OverrideLocally()
+    {
+        if (_selectedResource is not { IsLocalTier: false } selected || _target is not StyledElement styledTarget)
+        {
+            return;
+        }
+
+        var localValue = selected.Value is ISolidColorBrush solid
+            ? new SolidColorBrush(solid.Color, solid.Opacity)
+            : selected.Value;
+        var existedLocally = styledTarget.Resources.TryGetValue(selected.Key, out var oldLocalValue);
+        var ownerLabel = $"{AvaloniaInternals.FormatElementLabel(styledTarget)}.Resources";
+        var keyToken = PropertyPathResolver.FormatDictionaryKeyToken(selected.Key);
+
+        _isApplyingLocalEdit = true;
+        try
+        {
+            styledTarget.Resources[selected.Key] = localValue;
+            _session.MutationRecorder.RecordMutation(
+                new PropertyMutationRecord(
+                    styledTarget.Resources,
+                    $"{ownerLabel}{keyToken}",
+                    selected.KeyText,
+                    null,
+                    existedLocally ? oldLocalValue : null,
+                    localValue,
+                    DateTimeOffset.Now,
+                    RootTarget: styledTarget,
+                    EntryKind: PropertyEntryKind.DictionaryEntry,
+                    MutationKind: existedLocally ? PropertyMutationKind.SetValue : PropertyMutationKind.DictionaryAdd,
+                    DictionaryKey: selected.Key,
+                    ResourceOwnerLabel: ownerLabel));
+
+            RefreshSnapshot();
+            FocusResourceKey(selected.Key);
+            RaiseRevertStateChanged();
+        }
+        finally
+        {
+            _isApplyingLocalEdit = false;
+        }
+    }
+
+    private void SyncSelectedResourceEditor(ElementResourceEntryViewModel? selected)
+    {
+        if (selected is null)
+        {
+            ClearSelectedResourceEditor();
+            return;
+        }
+
+        var dictionary = selected.Definition.Dictionary;
+        if (dictionary is null || dictionary.IsReadOnly)
+        {
+            SetEditorState(null, null, null, null, null, dictionary is null ? string.Empty : "Read-only resource dictionary");
+            return;
+        }
+
+        var valueType = selected.Value?.GetType() ?? typeof(object);
+        var scopeNote = selected.IsLocalTier
+            ? "Edits local resource on this element"
+            : $"Edits {selected.OwnerLabel} — updates all DynamicResource consumers";
+
+        // Reuse the existing PropertyEntry when editing the same dictionary key and value type
+        // so open inline flyouts (such as DevColorPicker) stay alive across RefreshSnapshot().
+        if (_selectedResourceEditorEntry is not null &&
+            ReferenceEquals(_selectedResourceEditorDictionary, dictionary) &&
+            Equals(_selectedResourceEditorKey, selected.Key) &&
+            _selectedResourceEditorType == valueType)
+        {
+            _selectedResourceEditorEntry.RefreshValue();
+            _selectedResourceEditorEntry.SyncSessionModifiedState();
+            UpdateScopeNote(scopeNote);
+            RaiseRevertStateChanged();
+            return;
+        }
+
+        var adapter = CollectionAdapterRegistry.TryCreate(dictionary);
+        if (adapter is null)
+        {
+            SetEditorState(null, null, null, null, null, "Read-only resource");
+            return;
+        }
+
+        var ownerLabel = selected.OwnerLabel;
+        var keyToken = PropertyPathResolver.FormatDictionaryKeyToken(selected.Key);
+        var rootTarget = selected.Definition.OwnerHost ?? _target;
+        var entry = new PropertyEntry(
+            dictionary,
+            new PropertyEntryKey(PropertyEntryKind.DictionaryEntry, selected.KeyText),
+            PropertyEntryKind.DictionaryEntry,
+            selected.KeyText,
+            "Resources",
+            valueType,
+            isReadOnly: false,
+            isNonPublic: false,
+            isAttached: false,
+            _ => $"{ownerLabel}{keyToken}",
+            _session.MutationRecorder,
+            _ => selected.InspectValueCommand.Execute(null),
+            static _ => { },
+            copyTextRequested: text =>
+            {
+                if (_clipboardProvider() is { } clipboard && !string.IsNullOrEmpty(text))
+                {
+                    clipboard.SetTextAsync(text).Detach("Failed to copy resource value.");
+                }
+            },
+            dictionaryKey: selected.Key,
+            rootTarget: rootTarget,
+            collectionAdapter: adapter,
+            collectionKey: selected.Key,
+            hasComplexKey: selected.HasNonStringKey,
+            resourceOwnerLabel: ownerLabel,
+            resourceThemeVariant: selected.Definition.MatchedThemeVariant);
+
+        var provider = _session.EditorRegistry.Resolve(entry);
+        if (provider is DefaultObjectSummaryEditorProvider or PolymorphicTypeSwitcherEditorProvider)
+        {
+            SetEditorState(null, null, null, null, null, "Inspect value to edit complex resource");
+            return;
+        }
+
+        SetEditorState(entry, provider, dictionary, selected.Key, valueType, scopeNote);
+    }
+
+    private void ClearSelectedResourceEditor()
+    {
+        SetEditorState(null, null, null, null, null, string.Empty);
+    }
+
+    private void SetEditorState(
+        PropertyEntry? entry,
+        IPropertyEditorProvider? provider,
+        IResourceDictionary? dictionary,
+        object? key,
+        Type? valueType,
+        string scopeNote)
+    {
+        var changed = !ReferenceEquals(_selectedResourceEditorEntry, entry) ||
+                      !ReferenceEquals(_selectedResourceEditorProvider, provider);
+
+        _selectedResourceEditorEntry = entry;
+        _selectedResourceEditorProvider = provider;
+        _selectedResourceEditorDictionary = dictionary;
+        _selectedResourceEditorKey = key;
+        _selectedResourceEditorType = valueType;
+        UpdateScopeNote(scopeNote);
+
+        if (changed)
+        {
+            RaisePropertyChanged(nameof(SelectedResourceEditorEntry));
+            RaisePropertyChanged(nameof(CanEditSelectedResource));
+        }
+
+        RaiseRevertStateChanged();
+    }
+
+    private void UpdateScopeNote(string scopeNote)
+    {
+        if (SetProperty(ref _selectedResourceEditScopeNote, scopeNote, nameof(SelectedResourceEditScopeNote)))
+        {
+            RaisePropertyChanged(nameof(HasSelectedResourceEditScopeNote));
+        }
+    }
+
+    private void RaiseRevertStateChanged()
+    {
+        RaisePropertyChanged(nameof(CanRevertSelectedResource));
+        RevertSelectedResourceCommand.RaiseCanExecuteChanged();
     }
 
     private void EnsureLoaded()
@@ -572,6 +852,8 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
         {
             SelectedResource = null;
         }
+
+        SyncSelectedResourceEditor(SelectedResource);
 
         var visibleTotal = _showShadowed ? _allEntries.Count : _allEntries.Count - shadowedCount;
         if (_allEntries.Count == 0)

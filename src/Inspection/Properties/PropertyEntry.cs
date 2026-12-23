@@ -45,6 +45,8 @@ internal sealed class PropertyEntry : ObservableObject
     private readonly string? _staticInterfaceName;
     private readonly bool _hasSnapshotValue;
     private readonly object? _snapshotValue;
+    private readonly string? _resourceOwnerLabel;
+    private readonly ThemeVariant? _resourceThemeVariant;
 
     private object? _value;
     private ISolidColorBrush? _colorPreviewBrush;
@@ -97,7 +99,9 @@ internal sealed class PropertyEntry : ObservableObject
         bool hasComplexKey = false,
         Action<PropertyEntry>? inspectKeyRequested = null,
         Action<PropertyEntry>? inspectValueSourceRequested = null,
-        Action? onValueSourceMutated = null)
+        Action? onValueSourceMutated = null,
+        string? resourceOwnerLabel = null,
+        ThemeVariant? resourceThemeVariant = null)
     {
         _owner = owner;
         _rootTarget = rootTarget ?? owner;
@@ -112,6 +116,8 @@ internal sealed class PropertyEntry : ObservableObject
         _staticInterfaceName = staticInterfaceName;
         _hasSnapshotValue = hasSnapshotValue;
         _snapshotValue = snapshotValue;
+        _resourceOwnerLabel = resourceOwnerLabel;
+        _resourceThemeVariant = resourceThemeVariant;
 
         Key = key;
         Kind = kind;
@@ -1078,7 +1084,10 @@ internal sealed class PropertyEntry : ObservableObject
                 ClrField: clrField,
                 IsAttached: IsAttached,
                 OldExpression: oldExpression,
-                NewExpression: newExpression));
+                NewExpression: newExpression,
+                DictionaryKey: DictionaryKey,
+                ResourceOwnerLabel: _resourceOwnerLabel,
+                ResourceThemeVariant: _resourceThemeVariant));
     }
 
     private void UpdateBindingTarget()

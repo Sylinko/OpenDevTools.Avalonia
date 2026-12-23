@@ -9,6 +9,8 @@ using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Inspection.Resources;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.Changes;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views.Elements;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
 
@@ -441,6 +443,244 @@ public class ElementResourcesTests
                 window.Close();
             }
         });
+    }
+
+    [Test]
+    public void ElementResourcesViewModel_EditResource_UpdatesDynamicResourceExportsAndReverts()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            const string BrushKey = "Test.Edit.ThemeBrush";
+            const string DoubleKey = "Test.Edit.CornerDouble";
+            var originalBrush = new SolidColorBrush(Colors.CornflowerBlue);
+            var darkDict = new ResourceDictionary
+            {
+                [BrushKey] = originalBrush,
+            };
+
+            using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+            var border = new Border { Name = "EditTarget" };
+            border.Resources.ThemeDictionaries[ThemeVariant.Dark] = darkDict;
+            border.Resources[DoubleKey] = 4.0;
+            border.Bind(Border.BackgroundProperty, new DynamicResourceExtension(BrushKey));
+
+            var window = new Window { Width = 240, Height = 160, RequestedThemeVariant = ThemeVariant.Dark, Content = border };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                session.RootRegistry.RefreshHostTopLevels();
+
+                using var vm = new ElementResourcesViewModel(border, session, static () => null, isInitiallyActive: true);
+                vm.FocusResourceKey(BrushKey);
+                var editorEntry = vm.SelectedResourceEditorEntry;
+                Assert.That(vm.CanEditSelectedResource, Is.True);
+                Assert.That(editorEntry, Is.Not.Null);
+                if (editorEntry is null)
+                {
+                    return;
+                }
+
+                var updatedBrush = new SolidColorBrush(Colors.Coral);
+                Assert.That(editorEntry.TrySetValue(updatedBrush, out var err), Is.True, err);
+                vm.RefreshSnapshot();
+
+                // Editor entry instance stays stable across RefreshSnapshot().
+                Assert.That(vm.SelectedResourceEditorEntry, Is.SameAs(editorEntry));
+                Assert.That(((ISolidColorBrush?)border.Background)?.Color, Is.EqualTo(Colors.Coral));
+
+                var ledger = session.ChangeLedger;
+                Assert.That(ledger.TotalCount, Is.EqualTo(1));
+                var change = ledger.Entries[0];
+                Assert.That(change.IsResourceDictionaryTarget, Is.True);
+                Assert.That(change.ResourceThemeVariant, Is.EqualTo(ThemeVariant.Dark));
+                Assert.That(change.CanRevert, Is.True);
+
+                var export = new ChangeExportService(new DefaultXamlValueSerializer(), new SourceSnippetReader());
+                Assert.That(export.FormatEntryXaml(change), Is.EqualTo($"<SolidColorBrush x:Key=\"{BrushKey}\" Color=\"#FF7F50\"/>"));
+                Assert.That(export.ExportAiPrompt([change]), Does.Contain("ThemeVariant: `Dark`"));
+
+                Assert.That(vm.CanRevertSelectedResource, Is.True);
+                vm.RevertSelectedResourceCommand.Execute(null);
+                Assert.That(ledger.TotalCount, Is.Zero);
+                Assert.That(((ISolidColorBrush?)border.Background)?.Color, Is.EqualTo(Colors.CornflowerBlue));
+
+                // Verify primitive double export too.
+                vm.FocusResourceKey(DoubleKey);
+                Assert.That(vm.SelectedResourceEditorEntry?.TrySetValue(12.5, out err), Is.True, err);
+                Assert.That(export.FormatEntryXaml(ledger.Entries[0]), Is.EqualTo($"<x:Double x:Key=\"{DoubleKey}\">12.5</x:Double>"));
+                vm.RevertSelectedResourceCommand.Execute(null);
+                Assert.That(border.Resources[DoubleKey], Is.EqualTo(4.0));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void ElementResourcesViewModel_OverrideLocally_CoalescesAndRevertsByRemovingKey()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            const string SharedKey = "Test.Override.SharedBrush";
+            var appBrush = new SolidColorBrush(Colors.SlateGray);
+            app.Resources[SharedKey] = appBrush;
+            try
+            {
+                using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+                var child = new Border { Name = "OverrideChild" };
+                child.Bind(Border.BackgroundProperty, new DynamicResourceExtension(SharedKey));
+
+                var window = new Window { Width = 240, Height = 160, Content = child };
+                window.Show();
+                try
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    session.RootRegistry.RefreshHostTopLevels();
+
+                    using var vm = new ElementResourcesViewModel(child, session, static () => null, isInitiallyActive: true);
+                    vm.FocusResourceKey(SharedKey);
+                    Assert.That(vm.CanOverrideLocally, Is.True);
+                    Assert.That(vm.SelectedResourceEditScopeNote, Does.Contain("DynamicResource consumers"));
+
+                    vm.OverrideLocallyCommand.Execute(null);
+                    Assert.That(child.Resources.ContainsKey(SharedKey), Is.True);
+                    Assert.That(vm.SelectedResource?.IsLocalTier, Is.True);
+                    Assert.That(vm.CanOverrideLocally, Is.False);
+                    Assert.That(session.ChangeLedger.TotalCount, Is.EqualTo(1));
+                    Assert.That(session.ChangeLedger.Entries[0].OriginallyHadDictionaryKey, Is.False);
+                    Assert.That(session.ChangeLedger.Entries[0].OldValueSummary, Is.EqualTo("(not defined)"));
+
+                    // Tweaking the newly created local override coalesces into the same ledger entry.
+                    var localOverrideBrush = new SolidColorBrush(Colors.MediumSeaGreen);
+                    var localEditor = vm.SelectedResourceEditorEntry;
+                    Assert.That(localEditor, Is.Not.Null);
+                    if (localEditor is null)
+                    {
+                        return;
+                    }
+
+                    Assert.That(localEditor.TrySetValue(localOverrideBrush, out var err), Is.True, err);
+                    Assert.That(session.ChangeLedger.TotalCount, Is.EqualTo(1));
+                    Assert.That(((ISolidColorBrush?)app.Resources[SharedKey])?.Color, Is.EqualTo(Colors.SlateGray));
+                    Assert.That(((ISolidColorBrush?)child.Background)?.Color, Is.EqualTo(Colors.MediumSeaGreen));
+
+                    // Reverting removes the local key and restores App resource inheritance.
+                    Assert.That(session.ChangeLedger.Revert(session.ChangeLedger.Entries[0]), Is.True);
+                    Assert.That(child.Resources.ContainsKey(SharedKey), Is.False);
+                    Assert.That(((ISolidColorBrush?)child.Background)?.Color, Is.EqualTo(Colors.SlateGray));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+            finally
+            {
+                app.Resources.Remove(SharedKey);
+            }
+        });
+    }
+
+    [Test]
+    public void PropertiesExplorer_ResourceDictionaryEntry_CanRevert()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            const string Key = "Test.PropsDict.Thickness";
+            var dict = new ResourceDictionary { [Key] = new Thickness(4) };
+            var ledger = new DevToolsChangeLedger(new NullSourceLocator());
+            using var explorer = new PropertiesExplorerViewModel(
+                dict,
+                "ResourceDictionary",
+                PropertyEditorRegistry.CreateDefault(),
+                ledger,
+                [],
+                static () => false);
+            var pane = explorer.CurrentFrame;
+            Assert.That(pane, Is.Not.Null);
+            var entry = pane?.VisibleEntries.FirstOrDefault(e => Equals(e.DictionaryKey, Key));
+            Assert.That(entry, Is.Not.Null);
+            if (entry is null)
+            {
+                return;
+            }
+
+            Assert.That(entry.TrySetValue(new Thickness(16), out var err), Is.True, err);
+            Assert.That(dict[Key], Is.EqualTo(new Thickness(16)));
+            Assert.That(ledger.TotalCount, Is.EqualTo(1));
+            Assert.That(ledger.Entries[0].CanRevert, Is.True);
+            Assert.That(entry.CanRevertSessionChange, Is.True);
+
+            entry.RevertSessionChange();
+            Assert.That(dict[Key], Is.EqualTo(new Thickness(4)));
+            Assert.That(ledger.TotalCount, Is.Zero);
+        });
+    }
+
+    [Test]
+    public void ElementResourcesViewModel_ComplexThemeResource_IsReadOnlyButOverrideable()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            const string ThemeKey = "Test.ReadOnly.ControlTheme";
+            app.Resources[ThemeKey] = new ControlTheme(typeof(Border));
+            try
+            {
+                using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+                var child = new Border { Name = "ThemeChild" };
+                var window = new Window { Width = 240, Height = 160, Content = child };
+                window.Show();
+                try
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    session.RootRegistry.RefreshHostTopLevels();
+
+                    using var vm = new ElementResourcesViewModel(child, session, static () => null, isInitiallyActive: true);
+                    vm.FocusResourceKey(ThemeKey);
+                    Assert.That(vm.CanEditSelectedResource, Is.False);
+                    Assert.That(vm.CanOverrideLocally, Is.True);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+            finally
+            {
+                app.Resources.Remove(ThemeKey);
+            }
+        });
+    }
+
+    private sealed class NullSourceLocator : ISourceLocator
+    {
+        public SourceLocation? Locate(object target) => null;
+
+        public SourceLocation? LocateResource(IResourceDictionary dictionary, object key) => null;
     }
 
     private sealed class NoOpMutationRecorder : IPropertyMutationRecorder
