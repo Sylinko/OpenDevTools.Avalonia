@@ -192,10 +192,23 @@
                     Padding="12,2,0,2" Background="Transparent"
                     BorderThickness="0" IsExpanded="True">
                     <Expander.Header>
-                      <TextBlock
-                        FontSize="11.5" FontWeight="SemiBold"
-                        Opacity="{Binding HeaderOpacity}"
-                        Text="{Binding Description}"/>
+                      <DockPanel LastChildFill="True">
+                        <Button
+                          Classes="dev-link-btn" DockPanel.Dock="Right"
+                          Margin="8,0,0,0" VerticalAlignment="Center"
+                          Command="{Binding OpenSourceCommand}"
+                          Content="{Binding SourceDisplayText}"
+                          FontSize="10.5"
+                          IsEnabled="{Binding CanOpenSource}"
+                          IsVisible="{Binding HasSource}"
+                          ToolTip.Tip="{Binding SourceToolTip}"/>
+                        <TextBlock
+                          VerticalAlignment="Center" FontSize="11.5"
+                          FontWeight="SemiBold"
+                          Opacity="{Binding HeaderOpacity}"
+                          Text="{Binding Description}"
+                          TextTrimming="CharacterEllipsis"/>
+                      </DockPanel>
                     </Expander.Header>
 
                     <ItemsControl ItemsSource="{Binding Setters}">
@@ -267,6 +280,10 @@
                                   Command="{Binding CopyResourceKeyCommand}"
                                   Header="Copy resource key"/>
                                 <MenuItem
+                                  Command="{Binding RevealResourceCommand}"
+                                  Header="Reveal in Resources"
+                                  IsEnabled="{Binding CanRevealResource}"/>
+                                <MenuItem
                                   Command="{Binding NavigateToPropertyCommand}"
                                   Header="Inspect in Properties"/>
                               </ContextMenu>
@@ -316,10 +333,16 @@
                                 VerticalAlignment="Center"
                                 Fill="{Binding IndicatorBrush}"
                                 ToolTip.Tip="{Binding KindTooltip}"/>
-                              <TextBlock
-                                Classes.inactive="{Binding !IsActive}"
-                                FontStyle="Italic"
-                                Text="{Binding ResourceKeyText}"/>
+                              <Button
+                                Classes="dev-link"
+                                Command="{Binding RevealResourceCommand}"
+                                IsEnabled="{Binding CanRevealResource}"
+                                ToolTip.Tip="Reveal in Resources">
+                                <TextBlock
+                                  Classes.inactive="{Binding !IsActive}"
+                                  FontStyle="Italic"
+                                  Text="{Binding ResourceKeyText}"/>
+                              </Button>
                               <TextBlock
                                 Classes="muted" Text=")"/>
                             </StackPanel>

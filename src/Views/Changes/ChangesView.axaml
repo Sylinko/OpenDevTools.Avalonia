@@ -475,7 +475,8 @@
                                     Height="22"
                                     Command="{Binding RevertCommand}"
                                     IsEnabled="{Binding CanRevert}"
-                                    ToolTip.Tip="Undo live change">
+                                    ToolTip.ShowOnDisabled="True"
+                                    ToolTip.Tip="{Binding RevertToolTip}">
                                     <controls:DevIcon
                                       Kind="Undo" Size="12"/>
                                   </Button>

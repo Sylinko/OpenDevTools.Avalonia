@@ -37,14 +37,16 @@ While Accelerate represents the official flagship tooling, many developers and o
 - **Element Inspector & Live Picker**
   - Inspect hierarchies seamlessly across **Hybrid**, **Visual**, and **Logical** trees with fast search and live selection sync
   - Hold `Ctrl+Shift` to pick elements directly in the host window (scroll wheel cycles overlapping layers), paired with a live **Box Model** adorner
-  - Inspect applied styles, classes, pseudo-classes, and Value Frames
+  - Inspect applied styles, classes, pseudo-classes, and Value Frames with style `Go to Source` and cross-tab `Reveal in Resources`
+  - Inspect scoped **Resources** (`Local` / `Ancestors` / `App`) with effective `ThemeVariant` resolution, shadowing indicators, filtering, and source navigation
 - **Property Explorer & Rich Editors**
   - Switch between **Miller Columns** and **Drill-In** views with sticky group headers, persisted resizable columns, and ReadOnly / CLR / Modified / search filters
   - Inspect and edit collections, dictionaries, and multidimensional arrays with inline add/remove and drag-to-reorder
+  - Inspect **Value Source Provenance** (`DynamicResource`, `Binding`, `TemplateBinding`, `MultiBinding`, precedence stack, inheritance chain, binding error diagnostics) and live-edit expressions in place
   - Built-in inline & flyout editors for colors, brushes & gradients, easing curves, box shadows, thicknesses, system font families, and live cursor previews — automatically pausing live refresh on the row being edited
 - **Live Change Ledger & Source Navigation**
-  - Track runtime property edits with XAML and Portable PDB C# source mapping
-  - One-click **Go-to-Source** via auto-detected IDE, custom command, or URL schema, plus neutral AI Markdown / XAML export
+  - Track runtime literal and expression edits with XAML and Portable PDB C# source mapping, and honestly restore or replay original expressions on undo
+  - One-click **Go-to-Source** via auto-detected IDE, custom command, or URL schema, plus neutral AI Markdown / XAML export (including live markup extensions and `MultiBinding` property elements)
 - **Always-On Event Flight Recorder**
   - Toggleable host-only routed event capture with consecutive high-frequency coalescing (`GroupDuplicates`) and pre-subscription multi-line glob `CaptureFilter` (with context-menu `Ignore at Source`)
   - 6-lane interactive zoomable timeline, route waterfall, sticky auto-scroll, and a 4-tier `[DebuggerDisplay]` payload formatter
@@ -70,12 +72,14 @@ This project is fully open-source and free. Your support will improve this proje
 - **Elements & Inspection**
   - [x] Hybrid, Visual, and Logical element trees
   - [x] Interactive element picker and Box Model adorner
-  - [x] Styles, classes, pseudo-classes, and Value Frames inspector
+  - [x] Styles, classes, pseudo-classes, and Value Frames inspector with `Go to Source`
+  - [x] Scoped `Resources` inspector (`Local` / `Ancestors` / `App`, `ThemeVariant`, shadowing)
   - [ ] 3D View
 - **Properties & Live Editing**
   - [x] Dual-mode property explorer (Miller Columns & Drill-In) with search, filters, and collection editing
+  - [x] Value Source Provenance popover & live expression editor (`DynamicResource`, `Binding`, `TemplateBinding`, `MultiBinding`)
   - [x] Rich inline & flyout property editors (Color, Brush, Easing, BoxShadows, Thickness, FontFamily, Cursor)
-  - [x] Live Change Ledger with XAML/PDB source mapping, Go-to-Source, and AI Markdown / XAML export
+  - [x] Expression-aware Live Change Ledger with XAML/PDB source mapping, Go-to-Source, and AI Markdown / XAML export
 - **Events & Diagnostics**
   - [x] Always-on Event Flight Recorder with 6-lane interactive timeline, route waterfall, and glob `CaptureFilter`
   - [x] Popup freeze and isolated controllable animation clock

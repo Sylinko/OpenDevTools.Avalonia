@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Inspection.Styles;
 
@@ -213,14 +214,19 @@ internal sealed class ResourceSetterItem : SetterItem
         object? resolvedValue,
         bool isDynamic,
         IClipboard? clipboard,
-        Action<AvaloniaProperty> navigateToProperty)
+        Action<AvaloniaProperty> navigateToProperty,
+        Action<object>? revealResource = null)
         : base(property, resolvedValue, clipboard, navigateToProperty)
     {
         ResourceKey = resourceKey;
         ResourceKeyText = resourceKey.ToString() ?? "(key)";
         IndicatorBrush = isDynamic ? DynamicBrush : StaticBrush;
         KindTooltip = isDynamic ? "DynamicResource" : "StaticResource";
+        CanRevealResource = revealResource is not null;
         CopyResourceKeyCommand = new RelayCommand(() => CopyText(ResourceKeyText));
+        RevealResourceCommand = new RelayCommand(
+            () => revealResource?.Invoke(ResourceKey),
+            () => CanRevealResource);
     }
 
     public object ResourceKey { get; }
@@ -231,7 +237,11 @@ internal sealed class ResourceSetterItem : SetterItem
 
     public string KindTooltip { get; }
 
+    public bool CanRevealResource { get; }
+
     public ICommand CopyResourceKeyCommand { get; }
+
+    public RelayCommand RevealResourceCommand { get; }
 }
 
 internal sealed class ValueFrameItem : ObservableObject
@@ -242,11 +252,32 @@ internal sealed class ValueFrameItem : ObservableObject
         StyledElement element,
         IValueFrameDiagnostic frame,
         IClipboard? clipboard,
-        Action<AvaloniaProperty> navigateToProperty)
+        Action<AvaloniaProperty> navigateToProperty,
+        ISourceLocator? sourceLocator = null,
+        ISourceNavigationService? sourceNavigator = null,
+        Action<object>? revealResource = null)
     {
         Frame = frame;
         Description = BuildDescription(frame);
         IsActive = frame.IsActive;
+
+        SourceLocation = frame.Source is not null && sourceLocator is not null
+            ? sourceLocator.Locate(frame.Source)
+            : null;
+        SourceDisplayText = SourceLocation?.DisplayText;
+        CanOpenSource = SourceLocation is { } location && sourceNavigator?.CanOpen(location) is true;
+        SourceToolTip = SourceLocation is { } loc
+            ? (CanOpenSource && sourceNavigator is not null ? sourceNavigator.GetOpenActionLabel(loc) : loc.FilePath ?? loc.DisplayText)
+            : null;
+        OpenSourceCommand = new RelayCommand(
+            () =>
+            {
+                if (SourceLocation is { } openLoc && sourceNavigator is not null)
+                {
+                    sourceNavigator.Open(openLoc);
+                }
+            },
+            () => CanOpenSource);
 
         var setters = new List<SetterItem>();
         foreach (var (property, value) in frame.Values)
@@ -254,7 +285,7 @@ internal sealed class ValueFrameItem : ObservableObject
             if (TryGetResourceInfo(value, out var key, out var isDynamic))
             {
                 var resolved = element.FindResource(key);
-                setters.Add(new ResourceSetterItem(property, key, resolved, isDynamic, clipboard, navigateToProperty));
+                setters.Add(new ResourceSetterItem(property, key, resolved, isDynamic, clipboard, navigateToProperty, revealResource));
             }
             else if (value is BindingBase)
             {
@@ -272,6 +303,18 @@ internal sealed class ValueFrameItem : ObservableObject
     public IValueFrameDiagnostic Frame { get; }
 
     public string Description { get; }
+
+    public SourceLocation? SourceLocation { get; }
+
+    public string? SourceDisplayText { get; }
+
+    public bool HasSource => !string.IsNullOrEmpty(SourceDisplayText);
+
+    public bool CanOpenSource { get; }
+
+    public string? SourceToolTip { get; }
+
+    public RelayCommand OpenSourceCommand { get; }
 
     public IReadOnlyList<SetterItem> Setters { get; }
 

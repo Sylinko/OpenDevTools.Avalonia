@@ -221,3 +221,36 @@ internal sealed record InspectedResourceDefinition(
 internal sealed record ScopedResourcesSnapshot(
     ThemeVariant EffectiveThemeVariant,
     IReadOnlyList<InspectedResourceDefinition> Definitions);
+
+internal sealed record PropertyExpressionSnapshot(
+    PropertyExpressionKind Kind,
+    string XamlText,
+    string Summary,
+    PropertyExpressionRecipe? Recipe)
+{
+    public bool CanReplay => Recipe is not null;
+
+    public bool EquivalentTo(PropertyExpressionSnapshot? other)
+    {
+        return other is not null &&
+               Kind == other.Kind &&
+               string.Equals(XamlText, other.XamlText, StringComparison.Ordinal);
+    }
+
+    public static PropertyExpressionSnapshot FromRecipe(
+        AvaloniaObject target,
+        AvaloniaProperty property,
+        PropertyExpressionRecipe recipe)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(property);
+        ArgumentNullException.ThrowIfNull(recipe);
+
+        var summary = recipe.FormatMarkupExtension();
+        var xamlText = recipe is MultiBindingRecipe multi
+            ? multi.SerializeProperty(target.GetType().Name, property.Name, property.IsAttached, property.OwnerType).Text
+            : summary;
+
+        return new PropertyExpressionSnapshot(recipe.Kind, xamlText, summary, recipe);
+    }
+}

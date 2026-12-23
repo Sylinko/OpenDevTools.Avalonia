@@ -42,6 +42,89 @@ internal static partial class AvaloniaInternals
         return BuildSummaryFromState(target, property, state);
     }
 
+    public static PropertyExpressionSnapshot? CaptureLocalExpressionSnapshot(
+        AvaloniaObject target,
+        AvaloniaProperty property,
+        bool includeOverridden = false)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(property);
+
+        var state = ResolvePropertyState(target, property);
+        if (state.LocalBinding is null)
+        {
+            return null;
+        }
+
+        if (!includeOverridden && state.Diagnostic.IsOverriddenCurrentValue)
+        {
+            return null;
+        }
+
+        switch (state.LocalBinding)
+        {
+            case DynamicResourceExpression dynExpr:
+                return CaptureDynamicResourceRecipe(dynExpr) is { } dynRecipe
+                    ? PropertyExpressionSnapshot.FromRecipe(target, property, dynRecipe)
+                    : new PropertyExpressionSnapshot(
+                        PropertyExpressionKind.DynamicResource,
+                        "{DynamicResource}",
+                        "{DynamicResource}",
+                        null);
+
+            case TemplateBindingExpression tplExpr:
+                return CaptureTemplateBindingRecipe(tplExpr) is { } tplRecipe
+                    ? PropertyExpressionSnapshot.FromRecipe(target, property, tplRecipe)
+                    : new PropertyExpressionSnapshot(
+                        PropertyExpressionKind.TemplateBinding,
+                        "{TemplateBinding}",
+                        "{TemplateBinding}",
+                        null);
+
+            case BindingExpression bindingExpr:
+            {
+                if (CaptureBindingExpressionRecipe(target, property, bindingExpr) is { } bindingRecipe)
+                {
+                    var normalizedText = ExtractBindingRecipeCore(target, property, bindingExpr, normalizeDefaults: true)
+                        .FormatMarkupExtension();
+                    return new PropertyExpressionSnapshot(bindingRecipe.Kind, normalizedText, normalizedText, bindingRecipe);
+                }
+
+                var summary = BuildSummaryFromExpression(target, property, bindingExpr, state.Diagnostic, isLocalBinding: true);
+                var xaml = summary.ExpressionXamlText ?? summary.ExpressionSummary ?? "{Binding}";
+                var text = summary.ExpressionSummary ?? summary.ExpressionXamlText ?? "{Binding}";
+                return new PropertyExpressionSnapshot(summary.ExpressionKind, xaml, text, null);
+            }
+
+            case MultiBindingExpression multiExpr:
+            {
+                if (CaptureMultiBindingRecipe(multiExpr) is { } multiRecipe)
+                {
+                    return PropertyExpressionSnapshot.FromRecipe(target, property, multiRecipe);
+                }
+
+                var summary = BuildSummaryFromExpression(target, property, multiExpr, state.Diagnostic, isLocalBinding: true);
+                var xaml = summary.ExpressionXamlText ?? summary.ExpressionSummary ?? "MultiBinding";
+                var text = summary.ExpressionSummary ?? summary.ExpressionXamlText ?? "MultiBinding";
+                return new PropertyExpressionSnapshot(PropertyExpressionKind.MultiBinding, xaml, text, null);
+            }
+
+            case UntypedBindingExpressionBase otherExpr:
+            {
+                var summary = BuildSummaryFromExpression(target, property, otherExpr, state.Diagnostic, isLocalBinding: true);
+                var xaml = summary.ExpressionXamlText ?? summary.ExpressionSummary ?? otherExpr.GetType().Name;
+                var text = summary.ExpressionSummary ?? summary.ExpressionXamlText ?? otherExpr.GetType().Name;
+                return new PropertyExpressionSnapshot(summary.ExpressionKind, xaml, text, null);
+            }
+
+            default:
+            {
+                var obsTypeName = DescribeObservableBindingEntry(state.LocalBinding, out _);
+                return new PropertyExpressionSnapshot(PropertyExpressionKind.Observable, obsTypeName, obsTypeName, null);
+            }
+        }
+    }
+
     public static PropertyInheritanceHop? FindInheritanceOrigin(
         AvaloniaObject target,
         AvaloniaProperty property)

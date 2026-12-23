@@ -1,4 +1,6 @@
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
+using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Services.Changes;
@@ -127,6 +129,10 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
             }
             else
             {
+                var initialOriginalDetached = record.OldExpression is not null &&
+                    record.MutationKind is PropertyMutationKind.SetExpression or
+                        PropertyMutationKind.DetachExpression or
+                        PropertyMutationKind.ClearValue;
                 var entry = new ChangeEntry(
                     Guid.NewGuid(),
                     record.Target,
@@ -152,7 +158,10 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
                     currentClassPresent,
                     record.Timestamp,
                     rootTarget.GetType().Name,
-                    context);
+                    context,
+                    originalExpression: record.OldExpression,
+                    currentExpression: record.NewExpression,
+                    wasOriginalExpressionDetached: initialOriginalDetached);
 
                 _entries.Add(entry);
                 entriesChanged = true;
@@ -174,6 +183,11 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
         {
             return FindEntryIndexLocked(target, avaloniaProperty, kind, name) >= 0;
         }
+    }
+
+    public bool CanRevertProperty(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name)
+    {
+        return FindEntry(target, avaloniaProperty, kind, name)?.CanRevert ?? false;
     }
 
     public ChangeEntry? FindEntry(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name)
@@ -400,15 +414,37 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
 
             if (entry.AvaloniaProperty is { } ap && target is AvaloniaObject avaloniaObject)
             {
-                if (ap.IsDirect || entry.OriginallyHadLocalValue)
+                if (entry.OriginalExpression is { } origExpr)
                 {
-                    avaloniaObject.SetValue(ap, entry.OriginalValue);
-                }
-                else
-                {
-                    avaloniaObject.ClearValue(ap);
+                    if (!entry.WasOriginalExpressionDetached)
+                    {
+                        if (AvaloniaInternals.TryUpdateBindingTarget(avaloniaObject, ap))
+                        {
+                            return true;
+                        }
+
+                        return origExpr.Recipe is { } fallbackRecipe &&
+                               AvaloniaInternals.TryApplyExpression(avaloniaObject, ap, fallbackRecipe, out _);
+                    }
+
+                    return origExpr.Recipe is { } replayRecipe &&
+                           AvaloniaInternals.TryApplyExpression(avaloniaObject, ap, replayRecipe, out _);
                 }
 
+                if (ap.IsDirect)
+                {
+                    avaloniaObject.SetValue(ap, entry.OriginalValue);
+                    return true;
+                }
+
+                if (entry.OriginallyHadLocalValue)
+                {
+                    AvaloniaInternals.ClearValueAndDetachLocalBindings(avaloniaObject, ap);
+                    avaloniaObject.SetValue(ap, entry.OriginalValue);
+                    return true;
+                }
+
+                AvaloniaInternals.ClearValueAndDetachLocalBindings(avaloniaObject, ap);
                 return true;
             }
 
@@ -458,12 +494,23 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
 
         var nextIsCleared = mutationKind == PropertyMutationKind.ClearValue;
         var nextValue = record.NewValue;
-        if (HasReturnedToBaseline(existing, nextIsCleared, nextValue))
+        var nextExpression = record.NewExpression;
+        var markOriginalDetached = existing.OriginalExpression is not null &&
+            mutationKind is PropertyMutationKind.SetExpression or
+                PropertyMutationKind.DetachExpression or
+                PropertyMutationKind.ClearValue;
+        if (HasReturnedToBaseline(existing, nextIsCleared, nextValue, nextExpression))
         {
             _entries.RemoveAt(existingIndex);
         }
 
-        return existing.ApplyValueUpdateSilent(timestamp, mutationKind, nextIsCleared, nextValue);
+        return existing.ApplyValueUpdateSilent(
+            timestamp,
+            mutationKind,
+            nextIsCleared,
+            nextValue,
+            nextExpression,
+            markOriginalDetached);
     }
 
     private int FindEntryIndexLocked(PropertyMutationRecord record, bool isStyleClass)
@@ -565,12 +612,27 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
             };
         }
 
+        if (record.MutationKind == PropertyMutationKind.SetExpression)
+        {
+            return record.OldExpression is not null && record.OldExpression.EquivalentTo(record.NewExpression);
+        }
+
+        if (record.MutationKind == PropertyMutationKind.DetachExpression)
+        {
+            return record.OldExpression is null;
+        }
+
         if (record.MutationKind == PropertyMutationKind.ClearValue)
         {
-            return !record.HadLocalValue;
+            return !record.HadLocalValue && record.OldExpression is null;
         }
 
         if (record.MutationKind != PropertyMutationKind.SetValue)
+        {
+            return false;
+        }
+
+        if (record.OldExpression is not null)
         {
             return false;
         }
@@ -583,8 +645,22 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
         return ValuesEqual(record.OldValue, record.NewValue);
     }
 
-    private static bool HasReturnedToBaseline(ChangeEntry entry, bool isCleared, object? currentValue)
+    private static bool HasReturnedToBaseline(
+        ChangeEntry entry,
+        bool isCleared,
+        object? currentValue,
+        PropertyExpressionSnapshot? currentExpression)
     {
+        if (entry.OriginalExpression is not null)
+        {
+            return !isCleared && entry.OriginalExpression.EquivalentTo(currentExpression);
+        }
+
+        if (currentExpression is not null)
+        {
+            return false;
+        }
+
         if (entry.AvaloniaProperty is { IsDirect: false })
         {
             if (!entry.OriginallyHadLocalValue && isCleared)

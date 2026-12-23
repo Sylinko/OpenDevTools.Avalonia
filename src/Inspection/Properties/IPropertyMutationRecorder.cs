@@ -10,6 +10,9 @@ internal interface IPropertyMutationRecorder
 
     bool IsModified(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name);
 
+    bool CanRevertProperty(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name)
+        => IsModified(target, avaloniaProperty, kind, name);
+
     bool RevertProperty(object target, AvaloniaProperty? avaloniaProperty, PropertyEntryKind kind, string name);
 }
 

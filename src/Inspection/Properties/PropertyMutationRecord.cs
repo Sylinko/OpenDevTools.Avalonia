@@ -1,4 +1,5 @@
 using System.Reflection;
+using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -6,6 +7,8 @@ internal enum PropertyMutationKind
 {
     SetValue,
     ClearValue,
+    SetExpression,
+    DetachExpression,
     CollectionAdd,
     CollectionRemove,
     CollectionMove,
@@ -30,4 +33,6 @@ internal sealed record PropertyMutationRecord(
     bool HadLocalValue = false,
     PropertyInfo? ClrProperty = null,
     FieldInfo? ClrField = null,
-    bool IsAttached = false);
+    bool IsAttached = false,
+    PropertyExpressionSnapshot? OldExpression = null,
+    PropertyExpressionSnapshot? NewExpression = null);

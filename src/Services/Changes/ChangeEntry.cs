@@ -1,5 +1,6 @@
 using System.Reflection;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Services.Changes;
@@ -13,6 +14,8 @@ internal enum ChangeEntryStatus
 internal sealed class ChangeEntry : ObservableObject
 {
     private object? _currentValue;
+    private PropertyExpressionSnapshot? _currentExpression;
+    private bool _wasOriginalExpressionDetached;
     private bool _isCleared;
     private bool _currentClassPresent;
     private DateTimeOffset _lastModifiedAt;
@@ -44,7 +47,10 @@ internal sealed class ChangeEntry : ObservableObject
         bool currentClassPresent,
         DateTimeOffset lastModifiedAt,
         string? rootElementTypeName = null,
-        ChangeSourceContext? context = null)
+        ChangeSourceContext? context = null,
+        PropertyExpressionSnapshot? originalExpression = null,
+        PropertyExpressionSnapshot? currentExpression = null,
+        bool wasOriginalExpressionDetached = false)
     {
         Id = id;
         TargetRef = new WeakReference<object>(target);
@@ -65,11 +71,14 @@ internal sealed class ChangeEntry : ObservableObject
         IsSubObjectChange = !ReferenceEquals(target, rootTarget);
         SourceLocation = sourceLocation;
         OriginalValue = originalValue;
+        OriginalExpression = originalExpression;
         OriginalPriority = originalPriority;
         OriginallyHadLocalValue = originallyHadLocalValue;
         OriginalClassPresent = originalClassPresent;
 
         CurrentValue = currentValue;
+        _currentExpression = currentExpression;
+        _wasOriginalExpressionDetached = wasOriginalExpressionDetached;
         IsCleared = isCleared;
         CurrentClassPresent = currentClassPresent;
         LastModifiedAt = lastModifiedAt;
@@ -117,6 +126,36 @@ internal sealed class ChangeEntry : ObservableObject
     public bool IsUsingAncestorSource => SourceLocation is null && Context.NearestAncestorSource is not null;
 
     public object? OriginalValue { get; }
+
+    public PropertyExpressionSnapshot? OriginalExpression { get; }
+
+    public PropertyExpressionSnapshot? CurrentExpression
+    {
+        get => _currentExpression;
+        private set
+        {
+            if (SetProperty(ref _currentExpression, value))
+            {
+                RaisePropertyChanged(nameof(IsExpressionChange));
+                RaisePropertyChanged(nameof(NewValueSummary));
+            }
+        }
+    }
+
+    public bool WasOriginalExpressionDetached
+    {
+        get => _wasOriginalExpressionDetached;
+        private set
+        {
+            if (SetProperty(ref _wasOriginalExpressionDetached, value))
+            {
+                RaisePropertyChanged(nameof(CanRevert));
+                RaisePropertyChanged(nameof(RevertDisabledReason));
+            }
+        }
+    }
+
+    public bool IsExpressionChange => OriginalExpression is not null || _currentExpression is not null;
 
     public BindingPriority? OriginalPriority { get; }
 
@@ -232,9 +271,18 @@ internal sealed class ChangeEntry : ObservableObject
         }
     }
 
-    internal Action? ApplyValueUpdateSilent(DateTimeOffset timestamp, PropertyMutationKind mutationKind, bool nextIsCleared, object? nextValue)
+    internal Action? ApplyValueUpdateSilent(
+        DateTimeOffset timestamp,
+        PropertyMutationKind mutationKind,
+        bool nextIsCleared,
+        object? nextValue,
+        PropertyExpressionSnapshot? nextExpression = null,
+        bool markOriginalDetached = false)
     {
         var valueChanged = !EqualityComparer<object?>.Default.Equals(_currentValue, nextValue);
+        var expressionChanged = !Equals(_currentExpression, nextExpression);
+        var nextDetached = _wasOriginalExpressionDetached || markOriginalDetached;
+        var detachedChanged = _wasOriginalExpressionDetached != nextDetached;
         var clearedChanged = _isCleared != nextIsCleared;
         var timeChanged = _lastModifiedAt != timestamp;
         var statusChanged = _status != ChangeEntryStatus.Pending;
@@ -243,23 +291,31 @@ internal sealed class ChangeEntry : ObservableObject
         _lastModifiedAt = timestamp;
         _isCleared = nextIsCleared;
         _currentValue = nextValue;
+        _currentExpression = nextExpression;
+        _wasOriginalExpressionDetached = nextDetached;
         if (statusChanged)
         {
             _status = ChangeEntryStatus.Pending;
             _isSelectedForExport = true;
         }
 
-        if (!valueChanged && !clearedChanged && !timeChanged && !statusChanged)
+        if (!valueChanged && !expressionChanged && !detachedChanged && !clearedChanged && !timeChanged && !statusChanged)
         {
             return null;
         }
 
-        return () => NotifyValueUpdated(valueChanged, clearedChanged, timeChanged, statusChanged);
+        return () => NotifyValueUpdated(valueChanged, expressionChanged, detachedChanged, clearedChanged, timeChanged, statusChanged);
     }
 
-    internal void NotifyValueUpdated() => NotifyValueUpdated(true, true, true, true);
+    internal void NotifyValueUpdated() => NotifyValueUpdated(true, true, true, true, true, true);
 
-    private void NotifyValueUpdated(bool valueChanged, bool clearedChanged, bool timeChanged, bool statusChanged)
+    private void NotifyValueUpdated(
+        bool valueChanged,
+        bool expressionChanged,
+        bool detachedChanged,
+        bool clearedChanged,
+        bool timeChanged,
+        bool statusChanged)
     {
         if (timeChanged)
         {
@@ -281,7 +337,20 @@ internal sealed class ChangeEntry : ObservableObject
             RaisePropertyChanged(nameof(CurrentValue));
         }
 
-        if (valueChanged || clearedChanged)
+        if (expressionChanged)
+        {
+            RaisePropertyChanged(nameof(CurrentExpression));
+            RaisePropertyChanged(nameof(IsExpressionChange));
+        }
+
+        if (detachedChanged)
+        {
+            RaisePropertyChanged(nameof(WasOriginalExpressionDetached));
+            RaisePropertyChanged(nameof(CanRevert));
+            RaisePropertyChanged(nameof(RevertDisabledReason));
+        }
+
+        if (valueChanged || expressionChanged || clearedChanged)
         {
             RaisePropertyChanged(nameof(NewValueSummary));
         }
@@ -313,8 +382,27 @@ internal sealed class ChangeEntry : ObservableObject
 
     public bool IsTargetAlive => TargetRef.TryGetTarget(out _);
 
+    public string? RevertDisabledReason
+    {
+        get
+        {
+            if (!IsTargetAlive)
+            {
+                return "Target element has been closed or garbage-collected.";
+            }
+
+            if (OriginalExpression is { CanReplay: false } origExpr && WasOriginalExpressionDetached)
+            {
+                return $"Original {origExpr.Kind} cannot be reconstructed after being detached or replaced.";
+            }
+
+            return null;
+        }
+    }
+
     public bool CanRevert =>
         IsTargetAlive &&
+        !(OriginalExpression is { CanReplay: false } && WasOriginalExpressionDetached) &&
         (IsStyleClassChange ||
          AvaloniaProperty is not null ||
          ClrProperty is { CanWrite: true } ||
@@ -324,11 +412,15 @@ internal sealed class ChangeEntry : ObservableObject
 
     public string OldValueSummary => IsStyleClassChange
         ? (OriginalClassPresent ? "present" : "absent")
-        : PropertyEntry.FormatValueSummary(OriginalValue);
+        : OriginalExpression is { } origExpr
+            ? origExpr.Summary
+            : PropertyEntry.FormatValueSummary(OriginalValue);
 
     public string NewValueSummary => IsStyleClassChange
         ? (CurrentClassPresent ? "present" : "absent")
         : IsCleared
             ? "(cleared)"
-            : PropertyEntry.FormatValueSummary(CurrentValue);
+            : CurrentExpression is { } currExpr
+                ? currExpr.Summary
+                : PropertyEntry.FormatValueSummary(CurrentValue);
 }

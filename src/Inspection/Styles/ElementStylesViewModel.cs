@@ -21,7 +21,9 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
     private readonly AvaloniaObject _target;
     private readonly StyledElement? _styledElement;
     private readonly IPropertyMutationRecorder _mutationRecorder;
+    private readonly ISourceLocator _sourceLocator;
     private readonly ISourceNavigationService? _sourceNavigator;
+    private readonly Action<object, object>? _revealResource;
     private readonly IClipboard? _clipboard;
     private readonly LiveRefreshScheduler _frameRefreshScheduler;
     private readonly LiveRefreshScheduler _classesRefreshScheduler;
@@ -38,13 +40,16 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         IPropertyMutationRecorder? mutationRecorder = null,
         ISourceNavigationService? sourceNavigator = null,
         StylesFilterState? initialFilterState = null,
-        LiveRefreshHoldService? refreshHold = null)
+        LiveRefreshHoldService? refreshHold = null,
+        Action<object, object>? revealResource = null)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         _styledElement = target as StyledElement;
+        _sourceLocator = sourceLocator;
         _clipboard = clipboard;
         _mutationRecorder = mutationRecorder ?? NullPropertyMutationRecorder.Instance;
         _sourceNavigator = sourceNavigator;
+        _revealResource = revealResource;
 
         _frameRefreshScheduler = new LiveRefreshScheduler(
             RefreshFramesState,
@@ -471,9 +476,19 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         }
 
         var frames = AvaloniaInternals.GetStyleValueFrames(_styledElement).OrderBy(frame => frame.Priority);
+        Action<object>? revealOnTarget = _revealResource is { } callback
+            ? key => callback(_target, key)
+            : null;
         foreach (var frame in frames)
         {
-            AppliedFrames.Add(new ValueFrameItem(_styledElement, frame, clipboard, navigateToProperty));
+            AppliedFrames.Add(new ValueFrameItem(
+                _styledElement,
+                frame,
+                clipboard,
+                navigateToProperty,
+                _sourceLocator,
+                _sourceNavigator,
+                revealOnTarget));
         }
     }
 

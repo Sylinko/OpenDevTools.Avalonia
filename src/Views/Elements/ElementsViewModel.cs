@@ -503,7 +503,8 @@ internal sealed class ElementsViewModel : ActivatableViewModel
                 _session.MutationRecorder,
                 _session.SourceNavigationService,
                 _savedStylesFilterState,
-                _session.RefreshHold);
+                _session.RefreshHold,
+                RevealResource);
 
             CurrentLayout = avaloniaObject is Visual visual
                 ? new ElementLayoutViewModel(visual, _session.MutationRecorder, _session.RefreshHold)

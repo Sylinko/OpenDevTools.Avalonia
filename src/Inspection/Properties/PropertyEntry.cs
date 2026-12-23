@@ -57,6 +57,7 @@ internal sealed class PropertyEntry : ObservableObject
     private string _groupHeaderText = string.Empty;
     private bool _isActiveDrillIn;
     private bool _isSessionModified;
+    private bool _canRevertSessionChange;
     private string? _errorMessage;
     private bool _canMoveUp;
     private bool _canMoveDown;
@@ -138,7 +139,7 @@ internal sealed class PropertyEntry : ObservableObject
         DetachBindingCommand = new RelayCommand(() => DetachBinding(keepCurrentValue: true), () => CanDetachBinding);
         UpdateBindingTargetCommand = new RelayCommand(UpdateBindingTarget, () => CanUpdateBindingTarget);
         UpdateBindingSourceCommand = new RelayCommand(UpdateBindingSource, () => CanUpdateBindingSource);
-        RevertSessionChangeCommand = new RelayCommand(RevertSessionChange, () => IsSessionModified);
+        RevertSessionChangeCommand = new RelayCommand(RevertSessionChange, () => CanRevertSessionChange);
         CopyNameCommand = new RelayCommand(() => copyTextRequested?.Invoke(Name));
         CopyValueCommand = new RelayCommand(() => copyTextRequested?.Invoke(SummaryText));
         CopyPathCommand = new RelayCommand(() => copyTextRequested?.Invoke(GetCanonicalPath()));
@@ -381,9 +382,15 @@ internal sealed class PropertyEntry : ObservableObject
     public bool IsSessionModified
     {
         get => _isSessionModified;
+        private set => SetProperty(ref _isSessionModified, value);
+    }
+
+    public bool CanRevertSessionChange
+    {
+        get => _canRevertSessionChange;
         private set
         {
-            if (SetProperty(ref _isSessionModified, value))
+            if (SetProperty(ref _canRevertSessionChange, value))
             {
                 RevertSessionChangeCommand.RaiseCanExecuteChanged();
             }
@@ -738,6 +745,9 @@ internal sealed class PropertyEntry : ObservableObject
         var oldValue = _value;
         var oldPriority = _priority;
         var hadLocalValue = AvaloniaProperty is { IsDirect: false } && _priority == BindingPriority.LocalValue;
+        var oldExpression = AvaloniaProperty is { } exprAp && _owner is AvaloniaObject exprAo
+            ? AvaloniaInternals.CaptureLocalExpressionSnapshot(exprAo, exprAp, includeOverridden: false)
+            : null;
         try
         {
             if (AvaloniaProperty is { } ap && _owner is AvaloniaObject ao)
@@ -782,7 +792,16 @@ internal sealed class PropertyEntry : ObservableObject
 
             ErrorMessage = null;
             RefreshValue();
-            RecordMutation(oldValue, oldPriority, hadLocalValue, PropertyMutationKind.SetValue, AvaloniaProperty, PropertyInfo, FieldInfo);
+            RecordMutation(
+                oldValue,
+                oldPriority,
+                hadLocalValue,
+                PropertyMutationKind.SetValue,
+                AvaloniaProperty,
+                PropertyInfo,
+                FieldInfo,
+                oldExpression: oldExpression,
+                newExpression: null);
             SyncSessionModifiedState();
             return true;
         }
@@ -804,12 +823,20 @@ internal sealed class PropertyEntry : ObservableObject
         var oldValue = _value;
         var oldPriority = _priority;
         var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
+        var oldExpression = AvaloniaInternals.CaptureLocalExpressionSnapshot(ao, ap, includeOverridden: true);
         try
         {
             AvaloniaInternals.ClearValueAndDetachLocalBindings(ao, ap);
             ErrorMessage = null;
             RefreshValue();
-            RecordMutation(oldValue, oldPriority, hadLocalValue, PropertyMutationKind.ClearValue, ap);
+            RecordMutation(
+                oldValue,
+                oldPriority,
+                hadLocalValue,
+                PropertyMutationKind.ClearValue,
+                ap,
+                oldExpression: oldExpression,
+                newExpression: null);
             SyncSessionModifiedState();
             _onValueSourceMutated?.Invoke();
         }
@@ -916,6 +943,7 @@ internal sealed class PropertyEntry : ObservableObject
         var oldValue = _value;
         var oldPriority = _priority;
         var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
+        var oldExpression = AvaloniaInternals.CaptureLocalExpressionSnapshot(ao, ap, includeOverridden: true);
         try
         {
             if (!AvaloniaInternals.TryApplyExpression(ao, ap, recipe, out error))
@@ -926,7 +954,15 @@ internal sealed class PropertyEntry : ObservableObject
 
             ErrorMessage = null;
             RefreshValue();
-            RecordMutation(oldValue, oldPriority, hadLocalValue, PropertyMutationKind.SetValue, ap);
+            var newExpression = PropertyExpressionSnapshot.FromRecipe(ao, ap, recipe);
+            RecordMutation(
+                oldValue,
+                oldPriority,
+                hadLocalValue,
+                PropertyMutationKind.SetExpression,
+                ap,
+                oldExpression: oldExpression,
+                newExpression: newExpression);
             SyncSessionModifiedState();
             return true;
         }
@@ -945,6 +981,10 @@ internal sealed class PropertyEntry : ObservableObject
             return false;
         }
 
+        var wasOverridden = IsTemporarilyOverriddenByLocal;
+        var oldValue = _value;
+        var oldPriority = _priority;
+        var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
         try
         {
             if (!AvaloniaInternals.TryUpdateBindingTarget(ao, ap))
@@ -954,6 +994,19 @@ internal sealed class PropertyEntry : ObservableObject
 
             ErrorMessage = null;
             RefreshValue();
+            if (wasOverridden)
+            {
+                var restoredExpression = AvaloniaInternals.CaptureLocalExpressionSnapshot(ao, ap, includeOverridden: false);
+                RecordMutation(
+                    oldValue,
+                    oldPriority,
+                    hadLocalValue,
+                    restoredExpression is not null ? PropertyMutationKind.SetExpression : PropertyMutationKind.ClearValue,
+                    ap,
+                    newExpression: restoredExpression);
+                SyncSessionModifiedState();
+            }
+
             return true;
         }
         catch (Exception ex)
@@ -973,6 +1026,7 @@ internal sealed class PropertyEntry : ObservableObject
         var oldValue = _value;
         var oldPriority = _priority;
         var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
+        var oldExpression = AvaloniaInternals.CaptureLocalExpressionSnapshot(ao, ap, includeOverridden: true);
         try
         {
             AvaloniaInternals.DetachLocalExpression(ao, ap, keepCurrentValue);
@@ -982,8 +1036,10 @@ internal sealed class PropertyEntry : ObservableObject
                 oldValue,
                 oldPriority,
                 hadLocalValue,
-                keepCurrentValue ? PropertyMutationKind.SetValue : PropertyMutationKind.ClearValue,
-                ap);
+                keepCurrentValue ? PropertyMutationKind.DetachExpression : PropertyMutationKind.ClearValue,
+                ap,
+                oldExpression: oldExpression,
+                newExpression: null);
             SyncSessionModifiedState();
             _onValueSourceMutated?.Invoke();
         }
@@ -1000,7 +1056,9 @@ internal sealed class PropertyEntry : ObservableObject
         PropertyMutationKind mutationKind,
         AvaloniaProperty? avaloniaProperty,
         PropertyInfo? clrProperty = null,
-        FieldInfo? clrField = null)
+        FieldInfo? clrField = null,
+        PropertyExpressionSnapshot? oldExpression = null,
+        PropertyExpressionSnapshot? newExpression = null)
     {
         _mutationRecorder.RecordMutation(
             new PropertyMutationRecord(
@@ -1018,7 +1076,9 @@ internal sealed class PropertyEntry : ObservableObject
                 HadLocalValue: hadLocalValue,
                 ClrProperty: clrProperty,
                 ClrField: clrField,
-                IsAttached: IsAttached));
+                IsAttached: IsAttached,
+                OldExpression: oldExpression,
+                NewExpression: newExpression));
     }
 
     private void UpdateBindingTarget()
@@ -1028,12 +1088,29 @@ internal sealed class PropertyEntry : ObservableObject
             return;
         }
 
+        var wasOverridden = IsTemporarilyOverriddenByLocal;
+        var oldValue = _value;
+        var oldPriority = _priority;
+        var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
         try
         {
             if (AvaloniaInternals.TryUpdateBindingTarget(ao, ap))
             {
                 ErrorMessage = null;
                 RefreshValue();
+                if (wasOverridden)
+                {
+                    var restoredExpression = AvaloniaInternals.CaptureLocalExpressionSnapshot(ao, ap, includeOverridden: false);
+                    RecordMutation(
+                        oldValue,
+                        oldPriority,
+                        hadLocalValue,
+                        restoredExpression is not null ? PropertyMutationKind.SetExpression : PropertyMutationKind.ClearValue,
+                        ap,
+                        newExpression: restoredExpression);
+                    SyncSessionModifiedState();
+                }
+
                 _onValueSourceMutated?.Invoke();
             }
         }
@@ -1114,6 +1191,7 @@ internal sealed class PropertyEntry : ObservableObject
         {
             ErrorMessage = null;
             RefreshValue();
+            _onValueSourceMutated?.Invoke();
         }
 
         SyncSessionModifiedState();
@@ -1122,6 +1200,7 @@ internal sealed class PropertyEntry : ObservableObject
     internal void SyncSessionModifiedState()
     {
         IsSessionModified = _mutationRecorder.IsModified(_owner, AvaloniaProperty, Kind, Name);
+        CanRevertSessionChange = _mutationRecorder.CanRevertProperty(_owner, AvaloniaProperty, Kind, Name);
     }
 
     public static bool IsLeafValueType(Type type)

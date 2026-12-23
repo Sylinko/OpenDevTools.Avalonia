@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text;
+using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Services.Changes;
@@ -109,6 +110,19 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
             return new XamlSerializedValue(
                 XamlSerializedKind.InlineAttribute,
                 $"<!-- Clear/remove {effectiveName} -->");
+        }
+
+        if (entry.CurrentExpression is { } currentExpr)
+        {
+            return currentExpr.Recipe is { } recipe
+                ? recipe.SerializeProperty(
+                    entry.RootElementTypeName,
+                    GetUnprefixedPropertyName(entry),
+                    entry.IsAttached,
+                    entry.AvaloniaProperty?.OwnerType)
+                : new XamlSerializedValue(
+                    XamlSerializedKind.InlineAttribute,
+                    $"{effectiveName}=\"{currentExpr.XamlText}\"");
         }
 
         if (entry.IsSubObjectChange)
@@ -345,7 +359,23 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
                     AppendOriginAnnotation(builder, entry);
                 }
 
-                if (snippet?.TargetStartTagText is { } startTag && !entry.IsSubObjectChange)
+                if (entry.OriginalExpression is { } origExpr && entry.CurrentExpression is null)
+                {
+                    if (entry.LastMutationKind == PropertyMutationKind.DetachExpression)
+                    {
+                        builder.Append(" *(detached ");
+                        builder.Append(origExpr.Kind);
+                        builder.Append(")*");
+                    }
+                    else if (entry.LastMutationKind == PropertyMutationKind.SetValue && !entry.WasOriginalExpressionDetached)
+                    {
+                        builder.Append(" *(local override over ");
+                        builder.Append(origExpr.Kind);
+                        builder.Append(")*");
+                    }
+                }
+
+                if (entry.CurrentExpression is null && snippet?.TargetStartTagText is { } startTag && !entry.IsSubObjectChange)
                 {
                     var peek = _snippetReader.PeekAttribute(startTag, GetEffectivePropertyName(entry));
                     if (peek is { IsMarkupExtension: true })
@@ -674,6 +704,11 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
         if (entry.IsCleared)
         {
             return "<cleared>";
+        }
+
+        if (entry.CurrentExpression is { } currentExpr)
+        {
+            return $"expr:{currentExpr.Kind}:{currentExpr.XamlText}";
         }
 
         var serialized = _serializer.SerializeValue(entry.CurrentValue, GetDeclaredType(entry));

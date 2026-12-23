@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Avalonia.Input.Platform;
+using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.SourceMapping;
@@ -64,7 +65,7 @@ internal sealed class ChangeItemViewModel : ObservableObject
             ConflictToolTip = BuildConflictToolTip(entry, conflictGroup);
         }
 
-        if (markupPeek is { IsMarkupExtension: true })
+        if (markupPeek is { IsMarkupExtension: true } && entry.CurrentExpression is null)
         {
             HasMarkupWarning = true;
             MarkupWarningToolTip = $"Source currently uses {markupPeek.RawValue}";
@@ -132,6 +133,10 @@ internal sealed class ChangeItemViewModel : ObservableObject
     public double RowOpacity => IsDone ? 0.56 : 1.0;
 
     public bool CanRevert => Entry.CanRevert;
+
+    public string RevertToolTip => CanRevert
+        ? (Entry.OriginalExpression is not null ? "Undo live change (restore original expression)" : "Undo live change")
+        : (Entry.RevertDisabledReason ?? "Cannot undo live change");
 
     public bool CanLocateElement => Entry.RootTargetRef.TryGetTarget(out _);
 
@@ -266,6 +271,20 @@ internal sealed class ChangeItemViewModel : ObservableObject
             }
 
             return ("Style", sb.ToString());
+        }
+
+        if (entry.OriginalExpression is { } origExpr)
+        {
+            var label = origExpr.Kind switch
+            {
+                PropertyExpressionKind.DynamicResource => "Resource",
+                PropertyExpressionKind.CompiledBinding or PropertyExpressionKind.ReflectionBinding or PropertyExpressionKind.Binding => "Binding",
+                PropertyExpressionKind.TemplateBinding => "Template",
+                PropertyExpressionKind.MultiBinding => "MultiBinding",
+                PropertyExpressionKind.Observable => "Observable",
+                _ => "Expr",
+            };
+            return (label, $"Original expression: {origExpr.XamlText}");
         }
 
         if (entry.OriginalPriority is { } priority)
