@@ -86,6 +86,11 @@ internal sealed class DevIcon : Control
             [DevIconKind.ChevronsUp] = "M7 11l5 -5l5 5 M7 17l5 -5l5 5",
             [DevIconKind.ArrowBarToDown] = "M4 20l16 0 M12 14l0 -10 M12 14l4 -4 M12 14l-4 -4",
             [DevIconKind.Braces] = "M7 4a2 2 0 0 0 -2 2v3a2 3 0 0 1 -2 3a2 3 0 0 1 2 3v3a2 2 0 0 0 2 2 M17 4a2 2 0 0 1 2 2v3a2 3 0 0 0 2 3a2 3 0 0 0 -2 3v3a2 2 0 0 1 -2 2",
+            [DevIconKind.Link] = "M9 15l6 -6 M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464 M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463",
+            [DevIconKind.Unlink] = "M17 22v-2 M9 15l6 -6 M11 6l.463 -.536a5 5 0 0 1 7.071 7.072l-.534 .464 M13 18l-.397 .534a5.068 5.068 0 0 1 -7.127 0a4.972 4.972 0 0 1 0 -7.071l.524 -.463 M20 17h2 M2 7h2 M7 2v2",
+            [DevIconKind.Diamond] = "M12 3l8 9l-8 9l-8 -9z",
+            [DevIconKind.CornerLeftUp] = "M18 18h-6a3 3 0 0 1 -3 -3v-10l-4 4m8 0l-4 -4",
+            [DevIconKind.Layers] = "M12 4l-8 4l8 4l8 -4l-8 -4 M4 12l8 4l8 -4 M4 16l8 4l8 -4",
         };
 
     static DevIcon()

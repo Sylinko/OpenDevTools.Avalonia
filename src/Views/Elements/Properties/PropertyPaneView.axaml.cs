@@ -1,6 +1,8 @@
 using Avalonia.Controls.Primitives;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
+using OpenDevTools.Avalonia.Internals;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties;
 
@@ -13,6 +15,9 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 
     private readonly CollectionReorderDragHandler _dragReorderHandler;
     private ScrollViewer? _listScrollViewer;
+    private Flyout? _valueSourceFlyout;
+    private PropertyValueSourcePopoverViewModel? _valueSourcePopoverVm;
+    private ActiveValueSourcePopover? _activePopover;
     private bool _isDraggingResizer;
     private Point _resizerDragStart;
     private double _resizerStartWidth;
@@ -47,12 +52,15 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     protected override void OnViewModelAttached(PropertyPaneViewModel viewModel, CompositeDisposable subscriptions)
     {
         viewModel.ScrollToEntryRequested += OnScrollToEntryRequested;
+        viewModel.ValueSourceInspectRequested += OnValueSourceInspectRequested;
         viewModel.ItemAdded += OnItemAdded;
         subscriptions.Add(() =>
         {
             _dragReorderHandler.CancelDrag();
+            CloseValueSourcePopover();
             AddItemButton?.Flyout?.Hide();
             viewModel.ScrollToEntryRequested -= OnScrollToEntryRequested;
+            viewModel.ValueSourceInspectRequested -= OnValueSourceInspectRequested;
             viewModel.ItemAdded -= OnItemAdded;
         });
         subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
@@ -195,6 +203,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     private void OnPropertyListUnloaded(object? sender, EventArgs e)
     {
         _dragReorderHandler.CancelDrag();
+        CloseValueSourcePopover();
         DetachListScrollViewer();
     }
 
@@ -636,6 +645,142 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     {
         PropertyList?.ScrollIntoView(entry);
         QueueStickyHeaderSync();
+    }
+
+    private void OnSourceChipPointerEntered(object? sender, PointerEventArgs e)
+    {
+        if (sender is Button { DataContext: PropertyEntry entry } button)
+        {
+            ToolTip.SetTip(button, entry.BuildSourceChipToolTip());
+        }
+    }
+
+    private void OnSourceChipClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: PropertyEntry { CanInspectValueSource: true } entry } button)
+        {
+            ViewModel?.RequestInspectValueSource(entry, button);
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty && !IsVisible)
+        {
+            CloseValueSourcePopover();
+        }
+    }
+
+    private void OnValueSourceInspectRequested(object? sender, ValueSourceInspectRequestEventArgs e)
+    {
+        if (ViewModel is not { } pane ||
+            !IsEffectivelyVisible ||
+            (e.Anchor is not null && !this.IsVisualAncestorOf(e.Anchor)))
+        {
+            return;
+        }
+
+        CloseValueSourcePopover();
+
+        var anchor = e.Anchor ?? PropertyList.ContainerFromItem(e.Entry) ?? PropertyList;
+        var popoverVm = new PropertyValueSourcePopoverViewModel(pane, e.Entry);
+        var popoverView = new PropertyValueSourcePopoverView { ViewModel = popoverVm };
+        var flyout = new Flyout
+        {
+            Placement = PlacementMode.LeftEdgeAlignedTop,
+            Content = popoverView,
+        };
+        flyout.FlyoutPresenterClasses.Add("dev-popover-flush");
+
+        var session = new ActiveValueSourcePopover(this, flyout, popoverVm);
+        _valueSourceFlyout = flyout;
+        _valueSourcePopoverVm = popoverVm;
+        _activePopover = session;
+        flyout.ShowAt(anchor);
+    }
+
+    internal PropertyValueSourcePopoverViewModel? ActiveValueSourcePopoverViewModel => _valueSourcePopoverVm;
+
+    internal void CloseValueSourcePopover()
+    {
+        if (_activePopover is { } session)
+        {
+            session.HideAndCleanupIfClosed();
+        }
+    }
+
+    private sealed class ActiveValueSourcePopover
+    {
+        private readonly PropertyPaneView _owner;
+        private readonly Flyout _flyout;
+        private readonly PropertyValueSourcePopoverViewModel _viewModel;
+        private bool _cleanedUp;
+
+        public ActiveValueSourcePopover(
+            PropertyPaneView owner,
+            Flyout flyout,
+            PropertyValueSourcePopoverViewModel viewModel)
+        {
+            _owner = owner;
+            _flyout = flyout;
+            _viewModel = viewModel;
+            _viewModel.CloseRequested += OnCloseRequested;
+            _flyout.Opened += OnFlyoutOpened;
+            _flyout.Closed += OnFlyoutClosed;
+        }
+
+        public void HideAndCleanupIfClosed()
+        {
+            _flyout.Hide();
+            if (!_flyout.IsOpen)
+            {
+                Cleanup();
+            }
+        }
+
+        private void OnCloseRequested(object? sender, EventArgs e) => _flyout.Hide();
+
+        private static void OnFlyoutOpened(object? sender, EventArgs e)
+        {
+            if (sender is Flyout { Content: Visual content })
+            {
+                AvaloniaInternals.MarkDevToolsSubtree(content);
+            }
+        }
+
+        private void OnFlyoutClosed(object? sender, EventArgs e) => Cleanup();
+
+        private void Cleanup()
+        {
+            if (_cleanedUp)
+            {
+                return;
+            }
+
+            _cleanedUp = true;
+            _flyout.Opened -= OnFlyoutOpened;
+            _flyout.Closed -= OnFlyoutClosed;
+            _viewModel.CloseRequested -= OnCloseRequested;
+
+            if (ReferenceEquals(_owner._valueSourcePopoverVm, _viewModel))
+            {
+                _owner._valueSourcePopoverVm = null;
+            }
+
+            if (ReferenceEquals(_owner._valueSourceFlyout, _flyout))
+            {
+                _owner._valueSourceFlyout = null;
+            }
+
+            if (ReferenceEquals(_owner._activePopover, this))
+            {
+                _owner._activePopover = null;
+            }
+
+            _viewModel.Dispose();
+        }
     }
 
     private void OnPropertyListDoubleTapped(object? sender, TappedEventArgs e)

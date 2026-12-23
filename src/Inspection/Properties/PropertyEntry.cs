@@ -2,6 +2,8 @@ using System.Collections;
 using System.Reflection;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties.Collections;
+using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
+using OpenDevTools.Avalonia.Internals;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -37,13 +39,17 @@ internal sealed class PropertyEntry : ObservableObject
     private readonly Action<PropertyEntry>? _removeRequested;
     private readonly Action<PropertyEntry, int>? _moveRequested;
     private readonly Action<PropertyEntry>? _inspectKeyRequested;
+    private readonly Action<PropertyEntry>? _inspectValueSourceRequested;
+    private readonly Action? _onValueSourceMutated;
     private readonly ICollectionAdapter? _collectionAdapter;
     private readonly string? _staticInterfaceName;
     private readonly bool _hasSnapshotValue;
     private readonly object? _snapshotValue;
 
     private object? _value;
+    private ISolidColorBrush? _colorPreviewBrush;
     private BindingPriority? _priority;
+    private PropertyValueSourceSummary? _valueSourceSummary;
     private string _diagnosticText = string.Empty;
     private bool _isPinned;
     private bool _isFirstInGroup;
@@ -88,7 +94,9 @@ internal sealed class PropertyEntry : ObservableObject
         bool showKeyColumn = true,
         bool isMonospaceKey = false,
         bool hasComplexKey = false,
-        Action<PropertyEntry>? inspectKeyRequested = null)
+        Action<PropertyEntry>? inspectKeyRequested = null,
+        Action<PropertyEntry>? inspectValueSourceRequested = null,
+        Action? onValueSourceMutated = null)
     {
         _owner = owner;
         _rootTarget = rootTarget ?? owner;
@@ -97,6 +105,8 @@ internal sealed class PropertyEntry : ObservableObject
         _removeRequested = removeRequested;
         _moveRequested = moveRequested;
         _inspectKeyRequested = inspectKeyRequested;
+        _inspectValueSourceRequested = inspectValueSourceRequested;
+        _onValueSourceMutated = onValueSourceMutated;
         _collectionAdapter = collectionAdapter;
         _staticInterfaceName = staticInterfaceName;
         _hasSnapshotValue = hasSnapshotValue;
@@ -122,12 +132,17 @@ internal sealed class PropertyEntry : ObservableObject
 
         OpenEntryCommand = new RelayCommand(() => openRequested(this), () => CanDrillIn);
         InspectKeyCommand = new RelayCommand(() => _inspectKeyRequested?.Invoke(this), () => CanInspectKey);
+        InspectValueSourceCommand = new RelayCommand(() => _inspectValueSourceRequested?.Invoke(this), () => CanInspectValueSource);
         TogglePinCommand = new RelayCommand(() => togglePinRequested(this));
         ClearValueCommand = new RelayCommand(ClearValue, () => CanClearValue);
+        DetachBindingCommand = new RelayCommand(() => DetachBinding(keepCurrentValue: true), () => CanDetachBinding);
+        UpdateBindingTargetCommand = new RelayCommand(UpdateBindingTarget, () => CanUpdateBindingTarget);
+        UpdateBindingSourceCommand = new RelayCommand(UpdateBindingSource, () => CanUpdateBindingSource);
         RevertSessionChangeCommand = new RelayCommand(RevertSessionChange, () => IsSessionModified);
         CopyNameCommand = new RelayCommand(() => copyTextRequested?.Invoke(Name));
         CopyValueCommand = new RelayCommand(() => copyTextRequested?.Invoke(SummaryText));
         CopyPathCommand = new RelayCommand(() => copyTextRequested?.Invoke(GetCanonicalPath()));
+        CopyExpressionCommand = new RelayCommand(() => copyTextRequested?.Invoke(ExpressionCopyText), () => HasExpressionText);
         RemoveItemCommand = new RelayCommand(() => _removeRequested?.Invoke(this), () => CanRemove);
         MoveUpCommand = new RelayCommand(() => _moveRequested?.Invoke(this, -1), () => CanMoveUp);
         MoveDownCommand = new RelayCommand(() => _moveRequested?.Invoke(this, 1), () => CanMoveDown);
@@ -135,6 +150,8 @@ internal sealed class PropertyEntry : ObservableObject
         RefreshValue();
         SyncSessionModifiedState();
     }
+
+    public object Owner => _owner;
 
     public PropertyEntryKey Key { get; }
 
@@ -187,6 +204,7 @@ internal sealed class PropertyEntry : ObservableObject
             }
 
             _value = value;
+            _colorPreviewBrush = CreateColorPreviewBrush(value);
             RaisePropertyChanged();
             RaisePropertyChanged(nameof(RuntimeType));
             RaisePropertyChanged(nameof(EffectiveValueType));
@@ -207,14 +225,127 @@ internal sealed class PropertyEntry : ObservableObject
             if (SetProperty(ref _priority, value))
             {
                 RaisePropertyChanged(nameof(PriorityText));
-                RaisePropertyChanged(nameof(HasPriorityBadge));
-                RaisePropertyChanged(nameof(PriorityBadgeBrushKey));
+                RaisePropertyChanged(nameof(SourceBadgeText));
+                RaisePropertyChanged(nameof(HasSourceBadge));
+                RaisePropertyChanged(nameof(HasSourceChipIcon));
+                RaisePropertyChanged(nameof(SourceChipIconKind));
+                RaisePropertyChanged(nameof(IsInheritedChip));
                 RaisePropertyChanged(nameof(IsLocalValue));
                 RaisePropertyChanged(nameof(CanClearValue));
                 ClearValueCommand.RaiseCanExecuteChanged();
             }
         }
     }
+
+    public PropertyValueSourceSummary? ValueSourceSummary => _valueSourceSummary;
+
+    public PropertyExpressionKind ExpressionKind => _valueSourceSummary?.ExpressionKind ?? PropertyExpressionKind.None;
+
+    public bool HasActiveExpression => _valueSourceSummary?.HasActiveExpression is true;
+
+    public bool HasBindingError => _valueSourceSummary?.HasBindingError is true;
+
+    public bool IsLocalBinding => _valueSourceSummary?.IsLocalBinding is true;
+
+    public bool IsTemporarilyOverriddenByLocal => _valueSourceSummary?.IsTemporarilyOverriddenByLocal is true;
+
+    public bool CanInspectValueSource =>
+        _inspectValueSourceRequested is not null &&
+        AvaloniaProperty is not null &&
+        _owner is AvaloniaObject;
+
+    public bool CanDetachBinding =>
+        _owner is AvaloniaObject &&
+        AvaloniaProperty is not null &&
+        IsLocalBinding &&
+        HasActiveExpression;
+
+    public bool CanUpdateBindingTarget =>
+        _owner is AvaloniaObject &&
+        AvaloniaProperty is not null &&
+        ExpressionKind is PropertyExpressionKind.CompiledBinding
+            or PropertyExpressionKind.ReflectionBinding
+            or PropertyExpressionKind.Binding
+            or PropertyExpressionKind.MultiBinding
+            or PropertyExpressionKind.IndexerBinding;
+
+    public bool CanUpdateBindingSource =>
+        CanUpdateBindingTarget &&
+        _valueSourceSummary?.BindingMode is BindingMode.TwoWay or BindingMode.OneWayToSource or BindingMode.Default;
+
+    private string ExpressionCopyText =>
+        _valueSourceSummary?.ExpressionXamlText ?? _valueSourceSummary?.ExpressionSummary ?? string.Empty;
+
+    public bool HasExpressionText => !string.IsNullOrEmpty(ExpressionCopyText);
+
+    public string SourceBadgeText => _valueSourceSummary switch
+    {
+        { HasBindingError: true, ExpressionKind: PropertyExpressionKind.DynamicResource } => "Res !",
+        { HasBindingError: true } => "Bind !",
+        { ExpressionKind: PropertyExpressionKind.CompiledBinding or PropertyExpressionKind.ReflectionBinding or PropertyExpressionKind.Binding or PropertyExpressionKind.IndexerBinding } => "Bind",
+        { ExpressionKind: PropertyExpressionKind.DynamicResource } => "Res",
+        { ExpressionKind: PropertyExpressionKind.TemplateBinding } => "Tpl",
+        { ExpressionKind: PropertyExpressionKind.MultiBinding } => "Multi",
+        { ExpressionKind: PropertyExpressionKind.Observable } => "Obs",
+        _ => PriorityText,
+    };
+
+    public bool HasSourceBadge =>
+        HasActiveExpression ||
+        HasBindingError ||
+        (!string.IsNullOrEmpty(PriorityText) && _priority != BindingPriority.Unset);
+
+    public bool HasSourceChipIcon =>
+        ExpressionKind != PropertyExpressionKind.None ||
+        HasBindingError ||
+        _priority == BindingPriority.Inherited ||
+        IsTemporarilyOverriddenByLocal;
+
+    public DevIconKind SourceChipIconKind
+    {
+        get
+        {
+            if (HasBindingError || IsTemporarilyOverriddenByLocal)
+            {
+                return DevIconKind.AlertTriangle;
+            }
+
+            return ExpressionKind switch
+            {
+                PropertyExpressionKind.CompiledBinding
+                    or PropertyExpressionKind.ReflectionBinding
+                    or PropertyExpressionKind.Binding
+                    or PropertyExpressionKind.IndexerBinding
+                    or PropertyExpressionKind.Observable => DevIconKind.Link,
+                PropertyExpressionKind.DynamicResource => DevIconKind.Diamond,
+                PropertyExpressionKind.TemplateBinding => DevIconKind.Layers,
+                PropertyExpressionKind.MultiBinding => DevIconKind.Braces,
+                _ when _priority == BindingPriority.Inherited => DevIconKind.CornerLeftUp,
+                _ => DevIconKind.Link,
+            };
+        }
+    }
+
+    public bool IsBindingChip =>
+        ExpressionKind is PropertyExpressionKind.CompiledBinding
+            or PropertyExpressionKind.ReflectionBinding
+            or PropertyExpressionKind.Binding
+            or PropertyExpressionKind.MultiBinding
+            or PropertyExpressionKind.IndexerBinding;
+
+    public bool IsCompiledBindingChip => ExpressionKind == PropertyExpressionKind.CompiledBinding;
+
+    public bool IsResourceChip => ExpressionKind == PropertyExpressionKind.DynamicResource;
+
+    public bool IsTemplateBindingChip => ExpressionKind == PropertyExpressionKind.TemplateBinding;
+
+    public bool IsObservableChip => ExpressionKind == PropertyExpressionKind.Observable;
+
+    public bool IsInheritedChip => !HasActiveExpression && _priority == BindingPriority.Inherited;
+
+    public bool IsErrorChip => HasBindingError;
+
+    public bool IsOverrideChip => IsTemporarilyOverriddenByLocal && !HasBindingError;
 
     public string PriorityText => _priority switch
     {
@@ -234,23 +365,16 @@ internal sealed class PropertyEntry : ObservableObject
         },
     };
 
-    public bool HasPriorityBadge => !string.IsNullOrEmpty(PriorityText) && _priority != BindingPriority.Unset;
-
-    public string PriorityBadgeBrushKey => _priority switch
-    {
-        BindingPriority.LocalValue => "DevPriorityLocalBrush",
-        BindingPriority.Style or BindingPriority.StyleTrigger or BindingPriority.Template => "DevPriorityStyleBrush",
-        BindingPriority.Animation => "DevWarnBrush",
-        _ => "DevMutedTextBrush",
-    };
-
     public string DiagnosticText
     {
         get => _diagnosticText;
         private set => SetProperty(ref _diagnosticText, value);
     }
 
-    public bool IsUnset => AvaloniaProperty is { IsDirect: false } && _priority == BindingPriority.Unset;
+    public bool IsUnset =>
+        AvaloniaProperty is { IsDirect: false } &&
+        _priority == BindingPriority.Unset &&
+        !HasActiveExpression;
 
     public bool IsLocalValue => _priority == BindingPriority.LocalValue;
 
@@ -338,7 +462,9 @@ internal sealed class PropertyEntry : ObservableObject
     public bool CanClearValue =>
         _owner is AvaloniaObject &&
         AvaloniaProperty is { IsReadOnly: false, IsDirect: false } &&
-        _priority is not null and not BindingPriority.Unset;
+        (_priority == BindingPriority.LocalValue ||
+         IsLocalBinding ||
+         _valueSourceSummary?.IsOverriddenCurrentValue is true);
 
     public bool CanDrillIn =>
         Kind != PropertyEntryKind.InterfaceInfo &&
@@ -407,14 +533,19 @@ internal sealed class PropertyEntry : ObservableObject
 
     public string TypeName => FormatTypeName(RuntimeType);
 
-    public ISolidColorBrush? ColorPreviewBrush => _value switch
-    {
-        Color color => new SolidColorBrush(color),
-        ISolidColorBrush solid => new SolidColorBrush(solid.Color, solid.Opacity),
-        _ => null,
-    };
+    public ISolidColorBrush? ColorPreviewBrush => _colorPreviewBrush;
 
-    public bool HasColorPreview => _value is Color or ISolidColorBrush;
+    public bool HasColorPreview => _colorPreviewBrush is not null;
+
+    internal static ISolidColorBrush? CreateColorPreviewBrush(object? value)
+    {
+        return value switch
+        {
+            Color color => new SolidColorBrush(color),
+            ISolidColorBrush solid => new SolidColorBrush(solid.Color, solid.Opacity),
+            _ => null,
+        };
+    }
 
     public string SummaryText
     {
@@ -447,15 +578,25 @@ internal sealed class PropertyEntry : ObservableObject
         }
     }
 
-    public string SearchText => $"{Name} {TypeName} {SummaryText} {GroupName}";
+    public string SearchText => _valueSourceSummary is { } s && (s.HasActiveExpression || s.HasBindingError)
+        ? $"{Name} {TypeName} {SummaryText} {GroupName} {SourceBadgeText} {s.ExpressionSummary} {s.ExpressionXamlText} {s.ErrorMessage}"
+        : $"{Name} {TypeName} {SummaryText} {GroupName}";
 
     public RelayCommand OpenEntryCommand { get; }
 
     public RelayCommand InspectKeyCommand { get; }
 
+    public RelayCommand InspectValueSourceCommand { get; }
+
     public ICommand TogglePinCommand { get; }
 
     public RelayCommand ClearValueCommand { get; }
+
+    public RelayCommand DetachBindingCommand { get; }
+
+    public RelayCommand UpdateBindingTargetCommand { get; }
+
+    public RelayCommand UpdateBindingSourceCommand { get; }
 
     public RelayCommand RevertSessionChangeCommand { get; }
 
@@ -464,6 +605,8 @@ internal sealed class PropertyEntry : ObservableObject
     public ICommand CopyValueCommand { get; }
 
     public ICommand CopyPathCommand { get; }
+
+    public RelayCommand CopyExpressionCommand { get; }
 
     public RelayCommand RemoveItemCommand { get; }
 
@@ -523,14 +666,13 @@ internal sealed class PropertyEntry : ObservableObject
         {
             object? nextValue = null;
             BindingPriority? nextPriority = null;
+            PropertyValueSourceSummary? nextSummary = null;
             var nextDiagnostic = string.Empty;
 
             if (AvaloniaProperty is { } ap && _owner is AvaloniaObject ao)
             {
-                var diagnostic = ao.GetDiagnostic(ap);
-                nextValue = diagnostic.Value;
-                nextPriority = diagnostic.Priority;
-                nextDiagnostic = diagnostic.Diagnostic ?? string.Empty;
+                nextSummary = AvaloniaInternals.GetPropertyValueSourceSnapshot(ao, ap, out nextValue, out nextDiagnostic);
+                nextPriority = nextSummary.Priority;
             }
             else if (PropertyInfo is { } propInfo)
             {
@@ -567,6 +709,7 @@ internal sealed class PropertyEntry : ObservableObject
 
             Value = nextValue;
             Priority = nextPriority;
+            UpdateValueSourceSummary(nextSummary);
             DiagnosticText = nextDiagnostic;
             ErrorMessage = null;
             RaisePropertyChanged(nameof(SummaryText));
@@ -639,25 +782,7 @@ internal sealed class PropertyEntry : ObservableObject
 
             ErrorMessage = null;
             RefreshValue();
-
-            _mutationRecorder.RecordMutation(
-                new PropertyMutationRecord(
-                    _owner,
-                    GetCanonicalPath(),
-                    Name,
-                    AvaloniaProperty,
-                    oldValue,
-                    _value,
-                    DateTimeOffset.Now,
-                    RootTarget: _rootTarget,
-                    EntryKind: Kind,
-                    MutationKind: PropertyMutationKind.SetValue,
-                    OldPriority: oldPriority,
-                    HadLocalValue: hadLocalValue,
-                    ClrProperty: PropertyInfo,
-                    ClrField: FieldInfo,
-                    IsAttached: IsAttached));
-
+            RecordMutation(oldValue, oldPriority, hadLocalValue, PropertyMutationKind.SetValue, AvaloniaProperty, PropertyInfo, FieldInfo);
             SyncSessionModifiedState();
             return true;
         }
@@ -681,32 +806,306 @@ internal sealed class PropertyEntry : ObservableObject
         var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
         try
         {
-            ao.ClearValue(ap);
+            AvaloniaInternals.ClearValueAndDetachLocalBindings(ao, ap);
             ErrorMessage = null;
             RefreshValue();
-
-            _mutationRecorder.RecordMutation(
-                new PropertyMutationRecord(
-                    _owner,
-                    GetCanonicalPath(),
-                    Name,
-                    ap,
-                    oldValue,
-                    _value,
-                    DateTimeOffset.Now,
-                    RootTarget: _rootTarget,
-                    EntryKind: Kind,
-                    MutationKind: PropertyMutationKind.ClearValue,
-                    OldPriority: oldPriority,
-                    HadLocalValue: hadLocalValue,
-                    IsAttached: IsAttached));
-
+            RecordMutation(oldValue, oldPriority, hadLocalValue, PropertyMutationKind.ClearValue, ap);
             SyncSessionModifiedState();
+            _onValueSourceMutated?.Invoke();
         }
         catch (Exception ex)
         {
             ErrorMessage = (ex.InnerException ?? ex).Message;
         }
+    }
+
+    public string BuildSourceChipToolTip()
+    {
+        if (_valueSourceSummary is not { } summary)
+        {
+            return PriorityText;
+        }
+
+        var lines = new List<string>(4);
+        var sourceLabel = _priority switch
+        {
+            BindingPriority.LocalValue => "Local value",
+            BindingPriority.Style => "Style",
+            BindingPriority.StyleTrigger => "Style trigger",
+            BindingPriority.Template => "Template",
+            BindingPriority.Animation => "Animation",
+            BindingPriority.Inherited => "Inherited",
+            BindingPriority.Unset => "Unset",
+            _ => PriorityText,
+        };
+
+        if (summary.HasActiveExpression)
+        {
+            var kindLabel = summary.ExpressionKind switch
+            {
+                PropertyExpressionKind.CompiledBinding => "CompiledBinding",
+                PropertyExpressionKind.ReflectionBinding => "ReflectionBinding",
+                PropertyExpressionKind.DynamicResource => "DynamicResource",
+                PropertyExpressionKind.TemplateBinding => "TemplateBinding",
+                PropertyExpressionKind.MultiBinding => "MultiBinding",
+                PropertyExpressionKind.IndexerBinding => "IndexerBinding",
+                PropertyExpressionKind.Observable => "Observable",
+                _ => "Binding",
+            };
+            lines.Add($"{kindLabel} ({sourceLabel})");
+            if (!string.IsNullOrEmpty(summary.ExpressionXamlText))
+            {
+                lines.Add(summary.ExpressionXamlText);
+            }
+            else if (!string.IsNullOrEmpty(summary.ExpressionSummary))
+            {
+                lines.Add(summary.ExpressionSummary);
+            }
+        }
+        else
+        {
+            lines.Add(sourceLabel);
+        }
+
+        if (summary.Priority == BindingPriority.Inherited &&
+            AvaloniaProperty is { } ap &&
+            _owner is AvaloniaObject ao &&
+            AvaloniaInternals.FindInheritanceOrigin(ao, ap) is { } origin)
+        {
+            var originText = origin.ExpressionSummary is { Length: > 0 } exprSummary
+                ? $"From: {origin.ElementLabel} ({exprSummary})"
+                : $"From: {origin.ElementLabel}";
+            lines.Add(originText);
+        }
+
+        if (summary.IsTemporarilyOverriddenByLocal)
+        {
+            lines.Add("Warning: Temporarily overridden by a local value");
+        }
+
+        if (summary.HasBindingError && !string.IsNullOrEmpty(summary.ErrorMessage))
+        {
+            lines.Add($"Error: {summary.ErrorMessage}");
+        }
+
+        if (CanInspectValueSource)
+        {
+            lines.Add("Click to inspect value source");
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    public bool TryApplyExpression(PropertyExpressionRecipe recipe, out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        if (IsReadOnly)
+        {
+            error = $"'{Name}' is read-only.";
+            ErrorMessage = error;
+            return false;
+        }
+
+        if (AvaloniaProperty is not { } ap || _owner is not AvaloniaObject ao)
+        {
+            error = $"'{Name}' does not support Avalonia expressions.";
+            ErrorMessage = error;
+            return false;
+        }
+
+        var oldValue = _value;
+        var oldPriority = _priority;
+        var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
+        try
+        {
+            if (!AvaloniaInternals.TryApplyExpression(ao, ap, recipe, out error))
+            {
+                ErrorMessage = error;
+                return false;
+            }
+
+            ErrorMessage = null;
+            RefreshValue();
+            RecordMutation(oldValue, oldPriority, hadLocalValue, PropertyMutationKind.SetValue, ap);
+            SyncSessionModifiedState();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = (ex.InnerException ?? ex).Message;
+            ErrorMessage = error;
+            return false;
+        }
+    }
+
+    public bool TryRestoreBindingTarget()
+    {
+        if (AvaloniaProperty is not { } ap || _owner is not AvaloniaObject ao)
+        {
+            return false;
+        }
+
+        try
+        {
+            if (!AvaloniaInternals.TryUpdateBindingTarget(ao, ap))
+            {
+                return false;
+            }
+
+            ErrorMessage = null;
+            RefreshValue();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = (ex.InnerException ?? ex).Message;
+            return false;
+        }
+    }
+
+    public void DetachBinding(bool keepCurrentValue = true)
+    {
+        if (!CanDetachBinding || AvaloniaProperty is not { } ap || _owner is not AvaloniaObject ao)
+        {
+            return;
+        }
+
+        var oldValue = _value;
+        var oldPriority = _priority;
+        var hadLocalValue = !ap.IsDirect && _priority == BindingPriority.LocalValue;
+        try
+        {
+            AvaloniaInternals.DetachLocalExpression(ao, ap, keepCurrentValue);
+            ErrorMessage = null;
+            RefreshValue();
+            RecordMutation(
+                oldValue,
+                oldPriority,
+                hadLocalValue,
+                keepCurrentValue ? PropertyMutationKind.SetValue : PropertyMutationKind.ClearValue,
+                ap);
+            SyncSessionModifiedState();
+            _onValueSourceMutated?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = (ex.InnerException ?? ex).Message;
+        }
+    }
+
+    private void RecordMutation(
+        object? oldValue,
+        BindingPriority? oldPriority,
+        bool hadLocalValue,
+        PropertyMutationKind mutationKind,
+        AvaloniaProperty? avaloniaProperty,
+        PropertyInfo? clrProperty = null,
+        FieldInfo? clrField = null)
+    {
+        _mutationRecorder.RecordMutation(
+            new PropertyMutationRecord(
+                _owner,
+                GetCanonicalPath(),
+                Name,
+                avaloniaProperty,
+                oldValue,
+                _value,
+                DateTimeOffset.Now,
+                RootTarget: _rootTarget,
+                EntryKind: Kind,
+                MutationKind: mutationKind,
+                OldPriority: oldPriority,
+                HadLocalValue: hadLocalValue,
+                ClrProperty: clrProperty,
+                ClrField: clrField,
+                IsAttached: IsAttached));
+    }
+
+    private void UpdateBindingTarget()
+    {
+        if (!CanUpdateBindingTarget || AvaloniaProperty is not { } ap || _owner is not AvaloniaObject ao)
+        {
+            return;
+        }
+
+        try
+        {
+            if (AvaloniaInternals.TryUpdateBindingTarget(ao, ap))
+            {
+                ErrorMessage = null;
+                RefreshValue();
+                _onValueSourceMutated?.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = (ex.InnerException ?? ex).Message;
+        }
+    }
+
+    private void UpdateBindingSource()
+    {
+        if (!CanUpdateBindingSource || AvaloniaProperty is not { } ap || _owner is not AvaloniaObject ao)
+        {
+            return;
+        }
+
+        try
+        {
+            if (AvaloniaInternals.TryUpdateBindingSource(ao, ap))
+            {
+                ErrorMessage = null;
+                RefreshValue();
+                _onValueSourceMutated?.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = (ex.InnerException ?? ex).Message;
+        }
+    }
+
+    private void UpdateValueSourceSummary(PropertyValueSourceSummary? nextSummary)
+    {
+        if (_valueSourceSummary == nextSummary)
+        {
+            return;
+        }
+
+        _valueSourceSummary = nextSummary;
+        RaisePropertyChanged(nameof(ValueSourceSummary));
+        RaisePropertyChanged(nameof(ExpressionKind));
+        RaisePropertyChanged(nameof(HasActiveExpression));
+        RaisePropertyChanged(nameof(HasBindingError));
+        RaisePropertyChanged(nameof(IsLocalBinding));
+        RaisePropertyChanged(nameof(IsTemporarilyOverriddenByLocal));
+        RaisePropertyChanged(nameof(CanInspectValueSource));
+        RaisePropertyChanged(nameof(CanDetachBinding));
+        RaisePropertyChanged(nameof(CanUpdateBindingTarget));
+        RaisePropertyChanged(nameof(CanUpdateBindingSource));
+        RaisePropertyChanged(nameof(HasExpressionText));
+        RaisePropertyChanged(nameof(SourceBadgeText));
+        RaisePropertyChanged(nameof(HasSourceBadge));
+        RaisePropertyChanged(nameof(HasSourceChipIcon));
+        RaisePropertyChanged(nameof(SourceChipIconKind));
+        RaisePropertyChanged(nameof(IsBindingChip));
+        RaisePropertyChanged(nameof(IsCompiledBindingChip));
+        RaisePropertyChanged(nameof(IsResourceChip));
+        RaisePropertyChanged(nameof(IsTemplateBindingChip));
+        RaisePropertyChanged(nameof(IsObservableChip));
+        RaisePropertyChanged(nameof(IsInheritedChip));
+        RaisePropertyChanged(nameof(IsErrorChip));
+        RaisePropertyChanged(nameof(IsOverrideChip));
+        RaisePropertyChanged(nameof(IsUnset));
+        RaisePropertyChanged(nameof(LabelOpacity));
+        RaisePropertyChanged(nameof(CanClearValue));
+        RaisePropertyChanged(nameof(SearchText));
+        ClearValueCommand.RaiseCanExecuteChanged();
+        InspectValueSourceCommand.RaiseCanExecuteChanged();
+        CopyExpressionCommand.RaiseCanExecuteChanged();
+        UpdateBindingTargetCommand.RaiseCanExecuteChanged();
+        UpdateBindingSourceCommand.RaiseCanExecuteChanged();
+        DetachBindingCommand.RaiseCanExecuteChanged();
     }
 
     public void RevertSessionChange()

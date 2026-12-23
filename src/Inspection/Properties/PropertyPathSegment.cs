@@ -7,6 +7,7 @@ internal enum PropertyPathSegmentKind
     AttachedProperty,
     Index,
     DictionaryKey,
+    Auxiliary,
 }
 
 internal sealed record PropertyPathSegment(

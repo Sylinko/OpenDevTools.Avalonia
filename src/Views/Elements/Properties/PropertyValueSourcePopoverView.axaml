@@ -1,0 +1,1170 @@
+<UserControl
+  x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.PropertyValueSourcePopoverView" xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:vs="using:OpenDevTools.Avalonia.Inspection.Properties.ValueSource" Width="400"
+  MaxHeight="540" x:DataType="vs:PropertyValueSourcePopoverViewModel">
+
+  <UserControl.Resources>
+    <DataTemplate
+      x:Key="KeyValueRowTemplate" x:DataType="vs:PopoverKeyValueRow">
+      <Grid
+        Margin="0,1.5" ColumnDefinitions="86,*"
+        ColumnSpacing="8">
+        <TextBlock
+          Classes="muted" Grid.Column="0"
+          VerticalAlignment="Center" FontSize="10.5"
+          Text="{Binding Label}"/>
+        <TextBlock
+          Classes="mono" Grid.Column="1"
+          VerticalAlignment="Center" FontSize="10.5"
+          IsVisible="{Binding IsPlain}"
+          Text="{Binding ValueText}"
+          TextWrapping="Wrap"/>
+        <Button
+          Classes="dev-link-btn" Grid.Column="1"
+          HorizontalAlignment="Left"
+          Command="{Binding ActionCommand}"
+          Content="{Binding ValueText}"
+          FontSize="10.5"
+          IsVisible="{Binding IsAction}"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <!--  Header (bound directly to live Entry)  -->
+    <Border
+      Classes="dev-popover-header" DockPanel.Dock="Top">
+      <StackPanel Spacing="6">
+        <DockPanel LastChildFill="True">
+          <StackPanel
+            DockPanel.Dock="Right" Margin="6,0,0,0"
+            VerticalAlignment="Center" Orientation="Horizontal"
+            Spacing="2">
+            <Button
+              Classes="dev-icon-btn" Width="22"
+              Height="22"
+              Command="{Binding RefreshCommand}"
+              ToolTip.Tip="Refresh provenance">
+              <controls:DevIcon
+                Kind="Refresh" Size="12"/>
+            </Button>
+            <Button
+              Classes="dev-icon-btn" Width="22"
+              Height="22"
+              Classes.done-active="{Binding CopyXamlFeedback.IsCopied}"
+              Command="{Binding CopyExpressionCommand}"
+              IsVisible="{Binding CanCopyExpression}"
+              ToolTip.Tip="{Binding CopyXamlFeedback.Label}">
+              <controls:DevIcon
+                Kind="{Binding CopyXamlFeedback.IconKind}"
+                Size="12"/>
+            </Button>
+            <Button
+              Classes="dev-icon-btn" Width="22"
+              Height="22"
+              Command="{Binding CloseCommand}"
+              ToolTip.Tip="Close (Esc)">
+              <controls:DevIcon
+                Kind="Close" Size="12"/>
+            </Button>
+          </StackPanel>
+
+          <Grid
+            VerticalAlignment="Center" ColumnDefinitions="*,Auto,Auto"
+            ColumnSpacing="6">
+            <TextBlock
+              Grid.Column="0" VerticalAlignment="Center"
+              controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="12"
+              FontWeight="SemiBold"
+              Text="{Binding Entry.Name}"
+              TextTrimming="CharacterEllipsis"/>
+            <TextBlock
+              Classes="muted mono" Grid.Column="1"
+              MaxWidth="96" VerticalAlignment="Center"
+              controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="10"
+              Text="{Binding Entry.TypeName}"
+              TextTrimming="CharacterEllipsis"/>
+            <Border
+              Classes="dev-source-badge" Grid.Column="2"
+              Classes.expr-binding="{Binding Entry.IsBindingChip}"
+              Classes.expr-compiled="{Binding Entry.IsCompiledBindingChip}"
+              Classes.expr-error="{Binding Entry.IsErrorChip}"
+              Classes.expr-inherit="{Binding Entry.IsInheritedChip}"
+              Classes.expr-observable="{Binding Entry.IsObservableChip}"
+              Classes.expr-override="{Binding Entry.IsOverrideChip}"
+              Classes.expr-resource="{Binding Entry.IsResourceChip}"
+              Classes.expr-template="{Binding Entry.IsTemplateBindingChip}">
+              <StackPanel
+                Orientation="Horizontal" Spacing="2">
+                <controls:DevIcon
+                  VerticalAlignment="Center"
+                  IsVisible="{Binding Entry.HasSourceChipIcon}"
+                  Kind="{Binding Entry.SourceChipIconKind}"
+                  Size="9.5"/>
+                <TextBlock
+                  VerticalAlignment="Center" FontSize="9.5"
+                  FontWeight="SemiBold"
+                  Text="{Binding Entry.SourceBadgeText}"/>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </DockPanel>
+
+        <DockPanel LastChildFill="True">
+          <controls:SegmentedControl
+            DockPanel.Dock="Right" Margin="8,0,0,0"
+            VerticalAlignment="Center"
+            SelectedOption="{Binding SelectedTabOption, Mode=TwoWay}">
+            <controls:SegmentedControlItem
+              Content="Source"
+              Value="{x:Static vs:ValueSourcePopoverTab.Source}"/>
+            <controls:SegmentedControlItem
+              Content="Edit"
+              Value="{x:Static vs:ValueSourcePopoverTab.Edit}"/>
+          </controls:SegmentedControl>
+
+          <DockPanel
+            VerticalAlignment="Center" LastChildFill="True">
+            <Border
+              DockPanel.Dock="Left" Width="12"
+              Height="12" Margin="0,0,5,0"
+              VerticalAlignment="Center"
+              Background="{Binding Entry.ColorPreviewBrush}"
+              BorderBrush="{DynamicResource DevBorderBrush}"
+              BorderThickness="1" CornerRadius="2"
+              IsVisible="{Binding Entry.HasColorPreview}"/>
+            <TextBlock
+              Classes="muted mono" VerticalAlignment="Center"
+              controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="10.5"
+              Text="{Binding Entry.SummaryText}"
+              TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+
+    <!--  Pinned Footer  -->
+    <Border
+      Classes="dev-popover-footer" DockPanel.Dock="Bottom">
+      <DockPanel LastChildFill="False">
+        <StackPanel
+          DockPanel.Dock="Left" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="4">
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding DetachCommand}"
+            IsVisible="{Binding Entry.CanDetachBinding}"
+            ToolTip.Tip="Detach local expression and keep current value">
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                VerticalAlignment="Center" Kind="Unlink"
+                Size="11"/>
+              <TextBlock
+                VerticalAlignment="Center" Text="Detach"/>
+            </StackPanel>
+          </Button>
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding ClearCommand}"
+            IsVisible="{Binding Entry.CanClearValue}"
+            ToolTip.Tip="Clear local value and detach local binding">
+            <StackPanel
+              Orientation="Horizontal" Spacing="4">
+              <controls:DevIcon
+                VerticalAlignment="Center" Kind="Brush"
+                Size="11"/>
+              <TextBlock
+                VerticalAlignment="Center" Text="Clear"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel
+          DockPanel.Dock="Right" VerticalAlignment="Center"
+          Orientation="Horizontal" Spacing="4">
+          <Button
+            Classes="dev-small-btn"
+            Command="{Binding SwitchToEditTabCommand}"
+            Content="Edit expression"
+            IsEnabled="{Binding CanEdit}"
+            IsVisible="{Binding IsSourceTab}"/>
+          <Button
+            Classes="dev-primary-btn"
+            Command="{Binding ApplyExpressionCommand}"
+            Content="Apply"
+            IsEnabled="{Binding CanEdit}"
+            IsVisible="{Binding IsEditTab}"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!--  Scrollable Body  -->
+    <ScrollViewer
+      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="0">
+        <!--  Status Banners  -->
+        <Border
+          Classes="dev-popover-banner warn" Margin="10,8,10,0"
+          IsVisible="{Binding Entry.IsTemporarilyOverriddenByLocal}">
+          <DockPanel LastChildFill="True">
+            <Button
+              Classes="dev-small-btn" DockPanel.Dock="Right"
+              Height="20" MinHeight="20"
+              Margin="6,0,0,0" Padding="6,0"
+              Command="{Binding ClearLocalOverrideCommand}"
+              Content="Restore"/>
+            <StackPanel
+              VerticalAlignment="Center" Orientation="Horizontal"
+              Spacing="5">
+              <controls:DevIcon
+                VerticalAlignment="Center" Kind="AlertTriangle"
+                Size="12"/>
+              <TextBlock
+                VerticalAlignment="Center" FontSize="11"
+                Text="Temporarily overridden by a local value" TextWrapping="Wrap"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <Border
+          Classes="dev-popover-banner danger" Margin="10,8,10,0"
+          IsVisible="{Binding HasBindingErrorBanner}">
+          <DockPanel LastChildFill="True">
+            <controls:DevIcon
+              DockPanel.Dock="Left" Margin="0,1,5,0"
+              VerticalAlignment="Top" Kind="AlertTriangle"
+              Size="12"/>
+            <TextBlock
+              FontSize="11"
+              Text="{Binding BindingErrorMessage}"
+              TextWrapping="Wrap"/>
+          </DockPanel>
+        </Border>
+
+        <Border
+          Classes="dev-popover-banner danger" Margin="10,8,10,0"
+          IsVisible="{Binding HasActionError}">
+          <DockPanel LastChildFill="True">
+            <controls:DevIcon
+              DockPanel.Dock="Left" Margin="0,1,5,0"
+              VerticalAlignment="Top" Kind="AlertTriangle"
+              Size="12"/>
+            <TextBlock
+              FontSize="11"
+              Text="{Binding ActionErrorMessage}"
+              TextWrapping="Wrap"/>
+          </DockPanel>
+        </Border>
+
+        <!--  Source Tab  -->
+        <StackPanel
+          IsVisible="{Binding IsSourceTab}"
+          Spacing="0">
+          <!--  Binding Details & Node Chain  -->
+          <Border
+            Classes="dev-popover-section"
+            IsVisible="{Binding HasBindingDetails}">
+            <StackPanel Spacing="6">
+              <DockPanel LastChildFill="True">
+                <StackPanel
+                  DockPanel.Dock="Right" Orientation="Horizontal"
+                  Spacing="4">
+                  <Button
+                    Classes="dev-small-btn" Height="20"
+                    MinHeight="20" Padding="6,0"
+                    Command="{Binding UpdateBindingTargetCommand}"
+                    Content="Update target"
+                    IsVisible="{Binding Entry.CanUpdateBindingTarget}"/>
+                  <Button
+                    Classes="dev-small-btn" Height="20"
+                    MinHeight="20" Padding="6,0"
+                    Command="{Binding UpdateBindingSourceCommand}"
+                    Content="Update source"
+                    IsVisible="{Binding Entry.CanUpdateBindingSource}"/>
+                </StackPanel>
+                <TextBlock
+                  Classes="dev-label" VerticalAlignment="Center"
+                  Text="{Binding BindingKindLabel}"/>
+              </DockPanel>
+
+              <Border
+                Padding="6,4"
+                Background="{DynamicResource DevInputBgBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1" CornerRadius="3">
+                <SelectableTextBlock
+                  Classes="mono" FontSize="10.5"
+                  Text="{Binding BindingXamlText}"
+                  TextWrapping="Wrap"/>
+              </Border>
+
+              <ItemsControl
+                ItemTemplate="{StaticResource KeyValueRowTemplate}"
+                ItemsSource="{Binding BindingDetailRows}"/>
+
+              <StackPanel
+                IsVisible="{Binding HasBindingNodes}"
+                Spacing="4">
+                <TextBlock
+                  Classes="dev-label" Text="Evaluation Chain"/>
+                <ItemsControl ItemsSource="{Binding BindingNodes}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vs:BindingNodeDisplayItem">
+                      <Border
+                        Classes="dev-node-row" Margin="0,0,0,3"
+                        Classes.failed="{Binding IsFailedNode}">
+                        <DockPanel LastChildFill="True">
+                          <StackPanel
+                            DockPanel.Dock="Right" Margin="4,0,0,0"
+                            VerticalAlignment="Center" Orientation="Horizontal"
+                            Spacing="2">
+                            <Button
+                              Classes="dev-icon-btn" Width="20"
+                              Height="20"
+                              Command="{Binding SelectInTreeCommand}"
+                              IsVisible="{Binding CanSelectInTree}"
+                              ToolTip.Tip="Select element in tree">
+                              <controls:DevIcon
+                                Kind="Target" Size="11"/>
+                            </Button>
+                            <Button
+                              Classes="dev-icon-btn" Width="20"
+                              Height="20"
+                              Command="{Binding InspectValueCommand}"
+                              IsVisible="{Binding CanInspectValue}"
+                              ToolTip.Tip="Inspect object">
+                              <controls:DevIcon
+                                Kind="ChevronRight" Size="11"/>
+                            </Button>
+                          </StackPanel>
+
+                          <StackPanel Spacing="1">
+                            <DockPanel LastChildFill="True">
+                              <Border
+                                Classes="dev-badge" DockPanel.Dock="Right"
+                                Margin="4,0,0,0">
+                                <TextBlock Text="{Binding KindLabel}"/>
+                              </Border>
+                              <TextBlock
+                                Classes="muted mono" DockPanel.Dock="Left"
+                                Margin="0,0,5,0" VerticalAlignment="Center"
+                                FontSize="10"
+                                Text="{Binding IndexText}"/>
+                              <TextBlock
+                                Classes="mono" VerticalAlignment="Center"
+                                controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="11"
+                                FontWeight="SemiBold"
+                                Text="{Binding SegmentText}"
+                                TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <DockPanel LastChildFill="True">
+                              <TextBlock
+                                Classes="muted mono" DockPanel.Dock="Right"
+                                Margin="5,0,0,0" FontSize="9.5"
+                                IsVisible="{Binding HasValueType}"
+                                Text="{Binding ValueTypeText}"/>
+                              <TextBlock
+                                Classes="muted mono" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                FontSize="10"
+                                Text="{Binding ValueText}"
+                                TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                          </StackPanel>
+                        </DockPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!--  DynamicResource Details  -->
+          <Border
+            Classes="dev-popover-section"
+            IsVisible="{Binding HasDynamicResourceDetails}">
+            <StackPanel Spacing="6">
+              <DockPanel LastChildFill="True">
+                <Border
+                  Classes="dev-badge" DockPanel.Dock="Right"
+                  Classes.danger="{Binding !DynamicResourceIsResolved}"
+                  Classes.success="{Binding DynamicResourceIsResolved}">
+                  <TextBlock Text="{Binding DynamicResourceStatusText}"/>
+                </Border>
+                <TextBlock
+                  Classes="dev-label" VerticalAlignment="Center"
+                  Text="DynamicResource"/>
+              </DockPanel>
+
+              <ItemsControl
+                ItemTemplate="{StaticResource KeyValueRowTemplate}"
+                ItemsSource="{Binding DynamicResourceDetailRows}"/>
+
+              <StackPanel
+                Orientation="Horizontal" Spacing="4">
+                <Button
+                  Classes="dev-small-btn"
+                  Command="{Binding RevealInResourcesCommand}"
+                  Content="Reveal in Resources"
+                  IsVisible="{Binding CanRevealInResources}"/>
+                <Button
+                  Classes="dev-small-btn"
+                  Command="{Binding JumpToResourceHostCommand}"
+                  Content="Jump to host"
+                  IsVisible="{Binding CanJumpToResourceHost}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!--  TemplateBinding Details  -->
+          <Border
+            Classes="dev-popover-section"
+            IsVisible="{Binding HasTemplateBindingDetails}">
+            <StackPanel Spacing="6">
+              <TextBlock
+                Classes="dev-label" Text="TemplateBinding"/>
+              <ItemsControl
+                ItemTemplate="{StaticResource KeyValueRowTemplate}"
+                ItemsSource="{Binding TemplateBindingDetailRows}"/>
+              <StackPanel
+                Orientation="Horizontal" Spacing="4">
+                <Button
+                  Classes="dev-small-btn"
+                  Command="{Binding JumpToTemplatedParentCommand}"
+                  Content="Jump to parent"
+                  IsVisible="{Binding CanJumpToTemplatedParent}"/>
+                <Button
+                  Classes="dev-small-btn"
+                  Command="{Binding InspectTemplateParentPropertyCommand}"
+                  Content="Inspect parent property"
+                  IsVisible="{Binding CanInspectTemplateParentProperty}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <!--  MultiBinding Details  -->
+          <Border
+            Classes="dev-popover-section"
+            IsVisible="{Binding HasMultiBindingDetails}">
+            <StackPanel Spacing="6">
+              <TextBlock
+                Classes="dev-label" Text="MultiBinding"/>
+              <ItemsControl
+                ItemTemplate="{StaticResource KeyValueRowTemplate}"
+                ItemsSource="{Binding MultiBindingDetailRows}"/>
+              <ItemsControl ItemsSource="{Binding MultiBindingChildren}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vs:MultiBindingChildDisplayItem">
+                    <Border
+                      Classes="dev-node-row" Margin="0,0,0,4"
+                      Classes.failed="{Binding HasError}">
+                      <StackPanel Spacing="3">
+                        <DockPanel LastChildFill="True">
+                          <Border
+                            Classes="dev-badge" DockPanel.Dock="Right"
+                            Margin="4,0,0,0">
+                            <TextBlock Text="{Binding KindLabel}"/>
+                          </Border>
+                          <TextBlock
+                            Classes="muted mono" DockPanel.Dock="Left"
+                            Margin="0,0,5,0" VerticalAlignment="Center"
+                            FontSize="10"
+                            Text="{Binding IndexText}"/>
+                          <TextBlock
+                            Classes="mono" VerticalAlignment="Center"
+                            controls:ToolTipAssist.ShowWhenTrimmed="True" FontSize="10.5"
+                            FontWeight="SemiBold"
+                            Text="{Binding ExpressionText}"
+                            TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <TextBlock
+                          Classes="muted mono" FontSize="10"
+                          Text="{Binding ValueText}"
+                          TextTrimming="CharacterEllipsis"/>
+                        <TextBlock
+                          FontSize="10"
+                          Foreground="{DynamicResource DevDangerBrush}"
+                          IsVisible="{Binding HasError}"
+                          Text="{Binding ErrorMessage}"
+                          TextWrapping="Wrap"/>
+                        <ItemsControl
+                          IsVisible="{Binding HasNodes}"
+                          ItemsSource="{Binding Nodes}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vs:BindingNodeDisplayItem">
+                              <DockPanel
+                                Margin="10,1,0,1" LastChildFill="True">
+                                <TextBlock
+                                  Classes="muted mono" DockPanel.Dock="Left"
+                                  Margin="0,0,4,0" FontSize="9.5"
+                                  Text="{Binding IndexText}"/>
+                                <TextBlock
+                                  Classes="mono" DockPanel.Dock="Left"
+                                  Margin="0,0,4,0" FontSize="10"
+                                  Text="{Binding SegmentText}"/>
+                                <TextBlock
+                                  Classes="muted mono" FontSize="9.5"
+                                  Text="{Binding ValueText}"
+                                  TextTrimming="CharacterEllipsis"/>
+                              </DockPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!--  Observable Details  -->
+          <Border
+            Classes="dev-popover-section"
+            IsVisible="{Binding HasObservableDetails}">
+            <DockPanel LastChildFill="True">
+              <Button
+                Classes="dev-small-btn" DockPanel.Dock="Right"
+                Command="{Binding InspectObservableCommand}"
+                Content="Inspect observable"
+                IsVisible="{Binding CanInspectObservable}"/>
+              <StackPanel
+                VerticalAlignment="Center" Spacing="2">
+                <TextBlock
+                  Classes="dev-label" Text="Observable"/>
+                <TextBlock
+                  Classes="mono" FontSize="10.5"
+                  Text="{Binding ObservableTypeName}"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
+          <!--  Inheritance Chain  -->
+          <Border
+            Classes="dev-popover-section"
+            IsVisible="{Binding HasInheritanceChain}">
+            <StackPanel Spacing="4">
+              <TextBlock
+                Classes="dev-label" Text="Inheritance Chain"/>
+              <ItemsControl ItemsSource="{Binding InheritanceChain}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vs:InheritanceHopDisplayItem">
+                    <Border
+                      Classes="dev-node-row" Margin="0,0,0,3">
+                      <DockPanel LastChildFill="True">
+                        <Button
+                          Classes="dev-icon-btn" DockPanel.Dock="Right"
+                          Width="20" Height="20"
+                          Margin="4,0,0,0"
+                          Command="{Binding SelectElementCommand}"
+                          IsVisible="{Binding CanSelectElement}"
+                          ToolTip.Tip="Jump to ancestor and inspect property">
+                          <controls:DevIcon
+                            Kind="Target" Size="11"/>
+                        </Button>
+                        <StackPanel Spacing="1">
+                          <StackPanel
+                            Orientation="Horizontal" Spacing="5">
+                            <TextBlock
+                              Classes="mono" FontSize="10.5"
+                              FontWeight="SemiBold"
+                              Text="{Binding ElementLabel}"/>
+                            <Border
+                              Classes="dev-badge accent"
+                              IsVisible="{Binding IsOrigin}">
+                              <TextBlock Text="Origin"/>
+                            </Border>
+                            <Border Classes="dev-badge">
+                              <TextBlock Text="{Binding PriorityText}"/>
+                            </Border>
+                          </StackPanel>
+                          <DockPanel LastChildFill="True">
+                            <TextBlock
+                              Classes="muted mono" DockPanel.Dock="Left"
+                              Margin="0,0,6,0" FontSize="10"
+                              IsVisible="{Binding HasExpressionSummary}"
+                              Text="{Binding ExpressionSummary}"/>
+                            <TextBlock
+                              Classes="muted mono" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                              FontSize="10"
+                              Text="{Binding ValueText}"
+                              TextTrimming="CharacterEllipsis"/>
+                          </DockPanel>
+                        </StackPanel>
+                      </DockPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!--  XAML Source Hint  -->
+          <Border
+            Classes="dev-popover-section"
+            IsVisible="{Binding HasXamlSourceHint}">
+            <StackPanel Spacing="4">
+              <DockPanel LastChildFill="True">
+                <Button
+                  Classes="dev-link-btn" DockPanel.Dock="Right"
+                  Command="{Binding GoToXamlHintSourceCommand}"
+                  Content="{Binding XamlHintSourceDisplay}"
+                  FontSize="10"
+                  IsVisible="{Binding CanGoToXamlHintSource}"/>
+                <TextBlock
+                  Classes="dev-label" VerticalAlignment="Center"
+                  Text="XAML Source Hint"/>
+              </DockPanel>
+              <Border
+                Padding="6,4"
+                Background="{DynamicResource DevInputBgBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1" CornerRadius="3">
+                <SelectableTextBlock
+                  Classes="mono" FontSize="10.5"
+                  Text="{Binding XamlHintRawValue}"
+                  TextWrapping="Wrap"/>
+              </Border>
+              <Border
+                Classes="dev-popover-banner info"
+                IsVisible="{Binding IsStaticResourceHint}">
+                <TextBlock
+                  FontSize="10.5" Text="Resolved once at XAML load time via StaticResource."
+                  TextWrapping="Wrap"/>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <!--  Value Precedence Stack  -->
+          <Border
+            Classes="dev-popover-section" BorderThickness="0"
+            IsVisible="{Binding HasPrecedenceStack}">
+            <StackPanel Spacing="4">
+              <TextBlock
+                Classes="dev-label" Text="Precedence Stack"/>
+              <ItemsControl ItemsSource="{Binding PrecedenceStack}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vs:PrecedenceLayerDisplayItem">
+                    <Border
+                      Classes="dev-precedence-row" Margin="0,0,0,2"
+                      Classes.shadowed="{Binding IsShadowed}"
+                      Classes.winning="{Binding IsWinning}">
+                      <DockPanel LastChildFill="True">
+                        <Button
+                          Classes="dev-icon-btn" DockPanel.Dock="Right"
+                          Width="20" Height="20"
+                          Margin="4,0,0,0"
+                          Command="{Binding GoToSourceCommand}"
+                          IsVisible="{Binding CanGoToSource}"
+                          ToolTip.Tip="{Binding SourceLocationDisplay}">
+                          <controls:DevIcon
+                            Kind="FileCode" Size="11"/>
+                        </Button>
+                        <StackPanel Spacing="1">
+                          <DockPanel LastChildFill="True">
+                            <TextBlock
+                              DockPanel.Dock="Left" Margin="0,0,5,0"
+                              FontSize="10.5" FontWeight="SemiBold"
+                              Text="{Binding SourceLabel}"/>
+                            <Border
+                              Classes="dev-badge accent" DockPanel.Dock="Left"
+                              Margin="0,0,5,0"
+                              IsVisible="{Binding IsWinning}">
+                              <TextBlock Text="Active"/>
+                            </Border>
+                            <TextBlock
+                              Classes="muted mono" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                              FontSize="10"
+                              IsVisible="{Binding HasSelector}"
+                              Text="{Binding SelectorText}"
+                              TextTrimming="CharacterEllipsis"/>
+                          </DockPanel>
+                          <TextBlock
+                            Classes="muted mono" FontSize="10"
+                            Text="{Binding ValueOrExpressionText}"
+                            TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                      </DockPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!--  Edit Tab (lazy-instantiated active editor template)  -->
+        <StackPanel
+          Margin="10,8,10,10"
+          IsVisible="{Binding IsEditTab}"
+          Spacing="8">
+          <Border
+            Classes="dev-popover-banner warn"
+            IsVisible="{Binding !CanEdit}">
+            <TextBlock
+              FontSize="11"
+              Text="{Binding ReadOnlyReason}"
+              TextWrapping="Wrap"/>
+          </Border>
+
+          <Border
+            Classes="dev-popover-banner info"
+            IsVisible="{Binding ShowStyleOverrideNotice}">
+            <TextBlock
+              FontSize="10.5" Text="Applying writes a local expression that overrides the active Style or Template value."
+              TextWrapping="Wrap"/>
+          </Border>
+
+          <controls:SegmentedControl
+            Classes="stretch"
+            IsEnabled="{Binding CanEdit}"
+            SelectedOption="{Binding SelectedEditableKindOption, Mode=TwoWay}">
+            <controls:SegmentedControlItem
+              Content="Resource"
+              Value="{x:Static vs:EditableExpressionKind.DynamicResource}"/>
+            <controls:SegmentedControlItem
+              Content="Binding"
+              Value="{x:Static vs:EditableExpressionKind.Binding}"/>
+            <controls:SegmentedControlItem
+              Content="Template"
+              Value="{x:Static vs:EditableExpressionKind.TemplateBinding}"/>
+            <controls:SegmentedControlItem
+              Content="Multi"
+              Value="{x:Static vs:EditableExpressionKind.MultiBinding}"/>
+          </controls:SegmentedControl>
+
+          <ContentControl
+            Content="{Binding ActiveEditor}"
+            IsEnabled="{Binding CanEdit}">
+            <ContentControl.DataTemplates>
+              <!--  DynamicResource Editor  -->
+              <DataTemplate DataType="vs:DynamicResourceEditorViewModel">
+                <StackPanel Spacing="6">
+                  <StackPanel Spacing="3">
+                    <DockPanel LastChildFill="True">
+                      <CheckBox
+                        DockPanel.Dock="Right" Content="Compatible only"
+                        FontSize="10.5"
+                        IsChecked="{Binding ShowOnlyCompatibleResources, Mode=TwoWay}"/>
+                      <TextBlock
+                        Classes="dev-label" VerticalAlignment="Center"
+                        Text="Resource key"/>
+                    </DockPanel>
+                    <TextBox
+                      Classes="dev-inline-input mono" PlaceholderText="Search or enter resource key..."
+                      Text="{Binding ResourceKeyInput, Mode=TwoWay}"/>
+                  </StackPanel>
+
+                  <ListBox
+                    Classes="dev-popover-list" MaxHeight="170"
+                    DoubleTapped="OnScopedResourceDoubleTapped"
+                    IsVisible="{Binding HasScopedResources}"
+                    ItemsSource="{Binding FilteredScopedResources}"
+                    SelectedItem="{Binding SelectedScopedResource, Mode=TwoWay}">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vs:ScopedResourceDisplayItem">
+                        <DockPanel LastChildFill="True">
+                          <Button
+                            Classes="dev-icon-btn" DockPanel.Dock="Right"
+                            Width="18" Height="18"
+                            Margin="4,0,0,0"
+                            Command="{Binding GoToSourceCommand}"
+                            IsVisible="{Binding CanGoToSource}"
+                            ToolTip.Tip="{Binding SourceLocationDisplay}">
+                            <controls:DevIcon
+                              Kind="FileCode" Size="10"/>
+                          </Button>
+                          <Border
+                            DockPanel.Dock="Left" Width="12"
+                            Height="12" Margin="0,0,6,0"
+                            VerticalAlignment="Center"
+                            Background="{Binding PreviewBrush}"
+                            BorderBrush="{DynamicResource DevBorderBrush}"
+                            BorderThickness="1" CornerRadius="2"
+                            IsVisible="{Binding HasColorPreview}"/>
+                          <StackPanel Spacing="0">
+                            <DockPanel LastChildFill="True">
+                              <Border
+                                Classes="dev-badge" DockPanel.Dock="Right"
+                                Margin="5,0,0,0"
+                                IsVisible="{Binding HasThemeVariant}">
+                                <TextBlock Text="{Binding ThemeVariantText}"/>
+                              </Border>
+                              <TextBlock
+                                Classes="mono" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                FontSize="11"
+                                Text="{Binding KeyText}"
+                                TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <DockPanel LastChildFill="True">
+                              <TextBlock
+                                Classes="muted" DockPanel.Dock="Left"
+                                Margin="0,0,6,0" FontSize="9.5"
+                                Text="{Binding OwnerLabel}"/>
+                              <TextBlock
+                                Classes="muted mono" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                FontSize="9.5"
+                                Text="{Binding ValueSummary}"
+                                TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                          </StackPanel>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+
+                  <TextBlock
+                    Classes="muted" Margin="2,4"
+                    FontSize="10.5"
+                    IsVisible="{Binding !HasScopedResources}"
+                    Text="{Binding ScopedResourcesEmptyText}"/>
+                </StackPanel>
+              </DataTemplate>
+
+              <!--  Binding Editor  -->
+              <DataTemplate DataType="vs:BindingEditorViewModel">
+                <StackPanel Spacing="6">
+                  <Border
+                    Classes="dev-popover-banner info"
+                    IsVisible="{Binding ShowCompiledConversionNotice}">
+                    <TextBlock
+                      FontSize="10.5" Text="Editing converts this CompiledBinding into a runtime ReflectionBinding."
+                      TextWrapping="Wrap"/>
+                  </Border>
+
+                  <Border
+                    Classes="dev-popover-banner warn"
+                    IsVisible="{Binding HasNonEditableBindingWarning}">
+                    <TextBlock
+                      FontSize="10.5"
+                      Text="{Binding NonEditableBindingWarning}"
+                      TextWrapping="Wrap"/>
+                  </Border>
+
+                  <StackPanel Spacing="3">
+                    <TextBlock
+                      Classes="dev-label" Text="Path"/>
+                    <TextBox
+                      Classes="dev-inline-input mono" PlaceholderText="Property path (e.g. Title, Nested.Value)"
+                      Text="{Binding PathInput, Mode=TwoWay}"/>
+                  </StackPanel>
+
+                  <Grid
+                    ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <StackPanel
+                      Grid.Column="0" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="Source"/>
+                      <ComboBox
+                        Classes="dev-inline-combo" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding SourceModes}"
+                        SelectedItem="{Binding SourceMode, Mode=TwoWay}"/>
+                    </StackPanel>
+                    <StackPanel
+                      Grid.Column="1" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="Mode"/>
+                      <ComboBox
+                        Classes="dev-inline-combo" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding Modes}"
+                        SelectedItem="{Binding ModeInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                  </Grid>
+
+                  <CheckBox
+                    Content="{Binding PreservedExplicitSourceName, StringFormat='Keep explicit Source ({0})'}"
+                    FontSize="10.5"
+                    IsChecked="{Binding KeepPreservedExplicitSource, Mode=TwoWay}"
+                    IsVisible="{Binding HasPreservedExplicitSource}"/>
+
+                  <StackPanel
+                    IsVisible="{Binding IsElementNameMode}"
+                    Spacing="3">
+                    <TextBlock
+                      Classes="dev-label" Text="ElementName"/>
+                    <TextBox
+                      Classes="dev-inline-input mono" PlaceholderText="Target control Name"
+                      Text="{Binding ElementNameInput, Mode=TwoWay}"/>
+                  </StackPanel>
+
+                  <Grid
+                    ColumnDefinitions="*,72" ColumnSpacing="6"
+                    IsVisible="{Binding IsFindAncestorMode}">
+                    <StackPanel
+                      Grid.Column="0" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="AncestorType"/>
+                      <AutoCompleteBox
+                        FilterMode="ContainsOrdinal"
+                        ItemsSource="{Binding AncestorTypeCandidates}"
+                        PlaceholderText="e.g. Border, Window"
+                        Text="{Binding AncestorTypeInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                    <StackPanel
+                      Grid.Column="1" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="Level"/>
+                      <TextBox
+                        Classes="dev-inline-input mono"
+                        Text="{Binding AncestorLevelInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                  </Grid>
+
+                  <Grid
+                    ColumnDefinitions="*,78" ColumnSpacing="6">
+                    <StackPanel
+                      Grid.Column="0" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="UpdateSourceTrigger"/>
+                      <ComboBox
+                        Classes="dev-inline-combo" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding Triggers}"
+                        SelectedItem="{Binding TriggerInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                    <StackPanel
+                      Grid.Column="1" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="Delay (ms)"/>
+                      <TextBox
+                        Classes="dev-inline-input mono"
+                        Text="{Binding DelayInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                  </Grid>
+
+                  <StackPanel Spacing="3">
+                    <TextBlock
+                      Classes="dev-label" Text="StringFormat"/>
+                    <TextBox
+                      Classes="dev-inline-input mono" PlaceholderText="Optional format, e.g. {0:F2}"
+                      Text="{Binding StringFormatInput, Mode=TwoWay}"/>
+                  </StackPanel>
+
+                  <Grid
+                    ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <StackPanel
+                      Grid.Column="0" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="FallbackValue"/>
+                      <TextBox
+                        Classes="dev-inline-input mono" PlaceholderText="Unset"
+                        Text="{Binding FallbackInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                    <StackPanel
+                      Grid.Column="1" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="TargetNullValue"/>
+                      <TextBox
+                        Classes="dev-inline-input mono" PlaceholderText="Unset"
+                        Text="{Binding TargetNullInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                  </Grid>
+
+                  <CheckBox
+                    Content="{Binding PreservedConverter.ConverterName, StringFormat='Keep converter ({0})'}"
+                    FontSize="10.5"
+                    IsChecked="{Binding PreservedConverter.KeepPreserved, Mode=TwoWay}"
+                    IsVisible="{Binding PreservedConverter.HasPreserved}"/>
+
+                  <StackPanel Spacing="2">
+                    <TextBlock
+                      Classes="dev-label" Text="Preview"/>
+                    <Border
+                      Padding="6,4"
+                      Background="{DynamicResource DevInputBgBrush}"
+                      BorderBrush="{DynamicResource DevBorderBrush}"
+                      BorderThickness="1" CornerRadius="3">
+                      <SelectableTextBlock
+                        Classes="mono" FontSize="10.5"
+                        Text="{Binding LivePreviewXaml}"
+                        TextWrapping="Wrap"/>
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
+              </DataTemplate>
+
+              <!--  TemplateBinding Editor  -->
+              <DataTemplate DataType="vs:TemplateBindingEditorViewModel">
+                <StackPanel Spacing="6">
+                  <TextBlock
+                    Classes="muted" FontSize="10.5"
+                    Text="{Binding ParentSummary}"
+                    TextWrapping="Wrap"/>
+
+                  <Grid
+                    ColumnDefinitions="*,110" ColumnSpacing="6">
+                    <TextBox
+                      Classes="dev-inline-input" Grid.Column="0"
+                      PlaceholderText="Filter properties..." Tag="FilterOnly"
+                      Text="{Binding FilterText, Mode=TwoWay}"/>
+                    <ComboBox
+                      Classes="dev-inline-combo" Grid.Column="1"
+                      HorizontalAlignment="Stretch"
+                      ItemsSource="{Binding Modes}"
+                      SelectedItem="{Binding ModeInput, Mode=TwoWay}"/>
+                  </Grid>
+
+                  <ListBox
+                    Classes="dev-popover-list" MaxHeight="170"
+                    IsVisible="{Binding HasTemplateProperties}"
+                    ItemsSource="{Binding FilteredTemplateProperties}"
+                    SelectedItem="{Binding SelectedTemplateProperty, Mode=TwoWay}">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vs:TemplatePropertyOption">
+                        <DockPanel LastChildFill="True">
+                          <Border
+                            Classes="dev-badge accent" DockPanel.Dock="Right"
+                            Margin="4,0,0,0"
+                            IsVisible="{Binding IsTypeCompatible}">
+                            <TextBlock Text="Match"/>
+                          </Border>
+                          <StackPanel Spacing="0">
+                            <DockPanel LastChildFill="True">
+                              <TextBlock
+                                Classes="mono" DockPanel.Dock="Left"
+                                Margin="0,0,5,0" FontSize="11"
+                                Text="{Binding DisplayName}"/>
+                              <TextBlock
+                                Classes="muted mono" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                FontSize="9.5"
+                                Text="{Binding TypeName}"
+                                TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                            <TextBlock
+                              Classes="muted mono" FontSize="9.5"
+                              IsVisible="{Binding HasCurrentValue}"
+                              Text="{Binding CurrentValueSummary}"
+                              TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+
+                  <TextBlock
+                    Classes="muted" Margin="2,4"
+                    FontSize="10.5"
+                    IsVisible="{Binding !HasTemplateProperties}"
+                    Text="{Binding EmptyText}"/>
+
+                  <CheckBox
+                    Content="{Binding PreservedConverter.ConverterName, StringFormat='Keep converter ({0})'}"
+                    FontSize="10.5"
+                    IsChecked="{Binding PreservedConverter.KeepPreserved, Mode=TwoWay}"
+                    IsVisible="{Binding PreservedConverter.HasPreserved}"/>
+                </StackPanel>
+              </DataTemplate>
+
+              <!--  MultiBinding Editor  -->
+              <DataTemplate DataType="vs:MultiBindingEditorViewModel">
+                <StackPanel Spacing="6">
+                  <StackPanel Spacing="3">
+                    <TextBlock
+                      Classes="dev-label" Text="StringFormat"/>
+                    <TextBox
+                      Classes="dev-inline-input mono" PlaceholderText="e.g. {0} ({1})"
+                      Text="{Binding StringFormatInput, Mode=TwoWay}"/>
+                  </StackPanel>
+
+                  <Grid
+                    ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <StackPanel
+                      Grid.Column="0" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="FallbackValue"/>
+                      <TextBox
+                        Classes="dev-inline-input mono" PlaceholderText="Unset"
+                        Text="{Binding FallbackInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                    <StackPanel
+                      Grid.Column="1" Spacing="3">
+                      <TextBlock
+                        Classes="dev-label" Text="TargetNullValue"/>
+                      <TextBox
+                        Classes="dev-inline-input mono" PlaceholderText="Unset"
+                        Text="{Binding TargetNullInput, Mode=TwoWay}"/>
+                    </StackPanel>
+                  </Grid>
+
+                  <CheckBox
+                    Content="{Binding PreservedConverter.ConverterName, StringFormat='Keep converter ({0})'}"
+                    FontSize="10.5"
+                    IsChecked="{Binding PreservedConverter.KeepPreserved, Mode=TwoWay}"
+                    IsVisible="{Binding PreservedConverter.HasPreserved}"/>
+
+                  <DockPanel LastChildFill="True">
+                    <Button
+                      Classes="dev-small-btn" DockPanel.Dock="Right"
+                      Height="20" MinHeight="20"
+                      Padding="6,0"
+                      Command="{Binding AddChildCommand}">
+                      <StackPanel
+                        Orientation="Horizontal" Spacing="3">
+                        <controls:DevIcon
+                          VerticalAlignment="Center" Kind="Plus"
+                          Size="10"/>
+                        <TextBlock
+                          VerticalAlignment="Center" Text="Add binding"/>
+                      </StackPanel>
+                    </Button>
+                    <TextBlock
+                      Classes="dev-label" VerticalAlignment="Center"
+                      Text="Child Bindings"/>
+                  </DockPanel>
+
+                  <ItemsControl ItemsSource="{Binding Children}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vs:MultiBindingChildEditorItem">
+                        <Border
+                          Classes="dev-node-row" Margin="0,0,0,4">
+                          <Grid
+                            ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
+                            <TextBlock
+                              Classes="muted mono" Grid.Column="0"
+                              VerticalAlignment="Center" FontSize="10"
+                              Text="{Binding IndexLabel}"/>
+                            <StackPanel
+                              Grid.Column="1" Spacing="2">
+                              <TextBox
+                                Classes="dev-inline-input mono"
+                                IsVisible="{Binding IsEditableBinding}"
+                                PlaceholderText="Binding path..."
+                                Text="{Binding Path, Mode=TwoWay}"/>
+                              <TextBlock
+                                Classes="muted mono" FontSize="10"
+                                IsVisible="{Binding !IsEditableBinding}"
+                                Text="{Binding OriginalSummary}"
+                                TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Button
+                              Classes="dev-icon-btn" Grid.Column="2"
+                              Width="20" Height="20"
+                              Command="{Binding RemoveCommand}"
+                              ToolTip.Tip="Remove child binding">
+                              <controls:DevIcon
+                                Kind="Trash" Size="11"/>
+                            </Button>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ContentControl.DataTemplates>
+          </ContentControl>
+
+          <Border
+            Classes="dev-popover-banner danger"
+            IsVisible="{Binding HasEditValidationError}">
+            <TextBlock
+              FontSize="11"
+              Text="{Binding EditValidationError}"
+              TextWrapping="Wrap"/>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

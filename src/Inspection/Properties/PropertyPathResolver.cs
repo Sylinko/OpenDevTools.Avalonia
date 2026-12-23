@@ -28,6 +28,11 @@ internal static class PropertyPathResolver
             {
                 sb.Append(segment.PathToken);
             }
+            else if (segment.Kind == PropertyPathSegmentKind.Auxiliary)
+            {
+                sb.Append(" \u2192 ");
+                sb.Append(segment.DisplayLabel);
+            }
             else
             {
                 sb.Append('.');

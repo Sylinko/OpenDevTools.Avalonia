@@ -21,11 +21,20 @@ internal sealed record PropertyPaneFilterState(
     bool ShowAttachedProperties = true,
     bool ShowClrMembers = true,
     bool ShowNonPublicMembers = false,
-    bool ShowOnlyModified = false)
+    bool ShowOnlyModified = false,
+    bool ShowOnlyExpressions = false,
+    bool ShowOnlyBindingErrors = false)
 {
     public static PropertyPaneFilterState Default { get; } = new(FilterMatcherState.Default);
 
     public PropertyPaneFilterState ForChildPane() => this with { Filter = Filter.WithoutText() };
+}
+
+internal sealed class ValueSourceInspectRequestEventArgs(PropertyEntry entry, Control? anchor = null) : EventArgs
+{
+    public PropertyEntry Entry { get; } = entry;
+
+    public Control? Anchor { get; } = anchor;
 }
 
 internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
@@ -56,6 +65,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     private bool _showAttachedProperties = true;
     private bool _showClrMembers = true;
     private bool _showOnlyModified;
+    private bool _showOnlyExpressions;
+    private bool _showOnlyBindingErrors;
     private string _newItemText = string.Empty;
     private string _newDictionaryKeyText = string.Empty;
     private InstantiableTypeOption? _selectedAddType;
@@ -95,6 +106,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             _showClrMembers = initialFilterState.ShowClrMembers;
             _showNonPublicMembers = initialFilterState.ShowNonPublicMembers;
             _showOnlyModified = initialFilterState.ShowOnlyModified;
+            _showOnlyExpressions = initialFilterState.ShowOnlyExpressions;
+            _showOnlyBindingErrors = initialFilterState.ShowOnlyBindingErrors;
             Filter.ApplyState(initialFilterState.Filter, notify: false);
         }
 
@@ -408,7 +421,9 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         !ShowAttachedProperties ||
         !ShowClrMembers ||
         ShowNonPublicMembers ||
-        ShowOnlyModified;
+        ShowOnlyModified ||
+        ShowOnlyExpressions ||
+        ShowOnlyBindingErrors;
 
     public string Title => Segment.DisplayLabel;
 
@@ -437,7 +452,9 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             _showAttachedProperties,
             _showClrMembers,
             _showNonPublicMembers,
-            _showOnlyModified);
+            _showOnlyModified,
+            _showOnlyExpressions,
+            _showOnlyBindingErrors);
     }
 
     public BulkObservableCollection<PropertyEntry> VisibleEntries { get; } = [];
@@ -572,6 +589,34 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
     }
 
+    public bool ShowOnlyExpressions
+    {
+        get => _showOnlyExpressions;
+        set
+        {
+            if (SetProperty(ref _showOnlyExpressions, value))
+            {
+                RaisePropertyChanged(nameof(HasCustomFilterOptions));
+                ResetFilterOptionsCommand.RaiseCanExecuteChanged();
+                RebuildVisibleEntries();
+            }
+        }
+    }
+
+    public bool ShowOnlyBindingErrors
+    {
+        get => _showOnlyBindingErrors;
+        set
+        {
+            if (SetProperty(ref _showOnlyBindingErrors, value))
+            {
+                RaisePropertyChanged(nameof(HasCustomFilterOptions));
+                ResetFilterOptionsCommand.RaiseCanExecuteChanged();
+                RebuildVisibleEntries();
+            }
+        }
+    }
+
     /// <summary>
     /// Pure visual selection highlight. Setting this property intentionally has ZERO navigation side effects.
     /// Explicit user navigation must go through <see cref="RequestOpenEntry"/>.
@@ -646,6 +691,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     public ICommand ToggleAttachedCommand { get; }
 
     public event EventHandler<PropertyEntry>? ScrollToEntryRequested;
+
+    public event EventHandler<ValueSourceInspectRequestEventArgs>? ValueSourceInspectRequested;
 
     public event EventHandler? ItemAdded;
 
@@ -861,6 +908,29 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         _explorer.OpenEntry(this, entry);
     }
 
+    public void RequestInspectValueSource(PropertyEntry entry, Control? anchor = null)
+    {
+        if (!entry.CanInspectValueSource)
+        {
+            return;
+        }
+
+        ValueSourceInspectRequested?.Invoke(this, new ValueSourceInspectRequestEventArgs(entry, anchor));
+    }
+
+    internal void NotifyEntryValueSourceMutated()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        if (!_showUnsetProperties || _showOnlyExpressions || _showOnlyBindingErrors)
+        {
+            RebuildVisibleEntries();
+        }
+    }
+
     public void UpdateActiveDrillInHighlight(string? activeToken)
     {
         foreach (var entry in _allEntries)
@@ -1029,6 +1099,18 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 RaisePropertyChanged(nameof(ShowOnlyModified));
             }
 
+            if (_showOnlyExpressions && !entry.HasActiveExpression)
+            {
+                _showOnlyExpressions = false;
+                RaisePropertyChanged(nameof(ShowOnlyExpressions));
+            }
+
+            if (_showOnlyBindingErrors && !entry.HasBindingError)
+            {
+                _showOnlyBindingErrors = false;
+                RaisePropertyChanged(nameof(ShowOnlyBindingErrors));
+            }
+
             RaisePropertyChanged(nameof(HasCustomFilterOptions));
             ResetFilterOptionsCommand.RaiseCanExecuteChanged();
 
@@ -1163,8 +1245,12 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         if (needsRefresh)
         {
             var wasUnset = entry.IsUnset;
+            var wasExpression = entry.HasActiveExpression;
+            var wasBindingError = entry.HasBindingError;
             entry.RefreshValue();
-            if (wasUnset != entry.IsUnset && !_showUnsetProperties)
+            if ((wasUnset != entry.IsUnset && !_showUnsetProperties) ||
+                (wasExpression != entry.HasActiveExpression && _showOnlyExpressions) ||
+                (wasBindingError != entry.HasBindingError && _showOnlyBindingErrors))
             {
                 _hasDeferredStructuralRebuild = true;
             }
@@ -1219,7 +1305,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var hadUnsetToggleImpact = false;
+        var hadFilterImpact = false;
         if (_dirtyAvaloniaProperties.Count > 0)
         {
             var props = _dirtyAvaloniaProperties.ToList();
@@ -1238,10 +1324,14 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                         }
 
                         var wasUnset = entry.IsUnset;
+                        var wasExpression = entry.HasActiveExpression;
+                        var wasBindingError = entry.HasBindingError;
                         entry.RefreshValue();
-                        if (wasUnset != entry.IsUnset)
+                        if (wasUnset != entry.IsUnset ||
+                            wasExpression != entry.HasActiveExpression ||
+                            wasBindingError != entry.HasBindingError)
                         {
-                            hadUnsetToggleImpact = true;
+                            hadFilterImpact = true;
                         }
                     }
                 }
@@ -1271,7 +1361,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             }
         }
 
-        if (hadUnsetToggleImpact && !_showUnsetProperties)
+        if (hadFilterImpact && (!_showUnsetProperties || _showOnlyExpressions || _showOnlyBindingErrors))
         {
             if (_editingEntries.Count > 0)
             {
@@ -1378,7 +1468,9 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     _explorer.TogglePin,
                     copyTextRequested: CopyToClipboard,
                     avaloniaProperty: prop,
-                    rootTarget: _explorer.RootTarget);
+                    rootTarget: _explorer.RootTarget,
+                    inspectValueSourceRequested: e => RequestInspectValueSource(e),
+                    onValueSourceMutated: NotifyEntryValueSourceMutated);
                 _allEntries.Add(entry);
             }
 
@@ -1408,7 +1500,9 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                     _explorer.TogglePin,
                     copyTextRequested: CopyToClipboard,
                     avaloniaProperty: prop,
-                    rootTarget: _explorer.RootTarget);
+                    rootTarget: _explorer.RootTarget,
+                    inspectValueSourceRequested: e => RequestInspectValueSource(e),
+                    onValueSourceMutated: NotifyEntryValueSourceMutated);
                 _allEntries.Add(entry);
             }
         }
@@ -1608,6 +1702,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         _showClrMembers = true;
         _showNonPublicMembers = false;
         _showOnlyModified = false;
+        _showOnlyExpressions = false;
+        _showOnlyBindingErrors = false;
 
         RaisePropertyChanged(nameof(ShowUnsetProperties));
         RaisePropertyChanged(nameof(ShowReadOnlyProperties));
@@ -1615,6 +1711,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         RaisePropertyChanged(nameof(ShowClrMembers));
         RaisePropertyChanged(nameof(ShowNonPublicMembers));
         RaisePropertyChanged(nameof(ShowOnlyModified));
+        RaisePropertyChanged(nameof(ShowOnlyExpressions));
+        RaisePropertyChanged(nameof(ShowOnlyBindingErrors));
         RaisePropertyChanged(nameof(UnsetIconKind));
         RaisePropertyChanged(nameof(HasCustomFilterOptions));
         ResetFilterOptionsCommand.RaiseCanExecuteChanged();
@@ -1705,6 +1803,16 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 }
 
                 if (_showOnlyModified && !entry.IsSessionModified)
+                {
+                    continue;
+                }
+
+                if (_showOnlyExpressions && !entry.HasActiveExpression)
+                {
+                    continue;
+                }
+
+                if (_showOnlyBindingErrors && !entry.HasBindingError)
                 {
                     continue;
                 }
@@ -1860,6 +1968,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         {
             var wasModified = entry.IsSessionModified;
             var wasUnset = entry.IsUnset;
+            var wasExpression = entry.HasActiveExpression;
+            var wasBindingError = entry.HasBindingError;
             entry.SyncSessionModifiedState();
             if (wasModified || entry.IsSessionModified)
             {
@@ -1874,7 +1984,9 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             }
 
             if ((_showOnlyModified && wasModified != entry.IsSessionModified) ||
-                (!_showUnsetProperties && wasUnset != entry.IsUnset))
+                (!_showUnsetProperties && wasUnset != entry.IsUnset) ||
+                (_showOnlyExpressions && wasExpression != entry.HasActiveExpression) ||
+                (_showOnlyBindingErrors && wasBindingError != entry.HasBindingError))
             {
                 needsRebuild = true;
             }

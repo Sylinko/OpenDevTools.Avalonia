@@ -68,9 +68,13 @@
           <SolidColorBrush
             x:Key="DevRowAltBrush" Color="#08000000"/>
           <SolidColorBrush
-            x:Key="DevPriorityLocalBrush" Color="#FF0969DA"/>
+            x:Key="DevResourceBrush" Color="#FF7C3AED"/>
           <SolidColorBrush
-            x:Key="DevPriorityStyleBrush" Color="#FF1A7F37"/>
+            x:Key="DevResourceTintBrush" Color="#1A7C3AED"/>
+          <SolidColorBrush
+            x:Key="DevBindingCompiledBrush" Color="#FF1A7F37"/>
+          <SolidColorBrush
+            x:Key="DevBindingCompiledTintBrush" Color="#181A7F37"/>
           <SolidColorBrush
             x:Key="DevPopupBgBrush" Color="#FFFFFFFF"/>
           <BoxShadows x:Key="DevPopupShadow">0 4 14 0 #26000000</BoxShadows>
@@ -161,9 +165,13 @@
           <SolidColorBrush
             x:Key="DevRowAltBrush" Color="#08FFFFFF"/>
           <SolidColorBrush
-            x:Key="DevPriorityLocalBrush" Color="#FF7AB8FF"/>
+            x:Key="DevResourceBrush" Color="#FFC084FC"/>
           <SolidColorBrush
-            x:Key="DevPriorityStyleBrush" Color="#FF7EE787"/>
+            x:Key="DevResourceTintBrush" Color="#24C084FC"/>
+          <SolidColorBrush
+            x:Key="DevBindingCompiledBrush" Color="#FF4ADE80"/>
+          <SolidColorBrush
+            x:Key="DevBindingCompiledTintBrush" Color="#204ADE80"/>
           <SolidColorBrush
             x:Key="DevPopupBgBrush" Color="#FF26282C"/>
           <BoxShadows x:Key="DevPopupShadow">0 6 18 0 #66000000</BoxShadows>
@@ -557,6 +565,15 @@
     <Setter Property="Cursor" Value="Hand"/>
   </Style>
   <Style Selector="Button.dev-crumb.current">
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="Button.dev-crumb.auxiliary">
+    <Setter Property="FontStyle" Value="Italic"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-crumb.auxiliary.current">
+    <Setter Property="FontStyle" Value="Italic"/>
     <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
@@ -1287,13 +1304,13 @@
     <Setter Property="Foreground" Value="{DynamicResource DevDangerBrush}"/>
   </Style>
 
-  <Style Selector="ListBox.dev-event-list, ListBox.dev-console-list">
+  <Style Selector="ListBox.dev-event-list, ListBox.dev-console-list, ListBox.dev-resource-list">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem, ListBox.dev-console-list > ListBoxItem">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem, ListBox.dev-console-list > ListBoxItem, ListBox.dev-resource-list > ListBoxItem">
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="MinHeight" Value="0"/>
@@ -1302,21 +1319,24 @@
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Padding" Value="0"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+  <Style Selector="TextBlock.shadowed">
+    <Setter Property="TextDecorations" Value="Strikethrough"/>
   </Style>
 
   <Style Selector="Border.dev-event-header">
@@ -1866,5 +1886,261 @@
   </Style>
   <Style Selector="SelectableTextBlock.prop-val.obj">
     <Setter Property="Foreground" Value="{DynamicResource SyntaxTypeBrush}"/>
+  </Style>
+
+  <!--  Inline Property Value Source Chips  -->
+  <Style Selector="Button.dev-source-chip">
+    <Setter Property="Height" Value="16"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="Padding" Value="4,0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="FontSize" Value="9.5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Focusable" Value="False"/>
+    <Setter Property="Cursor" Value="Arrow"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-source-chip">
+    <Setter Property="Height" Value="18"/>
+    <Setter Property="FontSize" Value="10"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-source-chip">
+    <Setter Property="Height" Value="20"/>
+    <Setter Property="FontSize" Value="10.5"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Padding" Value="4,0"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.interactive">
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.interactive:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.interactive:pressed">
+    <Setter Property="Opacity" Value="0.82"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.interactive:pointerover">
+    <Setter Property="Opacity" Value="0.88"/>
+  </Style>
+
+  <Style Selector="Button.dev-source-chip.expr-observable">
+    <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.expr-observable /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-observable:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-observable:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+
+  <Style Selector="Button.dev-source-chip.expr-binding">
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.expr-binding /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-binding:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-binding:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevSelectionBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+
+  <Style Selector="Button.dev-source-chip.expr-compiled">
+    <Setter Property="Foreground" Value="{DynamicResource DevBindingCompiledBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.expr-compiled /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-compiled:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-compiled:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevBindingCompiledTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBindingCompiledBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevBindingCompiledBrush}"/>
+  </Style>
+
+  <Style Selector="Button.dev-source-chip.expr-resource">
+    <Setter Property="Foreground" Value="{DynamicResource DevResourceBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.expr-resource /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-resource:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-resource:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevResourceTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevResourceBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevResourceBrush}"/>
+  </Style>
+
+  <Style Selector="Button.dev-source-chip.expr-template, Button.dev-source-chip.expr-override">
+    <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.expr-template /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-template:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-template:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-override /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-override:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-override:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevWarnTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevWarnBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+
+  <!--  Error styling intentionally last so binding errors override expression kind tint  -->
+  <Style Selector="Button.dev-source-chip.expr-error">
+    <Setter Property="Foreground" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.expr-error /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-error:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-error:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevDangerTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevDangerBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
+
+  <!--  Value Source & Expression Editor Popover Styles  -->
+  <Style Selector="FlyoutPresenter.dev-popover-flush">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+  </Style>
+  <Style Selector="Border.dev-popover-header">
+    <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    <Setter Property="Padding" Value="10,8"/>
+  </Style>
+  <Style Selector="Border.dev-popover-footer">
+    <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,1,0,0"/>
+    <Setter Property="Padding" Value="10,7"/>
+  </Style>
+  <Style Selector="Border.dev-popover-section">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    <Setter Property="Padding" Value="10,8"/>
+  </Style>
+  <Style Selector="Border.dev-popover-banner">
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="7,5"/>
+    <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-popover-banner.warn">
+    <Setter Property="Background" Value="{DynamicResource DevWarnTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevWarnBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-popover-banner.danger">
+    <Setter Property="Background" Value="{DynamicResource DevDangerTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevDangerBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-popover-banner.info">
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevSelectionBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-source-badge">
+    <Setter Property="Height" Value="16"/>
+    <Setter Property="Padding" Value="5,0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.dev-source-badge.expr-inherit">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-source-badge.expr-observable">
+    <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-source-badge.expr-binding">
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevSelectionBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-source-badge.expr-compiled">
+    <Setter Property="Background" Value="{DynamicResource DevBindingCompiledTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBindingCompiledBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevBindingCompiledBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-source-badge.expr-resource">
+    <Setter Property="Background" Value="{DynamicResource DevResourceTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevResourceBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevResourceBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-source-badge.expr-template, Border.dev-source-badge.expr-override">
+    <Setter Property="Background" Value="{DynamicResource DevWarnTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevWarnBorderBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-source-badge.expr-error">
+    <Setter Property="Background" Value="{DynamicResource DevDangerTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevDangerBrush}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-node-row">
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Padding" Value="6,4"/>
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="Border.dev-node-row.failed">
+    <Setter Property="Background" Value="{DynamicResource DevDangerTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-precedence-row">
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Padding" Value="6,3.5"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="Border.dev-precedence-row.winning">
+    <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevSelectionBorderBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-precedence-row.shadowed">
+    <Setter Property="Opacity" Value="0.65"/>
+  </Style>
+  <Style Selector="ListBox.dev-popover-list">
+    <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Padding" Value="2"/>
+  </Style>
+  <Style Selector="ListBox.dev-popover-list > ListBoxItem">
+    <Setter Property="Margin" Value="0,1"/>
+    <Setter Property="Padding" Value="6,3"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="ListBox.dev-popover-list > ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Padding" Value="6,3"/>
+    <Setter Property="CornerRadius" Value="3"/>
+  </Style>
+  <Style Selector="ListBox.dev-popover-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-popover-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-popover-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
 </Styles>

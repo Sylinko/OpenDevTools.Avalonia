@@ -64,4 +64,9 @@ internal enum DevIconKind
     ChevronsUp,
     ArrowBarToDown,
     Braces,
+    Link,
+    Unlink,
+    Diamond,
+    CornerLeftUp,
+    Layers,
 }

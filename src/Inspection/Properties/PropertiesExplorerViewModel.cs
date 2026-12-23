@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -23,6 +24,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     private readonly Stack<NavigationHistoryEntry> _forwardStack = new();
     private readonly HashSet<PropertyEntryKey> _pinnedKeys;
     private readonly Func<bool> _showImplementedInterfacesProvider;
+    private readonly Action<object, AvaloniaProperty?>? _navigateToElement;
+    private readonly Action<object, object>? _revealResource;
 
     private PropertiesExplorerMode _mode;
     private bool _isEditingAddress;
@@ -41,7 +44,12 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         double initialNameColumnWidth = DefaultNameColumnWidth,
         double initialValueColumnWidth = DefaultValueColumnWidth,
         PropertyPaneFilterState? initialRootFilterState = null,
-        LiveRefreshHoldService? refreshHold = null)
+        LiveRefreshHoldService? refreshHold = null,
+        ISourceLocator? sourceLocator = null,
+        ISourceNavigationService? sourceNavigator = null,
+        SourceSnippetReader? snippetReader = null,
+        Action<object, AvaloniaProperty?>? navigateToElement = null,
+        Action<object, object>? revealResource = null)
     {
         RootTarget = rootTarget ?? throw new ArgumentNullException(nameof(rootTarget));
         RootLabel = string.IsNullOrWhiteSpace(rootLabel) ? rootTarget.GetType().Name : rootLabel;
@@ -49,9 +57,14 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         MutationRecorder = mutationRecorder ?? throw new ArgumentNullException(nameof(mutationRecorder));
         _pinnedKeys = pinnedKeys ?? throw new ArgumentNullException(nameof(pinnedKeys));
         _showImplementedInterfacesProvider = showImplementedInterfacesProvider;
+        _navigateToElement = navigateToElement;
+        _revealResource = revealResource;
         _mode = initialMode;
         ClipboardProvider = clipboardProvider;
         RefreshHold = refreshHold;
+        SourceLocator = sourceLocator;
+        SourceNavigator = sourceNavigator;
+        SnippetReader = snippetReader;
         NameColumnWidth = initialNameColumnWidth;
         ValueColumnWidth = initialValueColumnWidth;
 
@@ -86,6 +99,16 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public Func<IClipboard?>? ClipboardProvider { get; }
 
     public LiveRefreshHoldService? RefreshHold { get; }
+
+    public ISourceLocator? SourceLocator { get; }
+
+    public ISourceNavigationService? SourceNavigator { get; }
+
+    public SourceSnippetReader? SnippetReader { get; }
+
+    public bool CanNavigateToElement => _navigateToElement is not null;
+
+    public bool CanRevealResource => _revealResource is not null;
 
     public bool ShowImplementedInterfaces => _showImplementedInterfacesProvider();
 
@@ -294,7 +317,7 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
         TrimFramesAfter(sourceIndex);
 
-        var nextSegment = new PropertyPathSegment(PropertyPathSegmentKind.Property, displayLabel, displayLabel);
+        var nextSegment = new PropertyPathSegment(PropertyPathSegmentKind.Auxiliary, displayLabel, displayLabel);
         var nextPath = new List<PropertyPathSegment>(sourcePane.PathFromRoot.Count + 1);
         nextPath.AddRange(sourcePane.PathFromRoot);
         nextPath.Add(nextSegment);
@@ -440,20 +463,70 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
         if (NavigationFrames.Count > 1)
         {
-            PushBackSnapshot();
-            _forwardStack.Clear();
-            TrimFramesAfter(0);
-            SyncNavigationDerivedState();
+            NavigateToFrame(0);
+        }
+        else
+        {
+            AddressError = null;
+            IsEditingAddress = false;
         }
 
         NavigationFrames[0].FocusAvaloniaProperty(property);
     }
 
+    public void NavigateToElement(object target, AvaloniaProperty? property = null)
+    {
+        if (_isDisposed || _navigateToElement is null)
+        {
+            return;
+        }
+
+        _navigateToElement(target, property);
+    }
+
+    public void RevealResource(object target, object resourceKey)
+    {
+        if (_isDisposed || _revealResource is null)
+        {
+            return;
+        }
+
+        _revealResource(target, resourceKey);
+    }
+
     public void BeginEditAddress()
     {
-        EditableAddressText = AddressText;
+        EditableAddressText = GetEditableAddressText();
         AddressError = null;
         IsEditingAddress = true;
+    }
+
+    private string GetEditableAddressText()
+    {
+        if (CurrentFrame is not { } frame)
+        {
+            return RootLabel;
+        }
+
+        var path = frame.PathFromRoot;
+        var auxIndex = -1;
+        for (var i = 0; i < path.Count; i++)
+        {
+            if (path[i].Kind == PropertyPathSegmentKind.Auxiliary)
+            {
+                auxIndex = i;
+                break;
+            }
+        }
+
+        if (auxIndex < 0)
+        {
+            return AddressText;
+        }
+
+        return auxIndex == 0
+            ? RootLabel
+            : PropertyPathResolver.FormatPath(path.Take(auxIndex).ToList());
     }
 
     public void CommitAddressEdit()
@@ -494,6 +567,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
         NavigationFrames.Clear();
         Breadcrumbs.Clear();
+        _backStack.Clear();
+        _forwardStack.Clear();
     }
 
     private void PushBackSnapshot()
@@ -522,7 +597,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
     private bool TryRestoreHistoryEntry(NavigationHistoryEntry entry, out string? error)
     {
-        if (!string.IsNullOrEmpty(entry.AddressPath) && TryApplyPath(entry.AddressPath, out error))
+        var hasAuxiliary = entry.Frames.Any(static f => f.Segment.Kind == PropertyPathSegmentKind.Auxiliary);
+        if (!hasAuxiliary && !string.IsNullOrEmpty(entry.AddressPath) && TryApplyPath(entry.AddressPath, out error))
         {
             return true;
         }
@@ -580,7 +656,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         var sharedCount = 0;
         var maxShared = Math.Min(NavigationFrames.Count, chain.Count);
         while (sharedCount < maxShared &&
-               ReferenceEquals(NavigationFrames[sharedCount].Target, chain[sharedCount].Target))
+               ReferenceEquals(NavigationFrames[sharedCount].Target, chain[sharedCount].Target) &&
+               NavigationFrames[sharedCount].Segment == chain[sharedCount].Segment)
         {
             sharedCount++;
         }
@@ -652,14 +729,21 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         {
             var frame = NavigationFrames[i];
             var frameIndex = i;
+            var isAuxiliary = frame.Segment.Kind == PropertyPathSegmentKind.Auxiliary;
+            var separatorText = isAuxiliary ? "\u2192" : "\u203A";
             Breadcrumbs.Add(new AddressBreadcrumbSegment(
                 frame.Title,
                 i > 0,
+                separatorText,
                 i == NavigationFrames.Count - 1,
+                isAuxiliary,
                 new RelayCommand(() => NavigateToFrame(frameIndex))));
 
-            // Highlight which row in pane i leads into pane i + 1 (purely visual cue).
-            var nextToken = i + 1 < NavigationFrames.Count ? NavigationFrames[i + 1].Segment.PathToken : null;
+            // Highlight which row in pane i leads into pane i + 1 (purely visual cue; skip auxiliary jumps).
+            var nextToken = i + 1 < NavigationFrames.Count &&
+                            NavigationFrames[i + 1].Segment.Kind != PropertyPathSegmentKind.Auxiliary
+                ? NavigationFrames[i + 1].Segment.PathToken
+                : null;
             frame.UpdateActiveDrillInHighlight(nextToken);
         }
     }
@@ -667,7 +751,9 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     internal sealed record AddressBreadcrumbSegment(
         string Label,
         bool ShowSeparator,
+        string SeparatorText,
         bool IsCurrent,
+        bool IsAuxiliary,
         ICommand SelectCommand);
 
     private sealed record NavigationHistoryFrame(

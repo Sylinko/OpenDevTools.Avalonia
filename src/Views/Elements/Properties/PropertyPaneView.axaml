@@ -169,6 +169,14 @@
                   Header="Only modified in session"
                   IsChecked="{Binding ShowOnlyModified, Mode=TwoWay}"
                   StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Only expressions"
+                  IsChecked="{Binding ShowOnlyExpressions, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
+                <MenuItem
+                  Header="Only binding errors"
+                  IsChecked="{Binding ShowOnlyBindingErrors, Mode=TwoWay}"
+                  StaysOpenOnClick="True" ToggleType="CheckBox"/>
                 <Separator/>
                 <MenuItem
                   Command="{Binding ResetFilterOptionsCommand}"
@@ -439,6 +447,15 @@
                       </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem
+                      Command="{Binding InspectValueSourceCommand}"
+                      Header="Value source..."
+                      IsVisible="{Binding CanInspectValueSource}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Layers" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
                       Command="{Binding TogglePinCommand}"
                       Header="{Binding PinToolTip}"
                       IsVisible="{Binding CanPin}">
@@ -455,6 +472,33 @@
                       <MenuItem.Icon>
                         <controls:DevIcon
                           Kind="Undo" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
+                      Command="{Binding UpdateBindingTargetCommand}"
+                      Header="Update target"
+                      IsVisible="{Binding CanUpdateBindingTarget}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Refresh" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
+                      Command="{Binding UpdateBindingSourceCommand}"
+                      Header="Update source"
+                      IsVisible="{Binding CanUpdateBindingSource}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="ArrowUp" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
+                      Command="{Binding DetachBindingCommand}"
+                      Header="Detach binding"
+                      IsVisible="{Binding CanDetachBinding}">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Unlink" Size="13"/>
                       </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem
@@ -486,6 +530,15 @@
                     <MenuItem
                       Command="{Binding CopyPathCommand}"
                       Header="Copy path">
+                      <MenuItem.Icon>
+                        <controls:DevIcon
+                          Kind="Copy" Size="13"/>
+                      </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem
+                      Command="{Binding CopyExpressionCommand}"
+                      Header="Copy expression"
+                      IsVisible="{Binding HasExpressionText}">
                       <MenuItem.Icon>
                         <controls:DevIcon
                           Kind="Copy" Size="13"/>
@@ -561,12 +614,33 @@
                           HorizontalAlignment="Center" VerticalAlignment="Center"
                           Kind="GripVertical" Size="12"/>
                       </Border>
-                      <TextBlock
-                        Classes="muted" DockPanel.Dock="Right"
-                        Margin="4,0,0,0" VerticalAlignment="Center"
-                        FontSize="9.5"
-                        IsVisible="{Binding HasPriorityBadge}"
-                        Text="{Binding PriorityText}"/>
+                      <Button
+                        Classes="dev-source-chip" DockPanel.Dock="Right"
+                        Margin="4,0,0,0"
+                        Classes.expr-binding="{Binding IsBindingChip}"
+                        Classes.expr-compiled="{Binding IsCompiledBindingChip}"
+                        Classes.expr-error="{Binding IsErrorChip}"
+                        Classes.expr-inherit="{Binding IsInheritedChip}"
+                        Classes.expr-observable="{Binding IsObservableChip}"
+                        Classes.expr-override="{Binding IsOverrideChip}"
+                        Classes.expr-resource="{Binding IsResourceChip}"
+                        Classes.expr-template="{Binding IsTemplateBindingChip}"
+                        Classes.interactive="{Binding CanInspectValueSource}"
+                        Click="OnSourceChipClick"
+                        IsVisible="{Binding HasSourceBadge}"
+                        PointerEntered="OnSourceChipPointerEntered">
+                        <StackPanel
+                          Orientation="Horizontal" Spacing="2">
+                          <controls:DevIcon
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding HasSourceChipIcon}"
+                            Kind="{Binding SourceChipIconKind}"
+                            Size="10"/>
+                          <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{Binding SourceBadgeText}"/>
+                        </StackPanel>
+                      </Button>
                       <TextBlock
                         Classes="dev-prop-name" VerticalAlignment="Center"
                         controls:ToolTipAssist.ShowWhenTrimmed="True"

@@ -70,9 +70,10 @@
                           Classes="muted" Margin="2,0"
                           VerticalAlignment="Center" FontSize="11"
                           IsVisible="{Binding ShowSeparator}"
-                          Text="›"/>
+                          Text="{Binding SeparatorText}"/>
                         <Button
                           Classes="dev-crumb"
+                          Classes.auxiliary="{Binding IsAuxiliary}"
                           Classes.current="{Binding IsCurrent}"
                           Command="{Binding SelectCommand}"
                           Content="{Binding Label}"/>
