@@ -31,6 +31,7 @@
   <ItemGroup>
     <IgnoresAccessChecksTo Include="Avalonia.Base"/>
     <IgnoresAccessChecksTo Include="Avalonia.Controls"/>
+    <IgnoresAccessChecksTo Include="Avalonia.Markup.Xaml"/>
   </ItemGroup>
 
 </Project>

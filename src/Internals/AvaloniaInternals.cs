@@ -13,7 +13,7 @@ namespace OpenDevTools.Avalonia.Internals;
 /// Single isolation boundary for all Avalonia internal APIs and 12.x compatibility helpers.
 /// All IgnoresAccessChecksTo-dependent calls must live in this class.
 /// </summary>
-internal static class AvaloniaInternals
+internal static partial class AvaloniaInternals
 {
     private const int DevToolsWalkFastPathLimit = 16;
 
@@ -27,6 +27,8 @@ internal static class AvaloniaInternals
     [ThreadStatic]
     private static int s_devToolsLogSuppressionDepth;
 
+    // Cannot use [UnsafeAccessor]: field type is Dictionary<RoutedEvent, List<Interactive.EventSubscription>>,
+    // and Interactive.EventSubscription is a private nested type that cannot be referenced directly.
     private static readonly FieldInfo? InteractiveEventHandlersField =
         typeof(Interactive).GetField("_eventHandlers", BindingFlags.Instance | BindingFlags.NonPublic);
 
