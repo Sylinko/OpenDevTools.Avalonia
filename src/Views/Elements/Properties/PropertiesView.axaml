@@ -14,7 +14,7 @@
       <Panel IsVisible="{Binding IsDrillInMode}">
         <views:PropertyPaneView
           x:Name="DrillInPane"
-          DataContext="{Binding CurrentFrame}"/>
+          ViewModel="{Binding CurrentFrame}"/>
       </Panel>
 
       <!--  Columns Mode: Side-by-Side Miller Columns  -->
@@ -35,7 +35,7 @@
                 Width="318"
                 BorderBrush="{DynamicResource DevBorderBrush}"
                 BorderThickness="0,0,1,0">
-                <views:PropertyPaneView/>
+                <views:PropertyPaneView ViewModel="{Binding}"/>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

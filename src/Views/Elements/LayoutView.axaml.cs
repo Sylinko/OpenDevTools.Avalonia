@@ -3,10 +3,8 @@ using OpenDevTools.Avalonia.Inspection.Styles;
 
 namespace OpenDevTools.Avalonia.Views.Elements;
 
-internal partial class LayoutView : UserControl
+internal partial class LayoutView : DevUserControl<ElementLayoutViewModel>
 {
-    private ElementLayoutViewModel? _activeViewModel;
-
     public LayoutView()
     {
         InitializeComponent();
@@ -14,17 +12,15 @@ internal partial class LayoutView : UserControl
         AddHandler(LostFocusEvent, OnLayoutFocusChanged, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
-    protected override void OnDataContextChanged(EventArgs e)
+    protected override void OnViewModelDetached(ElementLayoutViewModel viewModel)
     {
-        _activeViewModel?.SetEditing(false);
-        base.OnDataContextChanged(e);
-        _activeViewModel = DataContext as ElementLayoutViewModel;
+        viewModel.SetEditing(false);
     }
 
     protected override void OnUnloaded(RoutedEventArgs e)
     {
         base.OnUnloaded(e);
-        _activeViewModel?.SetEditing(false);
+        ViewModel?.SetEditing(false);
     }
 
     private void OnLayoutFocusChanged(object? sender, FocusChangedEventArgs e)
@@ -54,6 +50,6 @@ internal partial class LayoutView : UserControl
             }
         }
 
-        _activeViewModel?.SetEditing(sawThicknessEditor && isInsideThisView);
+        ViewModel?.SetEditing(sawThicknessEditor && isInsideThisView);
     }
 }

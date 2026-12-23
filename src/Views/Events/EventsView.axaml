@@ -702,7 +702,7 @@
 
       <events:EventWaterfallView
         Grid.Column="2"
-        DataContext="{Binding Waterfall}"/>
+        ViewModel="{Binding Waterfall}"/>
     </Grid>
   </Grid>
 </UserControl>

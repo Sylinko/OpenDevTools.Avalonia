@@ -267,19 +267,19 @@
 
         <Panel IsVisible="{Binding HasSelection}">
           <Panel IsVisible="{Binding IsStylesTab}">
-            <elements:StylesView DataContext="{Binding CurrentStyles}"/>
+            <elements:StylesView ViewModel="{Binding CurrentStyles}"/>
           </Panel>
 
           <Panel IsVisible="{Binding IsPropertiesTab}">
-            <properties:PropertiesView DataContext="{Binding CurrentProperties}"/>
+            <properties:PropertiesView ViewModel="{Binding CurrentProperties}"/>
           </Panel>
 
           <Panel IsVisible="{Binding IsLayoutTab}">
-            <elements:LayoutView DataContext="{Binding CurrentLayout}"/>
+            <elements:LayoutView ViewModel="{Binding CurrentLayout}"/>
           </Panel>
 
           <Panel IsVisible="{Binding IsEventsTab}">
-            <elements:ElementEventsView DataContext="{Binding CurrentEvents}"/>
+            <elements:ElementEventsView ViewModel="{Binding CurrentEvents}"/>
           </Panel>
         </Panel>
       </Panel>

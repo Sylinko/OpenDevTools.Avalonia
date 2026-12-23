@@ -30,7 +30,7 @@
       Spacing="6">
       <controls:DevColorPicker
         Width="NaN" HorizontalAlignment="Stretch"
-        DataContext="{Binding SolidColorPicker}"/>
+        ViewModel="{Binding SolidColorPicker}"/>
       <Grid
         ColumnDefinitions="60,*,48" ColumnSpacing="6">
         <TextBlock

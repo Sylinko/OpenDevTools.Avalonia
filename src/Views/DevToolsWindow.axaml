@@ -183,19 +183,19 @@
     <!--  Row 2: Full-Bleed Workbench Content  -->
     <Panel Grid.Row="2">
       <Panel IsVisible="{Binding IsElementsView}">
-        <elements:ElementsView DataContext="{Binding Elements}"/>
+        <elements:ElementsView ViewModel="{Binding Elements}"/>
       </Panel>
 
       <Panel IsVisible="{Binding IsChangesView}">
-        <changes:ChangesView DataContext="{Binding Changes}"/>
+        <changes:ChangesView ViewModel="{Binding Changes}"/>
       </Panel>
 
       <Panel IsVisible="{Binding IsEventsView}">
-        <events:EventsView DataContext="{Binding Events}"/>
+        <events:EventsView ViewModel="{Binding Events}"/>
       </Panel>
 
       <Panel IsVisible="{Binding IsConsoleView}">
-        <console:ConsoleView DataContext="{Binding Console}"/>
+        <console:ConsoleView ViewModel="{Binding Console}"/>
       </Panel>
 
       <ScrollViewer
@@ -227,7 +227,7 @@
       </ScrollViewer>
 
       <Panel IsVisible="{Binding IsSettingsView}">
-        <settings:SettingsView DataContext="{Binding Settings}"/>
+        <settings:SettingsView ViewModel="{Binding Settings}"/>
       </Panel>
     </Panel>
 

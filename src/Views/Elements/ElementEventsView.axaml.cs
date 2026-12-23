@@ -1,6 +1,6 @@
 namespace OpenDevTools.Avalonia.Views.Elements;
 
-internal partial class ElementEventsView : UserControl
+internal partial class ElementEventsView : DevUserControl<ElementEventsViewModel>
 {
     public ElementEventsView()
     {

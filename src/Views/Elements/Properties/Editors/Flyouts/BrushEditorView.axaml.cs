@@ -85,7 +85,7 @@ internal partial class BrushEditorView : DevUserControl<BrushEditorViewModel>
         var flyout = new Flyout
         {
             Placement = PlacementMode.BottomEdgeAlignedLeft,
-            Content = new DevColorPicker { DataContext = pickerVm },
+            Content = new DevColorPicker { ViewModel = pickerVm },
         };
         flyout.ShowAt(btn);
     }

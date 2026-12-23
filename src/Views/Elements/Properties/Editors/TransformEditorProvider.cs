@@ -47,7 +47,7 @@ internal sealed class TransformEditorProvider : IPropertyEditorProvider
     {
         return new TransformEditorView
         {
-            DataContext = new TransformEditorViewModel(context),
+            ViewModel = new TransformEditorViewModel(context),
         };
     }
 }

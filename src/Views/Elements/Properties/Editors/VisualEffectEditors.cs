@@ -60,7 +60,7 @@ internal sealed class BoxShadowsEditorProvider : IPropertyEditorProvider
     {
         return new BoxShadowsEditorView
         {
-            DataContext = new BoxShadowsEditorViewModel(context),
+            ViewModel = new BoxShadowsEditorViewModel(context),
         };
     }
 }
@@ -108,7 +108,7 @@ internal sealed class EffectEditorProvider : IPropertyEditorProvider
     {
         return new EffectEditorView
         {
-            DataContext = new EffectEditorViewModel(context),
+            ViewModel = new EffectEditorViewModel(context),
         };
     }
 }
@@ -225,7 +225,7 @@ internal sealed class GeometryEditorProvider : IPropertyEditorProvider
     {
         return new GeometryEditorView
         {
-            DataContext = new GeometryEditorViewModel(context),
+            ViewModel = new GeometryEditorViewModel(context),
         };
     }
 }

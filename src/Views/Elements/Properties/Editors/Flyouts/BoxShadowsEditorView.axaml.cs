@@ -21,7 +21,7 @@ internal partial class BoxShadowsEditorView : DevUserControl<BoxShadowsEditorVie
         var flyout = new Flyout
         {
             Placement = PlacementMode.BottomEdgeAlignedLeft,
-            Content = new DevColorPicker { DataContext = pickerVm },
+            Content = new DevColorPicker { ViewModel = pickerVm },
         };
         flyout.ShowAt(btn);
     }

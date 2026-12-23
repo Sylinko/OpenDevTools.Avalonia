@@ -6,13 +6,6 @@ namespace OpenDevTools.Avalonia.Views.Elements.Properties;
 
 internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 {
-    public static readonly DirectProperty<PropertyPaneView, PropertyPaneViewModel?> ViewModelProperty =
-        AvaloniaProperty.RegisterDirect<PropertyPaneView, PropertyPaneViewModel?>(
-            nameof(ViewModel),
-            o => o.ViewModel);
-
-    protected override DirectPropertyBase<PropertyPaneViewModel?> ViewModelPropertyCore => ViewModelProperty;
-
     private const double StickyHeaderHeight = 24.0;
     private const double RowHorizontalMarginAndGap = 14.0;
     private const double RowMinActionsWidth = 88.0;

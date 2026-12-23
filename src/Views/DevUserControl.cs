@@ -2,21 +2,43 @@ namespace OpenDevTools.Avalonia.Views;
 
 /// <summary>
 /// Base class for DevTools views that need lifecycle-safe subscriptions to a strongly typed ViewModel.
-/// Subscriptions are active only while attached to the visual tree and matching the current DataContext.
+/// Subscriptions are active only while attached to the visual tree and matching the current ViewModel.
 /// </summary>
 internal abstract class DevUserControl<TViewModel> : UserControl where TViewModel : class
 {
-    public TViewModel? ViewModel => DataContext as TViewModel;
+    // Intentionally per closed TViewModel so each concrete non-generic subclass inherits a strongly typed
+    // ViewModelProperty; XAML only references the non-generic subclasses, never DevUserControl<TViewModel>.
+    // ReSharper disable once StaticMemberInGenericType
+#pragma warning disable AVP1002
+    public static readonly DirectProperty<DevUserControl<TViewModel>, TViewModel?> ViewModelProperty =
+        AvaloniaProperty.RegisterDirect<DevUserControl<TViewModel>, TViewModel?>(
+            nameof(ViewModel),
+            static o => o.ViewModel,
+            static (o, v) => o.ViewModel = v);
+#pragma warning restore AVP1002
 
-    protected virtual DirectPropertyBase<TViewModel?>? ViewModelPropertyCore => null;
-
+    private bool _hasExplicitViewModel;
+    private TViewModel? _explicitViewModel;
+    private TViewModel? _effectiveViewModel;
     private TViewModel? _subscribedViewModel;
     private CompositeDisposable? _viewModelSubscriptions;
+    private StyledElement? _boundContentRoot;
+
+    public TViewModel? ViewModel
+    {
+        get => _effectiveViewModel;
+        set
+        {
+            _hasExplicitViewModel = true;
+            _explicitViewModel = value;
+            UpdateEffectiveViewModel();
+        }
+    }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        AttachViewModel(ViewModel);
+        AttachViewModel(_effectiveViewModel);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -29,9 +51,13 @@ internal abstract class DevUserControl<TViewModel> : UserControl where TViewMode
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == DataContextProperty)
+        if (change.Property == ContentProperty)
         {
-            OnDataContextChangedCore(change);
+            SyncContentDataContext();
+        }
+        else if (change.Property == DataContextProperty && !_hasExplicitViewModel)
+        {
+            UpdateEffectiveViewModel();
         }
     }
 
@@ -43,20 +69,48 @@ internal abstract class DevUserControl<TViewModel> : UserControl where TViewMode
     {
     }
 
-    private void OnDataContextChangedCore(AvaloniaPropertyChangedEventArgs e)
+    private void UpdateEffectiveViewModel()
     {
+        var next = _hasExplicitViewModel ? _explicitViewModel : DataContext as TViewModel;
+        if (ReferenceEquals(_effectiveViewModel, next))
+        {
+            SyncContentDataContext();
+            return;
+        }
+
+        var previous = _effectiveViewModel;
+        _effectiveViewModel = next;
+        SyncContentDataContext();
+        RaisePropertyChanged(ViewModelProperty, previous, next);
+
         if (this.IsAttachedToVisualTree())
         {
-            AttachViewModel(ViewModel);
+            AttachViewModel(_effectiveViewModel);
         }
         else
         {
             DetachViewModel();
         }
+    }
 
-        if (ViewModelPropertyCore is { } viewModelProperty)
+    private void SyncContentDataContext()
+    {
+        var contentRoot = Content as StyledElement;
+        if (_boundContentRoot is not null && !ReferenceEquals(_boundContentRoot, contentRoot))
         {
-            RaisePropertyChanged(viewModelProperty, oldValue: e.OldValue as TViewModel, newValue: e.NewValue as TViewModel);
+            _boundContentRoot.ClearValue(DataContextProperty);
+            _boundContentRoot = null;
+        }
+
+        if (contentRoot is null)
+        {
+            return;
+        }
+
+        _boundContentRoot = contentRoot;
+        if (!contentRoot.IsSet(DataContextProperty) || !ReferenceEquals(contentRoot.DataContext, _effectiveViewModel))
+        {
+            contentRoot.DataContext = _effectiveViewModel;
         }
     }
 

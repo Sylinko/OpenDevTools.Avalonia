@@ -2,7 +2,7 @@ using Avalonia.Controls.Primitives;
 
 namespace OpenDevTools.Avalonia.Views.Changes;
 
-internal partial class ChangesView : UserControl
+internal partial class ChangesView : DevUserControl<ChangesViewModel>
 {
     public ChangesView()
     {

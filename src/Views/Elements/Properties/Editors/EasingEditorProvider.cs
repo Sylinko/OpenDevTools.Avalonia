@@ -191,7 +191,7 @@ internal sealed class EasingEditorProvider : IPropertyEditorProvider
     {
         return new EasingEditorView
         {
-            DataContext = new EasingEditorViewModel(context),
+            ViewModel = new EasingEditorViewModel(context),
         };
     }
 

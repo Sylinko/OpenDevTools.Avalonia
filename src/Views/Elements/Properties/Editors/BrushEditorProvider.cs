@@ -86,12 +86,12 @@ internal sealed class BrushEditorProvider : IPropertyEditorProvider
                 session.Commit(null);
                 pickerVm.HasExternalChanges = session.HasEdited;
             };
-            return new DevColorPicker { DataContext = pickerVm };
+            return new DevColorPicker { ViewModel = pickerVm };
         }
 
         return new BrushEditorView
         {
-            DataContext = new BrushEditorViewModel(context),
+            ViewModel = new BrushEditorViewModel(context),
         };
     }
 
