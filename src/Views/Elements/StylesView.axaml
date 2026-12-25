@@ -174,7 +174,7 @@
           </DockPanel>
 
           <controls:FilterTextBox
-            KeyDown="OnSetterFilterKeyDown" PlaceholderText="Filter setters..."
+            x:Name="SetterFilterBox" PlaceholderText="Filter setters..."
             Text="{Binding Filter.FilterText, Mode=TwoWay}"
             UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
             UseRegexFilter="{Binding Filter.UseRegex}"
@@ -236,30 +236,42 @@
                                   Header="Inspect in Properties"/>
                               </ContextMenu>
                             </Panel.ContextMenu>
-                            <StackPanel
-                              Orientation="Horizontal" Spacing="4">
+                            <DockPanel LastChildFill="True">
                               <Button
-                                Classes="dev-link"
+                                Classes="dev-link" DockPanel.Dock="Left"
                                 Command="{Binding NavigateToPropertyCommand}"
                                 Content="{Binding Name}"/>
                               <TextBlock
-                                Classes="muted" Text=":"/>
+                                Classes="muted" DockPanel.Dock="Left"
+                                Margin="2,0,6,0" VerticalAlignment="Center"
+                                Text=":"/>
+                              <Border
+                                Classes="dev-source-badge" DockPanel.Dock="Left"
+                                Margin="0,0,6,0" VerticalAlignment="Center"
+                                Classes.expr-binding="{Binding IsReflectionBinding}"
+                                Classes.expr-compiled="{Binding IsCompiledBinding}"
+                                Classes.expr-template="{Binding IsTemplateBinding}"
+                                ToolTip.Tip="{Binding KindTooltip}">
+                                <StackPanel
+                                  Orientation="Horizontal" Spacing="2">
+                                  <controls:DevIcon
+                                    VerticalAlignment="Center"
+                                    Kind="{Binding BadgeIconKind}"
+                                    Size="9.5"/>
+                                  <TextBlock
+                                    VerticalAlignment="Center" FontSize="9.5"
+                                    FontWeight="SemiBold"
+                                    Text="{Binding BadgeText}"/>
+                                </StackPanel>
+                              </Border>
                               <TextBlock
-                                Classes="muted" Text="{}{"/>
-                              <Rectangle
-                                Width="8" Height="8"
-                                VerticalAlignment="Center"
-                                Fill="{Binding IndicatorBrush}"
-                                ToolTip.Tip="{Binding KindTooltip}"/>
-                              <TextBlock
-                                MaxWidth="340" controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                Classes="mono" VerticalAlignment="Center"
+                                controls:ToolTipAssist.ShowWhenTrimmed="True"
                                 Classes.inactive="{Binding !IsActive}"
                                 MaxLines="1"
                                 Text="{Binding Path}"
                                 TextTrimming="CharacterEllipsis"/>
-                              <TextBlock
-                                Classes="muted" Text="}"/>
-                            </StackPanel>
+                            </DockPanel>
                           </Panel>
                         </DataTemplate>
 
@@ -288,23 +300,47 @@
                                   Header="Inspect in Properties"/>
                               </ContextMenu>
                             </Panel.ContextMenu>
-                            <StackPanel
-                              Orientation="Horizontal" Spacing="4">
+                            <DockPanel LastChildFill="True">
                               <Button
-                                Classes="dev-link"
+                                Classes="dev-link" DockPanel.Dock="Left"
                                 Command="{Binding NavigateToPropertyCommand}"
                                 Content="{Binding Name}"/>
                               <TextBlock
-                                Classes="muted" Text=":"/>
-                              <TextBlock
-                                MaxWidth="340" controls:ToolTipAssist.ShowWhenTrimmed="True"
-                                Classes.inactive="{Binding !IsActive}"
-                                MaxLines="1"
-                                Text="{Binding DisplayValueText}"
-                                TextTrimming="CharacterEllipsis"/>
+                                Classes="muted" DockPanel.Dock="Left"
+                                Margin="2,0,6,0" VerticalAlignment="Center"
+                                Text=":"/>
+                              <Border
+                                Classes="dev-source-badge" DockPanel.Dock="Left"
+                                Margin="0,0,6,0" VerticalAlignment="Center"
+                                Classes.expr-resource="{Binding IsDynamicResource}"
+                                ToolTip.Tip="{Binding KindTooltip}">
+                                <StackPanel
+                                  Orientation="Horizontal" Spacing="2">
+                                  <controls:DevIcon
+                                    VerticalAlignment="Center"
+                                    Kind="{Binding BadgeIconKind}"
+                                    Size="9.5"/>
+                                  <TextBlock
+                                    VerticalAlignment="Center" FontSize="9.5"
+                                    FontWeight="SemiBold"
+                                    Text="{Binding BadgeText}"/>
+                                </StackPanel>
+                              </Border>
                               <Button
-                                Classes="dev-icon-btn" Width="20"
-                                Height="18"
+                                Classes="dev-link" DockPanel.Dock="Left"
+                                Margin="0,0,6,0"
+                                Command="{Binding RevealResourceCommand}"
+                                IsEnabled="{Binding CanRevealResource}"
+                                ToolTip.Tip="Reveal in Resources">
+                                <TextBlock
+                                  Classes.inactive="{Binding !IsActive}"
+                                  FontStyle="Italic"
+                                  Text="{Binding ResourceKeyText}"/>
+                              </Button>
+                              <Button
+                                Classes="dev-icon-btn" DockPanel.Dock="Right"
+                                Width="20" Height="18"
+                                Margin="4,0,0,0"
                                 IsVisible="{Binding IsLongValue}"
                                 ToolTip.Tip="View full value">
                                 <controls:DevIcon
@@ -332,25 +368,13 @@
                                 </Button.Flyout>
                               </Button>
                               <TextBlock
-                                Classes="muted" Text="("/>
-                              <Ellipse
-                                Width="8" Height="8"
-                                VerticalAlignment="Center"
-                                Fill="{Binding IndicatorBrush}"
-                                ToolTip.Tip="{Binding KindTooltip}"/>
-                              <Button
-                                Classes="dev-link"
-                                Command="{Binding RevealResourceCommand}"
-                                IsEnabled="{Binding CanRevealResource}"
-                                ToolTip.Tip="Reveal in Resources">
-                                <TextBlock
-                                  Classes.inactive="{Binding !IsActive}"
-                                  FontStyle="Italic"
-                                  Text="{Binding ResourceKeyText}"/>
-                              </Button>
-                              <TextBlock
-                                Classes="muted" Text=")"/>
-                            </StackPanel>
+                                Classes="muted mono" VerticalAlignment="Center"
+                                controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                Classes.inactive="{Binding !IsActive}"
+                                MaxLines="1"
+                                Text="{Binding DisplayValueText}"
+                                TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
                           </Panel>
                         </DataTemplate>
 
@@ -372,23 +396,19 @@
                                   Header="Inspect in Properties"/>
                               </ContextMenu>
                             </Panel.ContextMenu>
-                            <StackPanel
-                              Orientation="Horizontal" Spacing="4">
+                            <DockPanel LastChildFill="True">
                               <Button
-                                Classes="dev-link"
+                                Classes="dev-link" DockPanel.Dock="Left"
                                 Command="{Binding NavigateToPropertyCommand}"
                                 Content="{Binding Name}"/>
                               <TextBlock
-                                Classes="muted" Text=":"/>
-                              <TextBlock
-                                MaxWidth="340" controls:ToolTipAssist.ShowWhenTrimmed="True"
-                                Classes.inactive="{Binding !IsActive}"
-                                MaxLines="1"
-                                Text="{Binding DisplayValueText}"
-                                TextTrimming="CharacterEllipsis"/>
+                                Classes="muted" DockPanel.Dock="Left"
+                                Margin="2,0,6,0" VerticalAlignment="Center"
+                                Text=":"/>
                               <Button
-                                Classes="dev-icon-btn" Width="20"
-                                Height="18"
+                                Classes="dev-icon-btn" DockPanel.Dock="Right"
+                                Width="20" Height="18"
+                                Margin="4,0,0,0"
                                 IsVisible="{Binding IsLongValue}"
                                 ToolTip.Tip="View full value">
                                 <controls:DevIcon
@@ -415,7 +435,14 @@
                                   </Flyout>
                                 </Button.Flyout>
                               </Button>
-                            </StackPanel>
+                              <TextBlock
+                                Classes="mono" VerticalAlignment="Center"
+                                controls:ToolTipAssist.ShowWhenTrimmed="True"
+                                Classes.inactive="{Binding !IsActive}"
+                                MaxLines="1"
+                                Text="{Binding DisplayValueText}"
+                                TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
                           </Panel>
                         </DataTemplate>
                       </ItemsControl.DataTemplates>

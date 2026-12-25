@@ -4,7 +4,14 @@
   xmlns:resources="using:OpenDevTools.Avalonia.Inspection.Resources" x:Name="Self"
   x:DataType="resources:ElementResourcesViewModel">
 
-  <Grid RowDefinitions="Auto,Auto,*,Auto">
+  <Grid x:Name="RootGrid">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*" MinHeight="120"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto" MaxHeight="340"/>
+    </Grid.RowDefinitions>
     <!--  Compact Scope + Filter Bar  -->
     <Border
       Grid.Row="0" Padding="6,4"
@@ -65,7 +72,8 @@
         <Grid
           ColumnDefinitions="*,Auto" ColumnSpacing="4">
           <controls:FilterTextBox
-            Grid.Column="0" PlaceholderText="Filter resources (key, value, type, owner)..."
+            x:Name="ResourceFilterBox" Grid.Column="0"
+            PlaceholderText="Filter resources (key, value, type, owner)..."
             Text="{Binding Filter.FilterText, Mode=TwoWay}"
             UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
             UseRegexFilter="{Binding Filter.UseRegex}"
@@ -197,6 +205,7 @@
                       controls:ToolTipAssist.ShowWhenTrimmed="True"
                       Classes.shadowed="{Binding IsShadowed}"
                       FontSize="11" FontWeight="Medium"
+                      MaxLines="1"
                       Text="{Binding KeyDisplayText}"
                       TextTrimming="CharacterEllipsis"/>
                   </DockPanel>
@@ -214,7 +223,7 @@
                   <TextBlock
                     Classes="muted mono" VerticalAlignment="Center"
                     controls:ToolTipAssist.ShowWhenTrimmed="True"
-                    FontSize="11"
+                    FontSize="11" MaxLines="1"
                     Text="{Binding ValueSummary}"
                     TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
@@ -266,14 +275,24 @@
         TextAlignment="Center" TextWrapping="Wrap"/>
     </Panel>
 
-    <!--  Compact Bottom Detail Strip  -->
+    <!--  Resizable Scrollable Detail Strip  -->
+    <GridSplitter
+      x:Name="DetailSplitter" Classes="dev-splitter"
+      Grid.Row="3"
+      DragCompleted="OnDetailSplitterDragCompleted"
+      IsVisible="{Binding HasSelectedResource}"
+      ResizeDirection="Rows"/>
+
     <Border
-      Grid.Row="3" Padding="8,6"
+      Grid.Row="4" Padding="8,6"
       Background="{DynamicResource DevHeaderBrush}"
       BorderBrush="{DynamicResource DevBorderBrush}"
       BorderThickness="0,1,0,0"
       IsVisible="{Binding HasSelectedResource}">
-      <StackPanel Spacing="4">
+      <ScrollViewer
+        HorizontalScrollBarVisibility="Disabled"
+        VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="4">
         <Grid
           ColumnDefinitions="Auto,*" ColumnSpacing="10"
           RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="2">
@@ -412,6 +431,7 @@
             IsVisible="{Binding SelectedResource?.CanSelectOwner}"/>
         </WrapPanel>
       </StackPanel>
+      </ScrollViewer>
     </Border>
   </Grid>
 </UserControl>

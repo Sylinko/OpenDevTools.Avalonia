@@ -1,6 +1,7 @@
 <Styles
   xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:common="using:OpenDevTools.Avalonia.Common" xmlns:controls="using:OpenDevTools.Avalonia.Controls">
+  xmlns:common="using:OpenDevTools.Avalonia.Common" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
+  xmlns:propViews="using:OpenDevTools.Avalonia.Views.Elements.Properties">
   <Styles.Resources>
     <ResourceDictionary>
       <ResourceDictionary.ThemeDictionaries>
@@ -100,6 +101,8 @@
             x:Key="DevConsoleFindMatchBg" Color="#28F59E0B"/>
           <SolidColorBrush
             x:Key="DevConsoleFindCurrentBg" Color="#55F59E0B"/>
+          <SolidColorBrush
+            x:Key="DevBoxModelBorderBrush" Color="#FF8C959F"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush
@@ -197,6 +200,8 @@
             x:Key="DevConsoleFindMatchBg" Color="#28F59E0B"/>
           <SolidColorBrush
             x:Key="DevConsoleFindCurrentBg" Color="#55F59E0B"/>
+          <SolidColorBrush
+            x:Key="DevBoxModelBorderBrush" Color="#FF52565E"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
@@ -222,6 +227,14 @@
     <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
     <Setter Property="BorderThickness" Value="0,0,0,1"/>
+  </Style>
+
+  <Style Selector="Border.dev-toolbar-header">
+    <Setter Property="Height" Value="32"/>
+  </Style>
+
+  <Style Selector="propViews|PropertyValueRowPanel">
+    <Setter Property="MinActionsWidth" Value="46"/>
   </Style>
 
   <Style Selector="Border.dev-breadcrumb-bar">
@@ -865,6 +878,44 @@
   <Style Selector="Window.comfortable Border.dev-section">
     <Setter Property="Padding" Value="12,10"/>
   </Style>
+  <Style Selector="Window.comfortable Border.dev-topbar">
+    <Setter Property="Height" Value="32"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-pane-header">
+    <Setter Property="Height" Value="30"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-toolbar-header">
+    <Setter Property="Height" Value="36"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-list-row">
+    <Setter Property="MinHeight" Value="26"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-small-btn, Window.comfortable ToggleButton.dev-small-btn">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Padding" Value="10,0"/>
+  </Style>
+  <Style Selector="Window.comfortable TextBox.filter-text-box">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
+  <Style Selector="Window.comfortable controls|SegmentedControl">
+    <Setter Property="Height" Value="26"/>
+  </Style>
+  <Style Selector="Window.comfortable controls|SegmentedControlItem">
+    <Setter Property="MinHeight" Value="21"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Padding" Value="8,0"/>
+  </Style>
+  <Style Selector="Window.comfortable propViews|PropertyValueRowPanel">
+    <Setter Property="MinActionsWidth" Value="54"/>
+  </Style>
+  <Style Selector="Window.comfortable Border.dev-address-box">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+  </Style>
 
   <!--  Large Global Density Mode  -->
   <Style Selector="Window.large">
@@ -934,6 +985,44 @@
   </Style>
   <Style Selector="Window.large Border.dev-section">
     <Setter Property="Padding" Value="14,12"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-topbar">
+    <Setter Property="Height" Value="36"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-pane-header">
+    <Setter Property="Height" Value="34"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-toolbar-header">
+    <Setter Property="Height" Value="40"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-list-row">
+    <Setter Property="MinHeight" Value="30"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-small-btn, Window.large ToggleButton.dev-small-btn">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Padding" Value="12,0"/>
+  </Style>
+  <Style Selector="Window.large TextBox.filter-text-box">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
+  <Style Selector="Window.large controls|SegmentedControl">
+    <Setter Property="Height" Value="30"/>
+  </Style>
+  <Style Selector="Window.large controls|SegmentedControlItem">
+    <Setter Property="MinHeight" Value="25"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Padding" Value="10,0"/>
+  </Style>
+  <Style Selector="Window.large propViews|PropertyValueRowPanel">
+    <Setter Property="MinActionsWidth" Value="62"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-address-box">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
   </Style>
 
   <!--  FontFamilyPicker & ComboBox-Matched Controls  -->

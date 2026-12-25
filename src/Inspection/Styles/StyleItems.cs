@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Inspection.Styles;
@@ -149,11 +150,6 @@ internal class SetterItem : ObservableObject
 
 internal sealed class BindingSetterItem : SetterItem
 {
-    private static readonly IBrush ReflectionBrush = new SolidColorBrush(Color.FromRgb(91, 164, 252));
-    private static readonly IBrush CompiledBrush = new SolidColorBrush(Color.FromRgb(74, 222, 128));
-    private static readonly IBrush TemplateBrush = new SolidColorBrush(Color.FromRgb(251, 146, 60));
-    private static readonly IBrush OtherBrush = Brushes.Gray;
-
     public BindingSetterItem(
         AvaloniaProperty property,
         object? value,
@@ -165,27 +161,37 @@ internal sealed class BindingSetterItem : SetterItem
         {
             case Binding binding:
                 Path = binding.Path;
-                IndicatorBrush = ReflectionBrush;
+                BadgeText = "Bind";
+                BadgeIconKind = DevIconKind.Link;
+                IsReflectionBinding = true;
                 KindTooltip = "Reflection Binding";
                 break;
             case CompiledBindingExtension compiledExt:
                 Path = compiledExt.Path?.ToString() ?? "(compiled)";
-                IndicatorBrush = CompiledBrush;
+                BadgeText = "Compiled";
+                BadgeIconKind = DevIconKind.Link;
+                IsCompiledBinding = true;
                 KindTooltip = "Compiled Binding";
                 break;
             case CompiledBinding compiled:
                 Path = compiled.Path?.ToString() ?? "(compiled)";
-                IndicatorBrush = CompiledBrush;
+                BadgeText = "Compiled";
+                BadgeIconKind = DevIconKind.Link;
+                IsCompiledBinding = true;
                 KindTooltip = "Compiled Binding";
                 break;
             case TemplateBinding templateBinding:
                 Path = templateBinding.Property is { } prop ? $"{prop.OwnerType.Name}.{prop.Name}" : "Unassigned";
-                IndicatorBrush = TemplateBrush;
+                BadgeText = "Template";
+                BadgeIconKind = DevIconKind.Layers;
+                IsTemplateBinding = true;
                 KindTooltip = "Template Binding";
                 break;
             default:
                 Path = value?.ToString() ?? "(binding)";
-                IndicatorBrush = OtherBrush;
+                BadgeText = "Bind";
+                BadgeIconKind = DevIconKind.Link;
+                IsReflectionBinding = true;
                 KindTooltip = "Binding";
                 break;
         }
@@ -193,7 +199,15 @@ internal sealed class BindingSetterItem : SetterItem
 
     public string Path { get; }
 
-    public IBrush IndicatorBrush { get; }
+    public string BadgeText { get; }
+
+    public DevIconKind BadgeIconKind { get; }
+
+    public bool IsReflectionBinding { get; }
+
+    public bool IsCompiledBinding { get; }
+
+    public bool IsTemplateBinding { get; }
 
     public string KindTooltip { get; }
 
@@ -205,9 +219,6 @@ internal sealed class BindingSetterItem : SetterItem
 
 internal sealed class ResourceSetterItem : SetterItem
 {
-    private static readonly IBrush DynamicBrush = new SolidColorBrush(Color.FromRgb(251, 191, 36));
-    private static readonly IBrush StaticBrush = new SolidColorBrush(Color.FromRgb(192, 132, 252));
-
     public ResourceSetterItem(
         AvaloniaProperty property,
         object resourceKey,
@@ -220,7 +231,9 @@ internal sealed class ResourceSetterItem : SetterItem
     {
         ResourceKey = resourceKey;
         ResourceKeyText = resourceKey.ToString() ?? "(key)";
-        IndicatorBrush = isDynamic ? DynamicBrush : StaticBrush;
+        IsDynamicResource = isDynamic;
+        BadgeText = isDynamic ? "DynRes" : "StaticRes";
+        BadgeIconKind = DevIconKind.Diamond;
         KindTooltip = isDynamic ? "DynamicResource" : "StaticResource";
         CanRevealResource = revealResource is not null;
         CopyResourceKeyCommand = new RelayCommand(() => CopyText(ResourceKeyText));
@@ -233,7 +246,11 @@ internal sealed class ResourceSetterItem : SetterItem
 
     public string ResourceKeyText { get; }
 
-    public IBrush IndicatorBrush { get; }
+    public bool IsDynamicResource { get; }
+
+    public string BadgeText { get; }
+
+    public DevIconKind BadgeIconKind { get; }
 
     public string KindTooltip { get; }
 

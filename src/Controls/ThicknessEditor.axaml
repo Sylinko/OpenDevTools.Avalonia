@@ -2,18 +2,13 @@
   xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:controls="using:OpenDevTools.Avalonia.Controls" x:ClassModifier="internal">
 
-  <SolidColorBrush
-    x:Key="ThicknessHighlightBorderBrush" Color="#5BA4FC"/>
-  <SolidColorBrush
-    x:Key="ThicknessBoxBorderBrush" Color="#52565E"/>
-
   <ControlTheme
     x:Key="{x:Type controls:ThicknessEditor}"
     TargetType="controls:ThicknessEditor">
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="{StaticResource ThicknessBoxBorderBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBoxModelBorderBrush}"/>
     <Setter Property="FontSize" Value="11"/>
     <Setter Property="Template">
       <ControlTemplate>
@@ -102,7 +97,7 @@
     </Style>
 
     <Style Selector="^:pointerover /template/ Border#PART_Border.NoContent_PointerOver">
-      <Setter Property="BorderBrush" Value="{StaticResource ThicknessHighlightBorderBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
     </Style>
   </ControlTheme>
 </ResourceDictionary>

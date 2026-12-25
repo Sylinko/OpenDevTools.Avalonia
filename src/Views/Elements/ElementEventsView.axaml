@@ -4,7 +4,13 @@
   xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements" xmlns:events="using:OpenDevTools.Avalonia.Views.Events"
   xmlns:eventsSvc="using:OpenDevTools.Avalonia.Services.Events" x:DataType="elements:ElementEventsViewModel">
 
-  <Grid RowDefinitions="Auto,*,Auto,230">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*" MinHeight="100"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="230" MinHeight="120"/>
+    </Grid.RowDefinitions>
     <!--  Compact Scope + Filter Bar  -->
     <Border
       Grid.Row="0" Padding="6,4"
@@ -73,7 +79,8 @@
         <Grid
           ColumnDefinitions="*,Auto" ColumnSpacing="4">
           <controls:FilterTextBox
-            Grid.Column="0" PlaceholderText="Filter element events..."
+            x:Name="ElementEventsFilterBox" Grid.Column="0"
+            PlaceholderText="Filter element events..."
             Text="{Binding Filter.FilterText, Mode=TwoWay}"
             UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
             UseRegexFilter="{Binding Filter.UseRegex}"

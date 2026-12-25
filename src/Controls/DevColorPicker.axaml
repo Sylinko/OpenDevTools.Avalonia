@@ -65,72 +65,82 @@
         Value="{x:Static controls:ColorInputFormat.Hsl}"/>
     </controls:SegmentedControl>
 
-    <!--  HEX Input  -->
-    <Grid
-      ColumnDefinitions="*,Auto" ColumnSpacing="4"
-      IsVisible="{Binding IsHexFormat}">
-      <controls:CommitTextBox
-        Name="HexBox" Classes="dev-inline-input"
-        Grid.Column="0" CommitRequested="OnHexCommitRequested"
-        CommittedText="{Binding HexText, Mode=OneWay}"/>
-      <Button
-        Classes="dev-icon-btn" Grid.Column="1"
-        Width="22" Height="22"
-        Click="OnCopyHexClick" ToolTip.Tip="Copy HEX">
-        <controls:DevIcon
-          Kind="Copy" Size="11"/>
-      </Button>
-    </Grid>
+    <!--  HEX / RGB / HSL Inputs (fixed min height prevents shift when switching formats)  -->
+    <Panel MinHeight="38">
+      <!--  HEX Input  -->
+      <Grid
+        ColumnDefinitions="*,Auto" ColumnSpacing="4"
+        IsVisible="{Binding IsHexFormat}">
+        <StackPanel
+          Grid.Column="0" Spacing="1">
+          <controls:CommitTextBox
+            Name="HexBox" Classes="dev-inline-input"
+            CommitRequested="OnHexCommitRequested"
+            CommittedText="{Binding HexText, Mode=OneWay}"/>
+          <TextBlock
+            Classes="muted" HorizontalAlignment="Center"
+            FontSize="9.5" Text="HEX"/>
+        </StackPanel>
+        <Button
+          Classes="dev-icon-btn" Grid.Column="1"
+          Width="22" Height="22"
+          VerticalAlignment="Top" Click="OnCopyHexClick"
+          ToolTip.Tip="Copy HEX">
+          <controls:DevIcon
+            Kind="Copy" Size="11"/>
+        </Button>
+      </Grid>
 
-    <!--  RGB / HSL Channel Inputs  -->
-    <Grid
-      ColumnDefinitions="*,*,*,*" ColumnSpacing="4"
-      IsVisible="{Binding IsChannelFormat}">
-      <StackPanel
-        Grid.Column="0" Spacing="1">
-        <controls:CommitTextBox
-          Classes="dev-inline-input" CommitRequested="OnChannel1CommitRequested"
-          CommittedText="{Binding Channel1Text, Mode=OneWay}"
-          IsNumericStepEnabled="True"/>
-        <TextBlock
-          Classes="muted" HorizontalAlignment="Center"
-          FontSize="9.5"
-          Text="{Binding Channel1Label}"/>
-      </StackPanel>
-      <StackPanel
-        Grid.Column="1" Spacing="1">
-        <controls:CommitTextBox
-          Classes="dev-inline-input" CommitRequested="OnChannel2CommitRequested"
-          CommittedText="{Binding Channel2Text, Mode=OneWay}"
-          IsNumericStepEnabled="True"/>
-        <TextBlock
-          Classes="muted" HorizontalAlignment="Center"
-          FontSize="9.5"
-          Text="{Binding Channel2Label}"/>
-      </StackPanel>
-      <StackPanel
-        Grid.Column="2" Spacing="1">
-        <controls:CommitTextBox
-          Classes="dev-inline-input" CommitRequested="OnChannel3CommitRequested"
-          CommittedText="{Binding Channel3Text, Mode=OneWay}"
-          IsNumericStepEnabled="True"/>
-        <TextBlock
-          Classes="muted" HorizontalAlignment="Center"
-          FontSize="9.5"
-          Text="{Binding Channel3Label}"/>
-      </StackPanel>
-      <StackPanel
-        Grid.Column="3" Spacing="1">
-        <controls:CommitTextBox
-          Classes="dev-inline-input" CommitRequested="OnAlphaChannelCommitRequested"
-          CommittedText="{Binding AlphaChannelText, Mode=OneWay}"
-          IsNumericStepEnabled="True"/>
-        <TextBlock
-          Classes="muted" HorizontalAlignment="Center"
-          FontSize="9.5"
-          Text="{Binding AlphaChannelLabel}"/>
-      </StackPanel>
-    </Grid>
+      <!--  RGB / HSL Channel Inputs  -->
+      <Grid
+        ColumnDefinitions="*,*,*,*" ColumnSpacing="4"
+        IsVisible="{Binding IsChannelFormat}">
+        <StackPanel
+          Grid.Column="0" Spacing="1">
+          <controls:CommitTextBox
+            Classes="dev-inline-input" CommitRequested="OnChannel1CommitRequested"
+            CommittedText="{Binding Channel1Text, Mode=OneWay}"
+            IsNumericStepEnabled="True"/>
+          <TextBlock
+            Classes="muted" HorizontalAlignment="Center"
+            FontSize="9.5"
+            Text="{Binding Channel1Label}"/>
+        </StackPanel>
+        <StackPanel
+          Grid.Column="1" Spacing="1">
+          <controls:CommitTextBox
+            Classes="dev-inline-input" CommitRequested="OnChannel2CommitRequested"
+            CommittedText="{Binding Channel2Text, Mode=OneWay}"
+            IsNumericStepEnabled="True"/>
+          <TextBlock
+            Classes="muted" HorizontalAlignment="Center"
+            FontSize="9.5"
+            Text="{Binding Channel2Label}"/>
+        </StackPanel>
+        <StackPanel
+          Grid.Column="2" Spacing="1">
+          <controls:CommitTextBox
+            Classes="dev-inline-input" CommitRequested="OnChannel3CommitRequested"
+            CommittedText="{Binding Channel3Text, Mode=OneWay}"
+            IsNumericStepEnabled="True"/>
+          <TextBlock
+            Classes="muted" HorizontalAlignment="Center"
+            FontSize="9.5"
+            Text="{Binding Channel3Label}"/>
+        </StackPanel>
+        <StackPanel
+          Grid.Column="3" Spacing="1">
+          <controls:CommitTextBox
+            Classes="dev-inline-input" CommitRequested="OnAlphaChannelCommitRequested"
+            CommittedText="{Binding AlphaChannelText, Mode=OneWay}"
+            IsNumericStepEnabled="True"/>
+          <TextBlock
+            Classes="muted" HorizontalAlignment="Center"
+            FontSize="9.5"
+            Text="{Binding AlphaChannelLabel}"/>
+        </StackPanel>
+      </Grid>
+    </Panel>
 
     <!--  Preset Swatch Palette (16 swatches, 8 per row)  -->
     <ItemsControl ItemsSource="{Binding Presets}">

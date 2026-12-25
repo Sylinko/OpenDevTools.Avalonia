@@ -9,6 +9,7 @@ internal partial class ElementResourcesView : DevUserControl<ElementResourcesVie
 
     private readonly ColumnResizerDragHandler _keyResizerDrag = new();
     private ScrollViewer? _listScrollViewer;
+    private double? _savedDetailHeight;
     private bool _isStickySyncQueued;
 
     public ElementResourcesView()
@@ -18,6 +19,12 @@ internal partial class ElementResourcesView : DevUserControl<ElementResourcesVie
         ResourceListBox.Unloaded += OnResourceListUnloaded;
     }
 
+    public void FocusFilterBox()
+    {
+        ResourceFilterBox?.Focus();
+        ResourceFilterBox?.SelectAll();
+    }
+
     protected override void OnViewModelAttached(ElementResourcesViewModel viewModel, CompositeDisposable subscriptions)
     {
         viewModel.FocusEntryRequested += OnFocusEntryRequested;
@@ -25,6 +32,7 @@ internal partial class ElementResourcesView : DevUserControl<ElementResourcesVie
         subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
         subscriptions.SubscribeCollectionChanged(viewModel.Resources, (_, _) => QueueStickyHeaderSync());
         SyncValueEditorControl(viewModel);
+        UpdateDetailRowLayout(viewModel.HasSelectedResource);
         UpdateColumnResizerPosition();
         QueueStickyHeaderSync();
     }
@@ -48,9 +56,50 @@ internal partial class ElementResourcesView : DevUserControl<ElementResourcesVie
         {
             SyncValueEditorControl(viewModel);
         }
+        else if (e.PropertyName == nameof(ElementResourcesViewModel.HasSelectedResource))
+        {
+            UpdateDetailRowLayout(viewModel.HasSelectedResource);
+        }
         else if (e.PropertyName is nameof(ElementResourcesViewModel.KeyColumnWidth) or nameof(ElementResourcesViewModel.HasNoResources))
         {
             UpdateColumnResizerPosition();
+        }
+    }
+
+    private void UpdateDetailRowLayout(bool hasSelection)
+    {
+        if (RootGrid is null || RootGrid.RowDefinitions.Count <= 4)
+        {
+            return;
+        }
+
+        var detailRow = RootGrid.RowDefinitions[4];
+        if (hasSelection)
+        {
+            detailRow.MinHeight = 96;
+            detailRow.MaxHeight = 340;
+            detailRow.Height = _savedDetailHeight is { } savedHeight
+                ? new GridLength(savedHeight, GridUnitType.Pixel)
+                : GridLength.Auto;
+        }
+        else
+        {
+            detailRow.MinHeight = 0;
+            detailRow.Height = GridLength.Auto;
+        }
+    }
+
+    private void OnDetailSplitterDragCompleted(object? sender, VectorEventArgs e)
+    {
+        if (RootGrid is null || RootGrid.RowDefinitions.Count <= 4)
+        {
+            return;
+        }
+
+        var detailRow = RootGrid.RowDefinitions[4];
+        if (detailRow.Height.IsAbsolute && detailRow.Height.Value >= 96)
+        {
+            _savedDetailHeight = Math.Clamp(detailRow.Height.Value, 96, 340);
         }
     }
 

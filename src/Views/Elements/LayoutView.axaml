@@ -82,7 +82,7 @@
                       MinWidth="96" MinHeight="24"
                       Padding="6,2"
                       Background="{StaticResource ContentBoxBrush}"
-                      BorderBrush="#52565E" BorderThickness="1">
+                      BorderBrush="{DynamicResource DevBoxModelBorderBrush}" BorderThickness="1">
                       <StackPanel
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Orientation="Horizontal" Spacing="3">

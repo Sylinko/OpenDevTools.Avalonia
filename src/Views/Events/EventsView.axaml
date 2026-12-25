@@ -5,10 +5,10 @@
   x:Name="Self" x:DataType="events:EventsViewModel">
 
   <Grid RowDefinitions="Auto,Auto,*">
-    <!--  Row 0: 32px Toolbar  -->
+    <!--  Row 0: Toolbar  -->
     <Border
-      Classes="dev-pane-header" Grid.Row="0"
-      Height="32" Padding="4,0,8,0">
+      Classes="dev-pane-header dev-toolbar-header" Grid.Row="0"
+      Padding="4,0,8,0">
       <Grid ColumnSpacing="5">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto"/>
@@ -54,7 +54,8 @@
           Grid.Column="1" VerticalAlignment="Center"
           ColumnDefinitions="*,Auto" ColumnSpacing="3">
           <controls:FilterTextBox
-            Grid.Column="0" MinWidth="90"
+            x:Name="EventsFilterBox" Grid.Column="0"
+            MinWidth="90"
             HorizontalAlignment="Stretch" PlaceholderText="Filter events, source, payload..."
             Text="{Binding Filter.FilterText, Mode=TwoWay}"
             UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
@@ -278,8 +279,12 @@
     </Border>
 
     <!--  Row 2: Virtualized Event List + Route Waterfall Inspector  -->
-    <Grid
-      Grid.Row="2" ColumnDefinitions="*,Auto,380">
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="280"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="380" MinWidth="260"/>
+      </Grid.ColumnDefinitions>
       <Grid
         Grid.Column="0" RowDefinitions="Auto,*">
         <!--  Column Header  -->

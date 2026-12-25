@@ -5,10 +5,10 @@
   x:DataType="console:ConsoleViewModel">
 
   <Grid RowDefinitions="Auto,Auto,Auto,*">
-    <!--  Row 0: 32px Console Toolbar  -->
+    <!--  Row 0: Console Toolbar  -->
     <Border
-      Classes="dev-pane-header" Grid.Row="0"
-      Height="32" Padding="4,0,8,0">
+      Classes="dev-pane-header dev-toolbar-header" Grid.Row="0"
+      Padding="4,0,8,0">
       <Grid
         ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
         <StackPanel

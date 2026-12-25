@@ -4,7 +4,12 @@
   xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements" xmlns:properties="using:OpenDevTools.Avalonia.Views.Elements.Properties"
   xmlns:trees="using:OpenDevTools.Avalonia.Inspection.Trees" x:DataType="elements:ElementsViewModel">
 
-  <Grid ColumnDefinitions="*,Auto,*">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" MinWidth="220"/>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="*" MinWidth="300"/>
+    </Grid.ColumnDefinitions>
     <!--  Left Pane: Live Tree + Search + Bottom Breadcrumbs  -->
     <DockPanel Grid.Column="0">
       <!--  28px Tree Header (adaptive labels collapse to icons when narrow)  -->

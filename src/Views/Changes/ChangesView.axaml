@@ -27,15 +27,18 @@
 
     <!--  Full-Height Two-Pane Split Workspace  -->
     <Grid
-      ColumnDefinitions="*,Auto,430"
       IsVisible="{Binding HasAnyChanges}">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="300"/>
+        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="430" MinWidth="280"/>
+      </Grid.ColumnDefinitions>
       <!--  Left Pane: Header + Checklist  -->
       <Grid
         Grid.Column="0" RowDefinitions="Auto,*">
         <Border
-          x:Name="LeftPaneHeader" Classes="dev-pane-header"
-          Grid.Row="0" Height="32"
-          Padding="10,0">
+          x:Name="LeftPaneHeader" Classes="dev-pane-header dev-toolbar-header"
+          Grid.Row="0" Padding="10,0">
           <DockPanel LastChildFill="True">
             <Button
               x:Name="MoreActionsButton" Classes="dev-icon-btn"
@@ -111,7 +114,8 @@
               </controls:SegmentedControl>
 
               <controls:FilterTextBox
-                Width="185" PlaceholderText="Filter changes..."
+                x:Name="ChangesFilterBox" Width="185"
+                PlaceholderText="Filter changes..."
                 Text="{Binding Filter.FilterText, Mode=TwoWay}"
                 UseCaseSensitiveFilter="{Binding Filter.UseCaseSensitive}"
                 UseRegexFilter="{Binding Filter.UseRegex}"
@@ -506,9 +510,8 @@
         Background="{DynamicResource DevSurfaceBrush}">
         <Grid RowDefinitions="Auto,*">
           <Border
-            x:Name="RightPaneHeader" Classes="dev-pane-header"
-            Grid.Row="0" Height="32"
-            Padding="10,0">
+            x:Name="RightPaneHeader" Classes="dev-pane-header dev-toolbar-header"
+            Grid.Row="0" Padding="10,0">
             <DockPanel LastChildFill="True">
               <StackPanel
                 DockPanel.Dock="Right" VerticalAlignment="Center"
