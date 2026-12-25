@@ -145,4 +145,29 @@ internal partial class ElementsView : DevUserControl<ElementsViewModel>
         _lastHoveredTreeNode = null;
         ViewModel?.SetHoveredTreeNode(null);
     }
+
+    private void OnTreeContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        e.Handled = true;
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var item = (e.Source as Visual)?
+            .GetSelfAndVisualAncestors()
+            .OfType<TreeViewItem>()
+            .FirstOrDefault();
+        if (item?.DataContext is not ElementTreeNode node)
+        {
+            return;
+        }
+
+        vm.SelectedNode = node;
+        if (ElementTree.Resources.TryGetResource("ElementNodeContextFlyout", null, out var resource) &&
+            resource is MenuFlyout flyout)
+        {
+            flyout.ShowAt(ElementTree, showAtPointer: true);
+        }
+    }
 }

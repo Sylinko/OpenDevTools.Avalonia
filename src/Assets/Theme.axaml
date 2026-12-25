@@ -2143,4 +2143,13 @@
   <Style Selector="ListBox.dev-popover-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
+
+  <!--  Subtle keyboard-only focus rings (border color only, zero layout shift)  -->
+  <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter, ToggleButton:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="ListBoxItem:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
 </Styles>

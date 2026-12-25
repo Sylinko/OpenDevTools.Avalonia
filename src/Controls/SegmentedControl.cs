@@ -19,6 +19,7 @@ internal sealed class SegmentedControl : SelectingItemsControl
 
     static SegmentedControl()
     {
+        FocusableProperty.OverrideDefaultValue<SegmentedControl>(true);
         SelectionModeProperty.OverrideDefaultValue<SegmentedControl>(SelectionMode.Single);
         SelectedOptionProperty.Changed.AddClassHandler<SegmentedControl>((control, _) => control.SyncSelectionFromOption());
         ItemsSourceProperty.Changed.AddClassHandler<SegmentedControl>((control, _) => control.SyncSelectionFromOption());
@@ -87,6 +88,90 @@ internal sealed class SegmentedControl : SelectingItemsControl
     {
         base.OnApplyTemplate(e);
         SyncSelectionFromOption();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled)
+        {
+            return;
+        }
+
+        var targetIndex = e.Key switch
+        {
+            Key.Left or Key.Up => FindNextEnabledIndex(SelectedIndex, -1),
+            Key.Right or Key.Down => FindNextEnabledIndex(SelectedIndex, 1),
+            Key.Home => FindBoundaryEnabledIndex(fromStart: true),
+            Key.End => FindBoundaryEnabledIndex(fromStart: false),
+            Key.Space or Key.Enter when SelectedIndex < 0 => FindBoundaryEnabledIndex(fromStart: true),
+            _ => -1,
+        };
+
+        if (targetIndex >= 0 && targetIndex != SelectedIndex)
+        {
+            SelectedIndex = targetIndex;
+            e.Handled = true;
+        }
+    }
+
+    private int FindNextEnabledIndex(int currentIndex, int direction)
+    {
+        var count = ItemCount;
+        if (count == 0)
+        {
+            return -1;
+        }
+
+        var start = currentIndex < 0 ? (direction > 0 ? 0 : count - 1) : (currentIndex + direction + count) % count;
+        for (var step = 0; step < count; step++)
+        {
+            var candidate = (start + step * direction + count) % count;
+            if (IsItemEnabled(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return -1;
+    }
+
+    private int FindBoundaryEnabledIndex(bool fromStart)
+    {
+        var count = ItemCount;
+        if (fromStart)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                if (IsItemEnabled(i))
+                {
+                    return i;
+                }
+            }
+        }
+        else
+        {
+            for (var i = count - 1; i >= 0; i--)
+            {
+                if (IsItemEnabled(i))
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    private bool IsItemEnabled(int index)
+    {
+        var container = ContainerFromIndex(index);
+        if (container is not null)
+        {
+            return container.IsEnabled && container.IsVisible;
+        }
+
+        return Items.Count > index && (Items[index] is not Control control || (control.IsEnabled && control.IsVisible));
     }
 
     private void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)

@@ -59,8 +59,12 @@ internal sealed class CommitTextBox : TextBox
                 e.Handled = true;
                 return;
             case Key.Escape:
-                Cancel();
-                e.Handled = true;
+                if (IsDirty || DataValidationErrors.GetHasErrors(this))
+                {
+                    Cancel();
+                    e.Handled = true;
+                }
+
                 return;
             case Key.Up or Key.Down when IsNumericStepEnabled && !IsReadOnly:
                 var scale = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? 10.0 :

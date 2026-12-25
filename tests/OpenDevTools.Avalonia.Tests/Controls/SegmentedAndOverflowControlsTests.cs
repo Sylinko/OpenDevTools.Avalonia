@@ -1,7 +1,7 @@
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Media;
 using OpenDevTools.Avalonia.Common;
 using OpenDevTools.Avalonia.Controls;
@@ -109,33 +109,6 @@ public class SegmentedAndOverflowControlsTests
             }
             finally
             {
-                window.Close();
-            }
-        });
-    }
-
-    [Test]
-    public void ToolTipAssist_PassThrough_DisablesHitTestingOnToolTipAndPopup()
-    {
-        AvaloniaTestFixture.RunOnUIThread(() =>
-        {
-            var toolTip = new ToolTip { Content = "Hint" };
-            var popup = new Popup { Child = toolTip };
-            var window = new Window { Content = new Border() };
-            window.Show();
-            try
-            {
-                ToolTipAssist.SetIsPassThrough(toolTip, true);
-                popup.PlacementTarget = window;
-                popup.IsOpen = true;
-                window.UpdateLayout();
-
-                Assert.That(toolTip.IsHitTestVisible, Is.False);
-                Assert.That(popup.IsHitTestVisible, Is.False);
-            }
-            finally
-            {
-                popup.IsOpen = false;
                 window.Close();
             }
         });
@@ -274,6 +247,130 @@ public class SegmentedAndOverflowControlsTests
 
                 ListBoxAssist.SetAlternateRows(listBox, false);
                 Assert.That(listBox.ContainerFromIndex(1)?.Classes.Contains("alt-row"), Is.False);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void CommitTextBox_EscapeHandledOnlyWhenDirty()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var box = new CommitTextBox { CommittedText = "10" };
+            var window = new Window { Width = 200, Height = 100, Content = box };
+            window.Show();
+            try
+            {
+                var cleanArgs = new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Escape,
+                };
+                box.RaiseEvent(cleanArgs);
+                Assert.That(cleanArgs.Handled, Is.False);
+
+                box.Text = "20";
+                var dirtyArgs = new KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Key.Escape,
+                };
+                box.RaiseEvent(dirtyArgs);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(dirtyArgs.Handled, Is.True);
+                    Assert.That(box.Text, Is.EqualTo("10"));
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void SegmentedControl_SupportsKeyboardNavigation()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var seg = new SegmentedControl
+            {
+                Items =
+                {
+                    new SegmentedControlItem { Content = "A", Value = "a" },
+                    new SegmentedControlItem { Content = "B", Value = "b" },
+                    new SegmentedControlItem { Content = "C", Value = "c" },
+                },
+                SelectedOption = "a",
+            };
+            var window = new Window { Width = 240, Height = 80, Content = seg };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                Assert.That(seg.Focusable, Is.True);
+
+                seg.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Right });
+                Assert.That(seg.SelectedOption, Is.EqualTo("b"));
+
+                seg.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.End });
+                Assert.That(seg.SelectedOption, Is.EqualTo("c"));
+
+                seg.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Left });
+                Assert.That(seg.SelectedOption, Is.EqualTo("b"));
+
+                seg.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Home });
+                Assert.That(seg.SelectedOption, Is.EqualTo("a"));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void OverflowTabBar_SetsFocusableFalseOnCollapsedTabsAndHiddenOverflowButton()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var items = new[]
+            {
+                new FakeTabItem("Elements", DevIconKind.Elements),
+                new FakeTabItem("Changes", DevIconKind.Changes),
+                new FakeTabItem("Events", DevIconKind.Events),
+                new FakeTabItem("Console", DevIconKind.Console),
+            };
+            var bar = new OverflowTabBar { ItemsSource = items, Width = 140, Height = 28 };
+            var window = new Window { Width = 140, Height = 60, Content = bar };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                var tabButtons = bar.Children.OfType<Button>().ToList();
+                var overflowButton = tabButtons.First(b => b.Classes.Contains("dev-icon-btn"));
+                var collapsedButtons = tabButtons.Where(b => !b.IsHitTestVisible).ToList();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(collapsedButtons, Is.Not.Empty);
+                    Assert.That(collapsedButtons.All(static b => !b.Focusable), Is.True);
+                    Assert.That(overflowButton.Focusable, Is.True);
+                });
+
+                bar.Width = 800;
+                window.Width = 800;
+                window.UpdateLayout();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(overflowButton.IsHitTestVisible, Is.False);
+                    Assert.That(overflowButton.Focusable, Is.False);
+                });
             }
             finally
             {

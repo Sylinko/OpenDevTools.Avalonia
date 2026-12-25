@@ -54,6 +54,7 @@ internal sealed class MorphingToolTipService : IDisposable
         InputElement.PointerPressedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         InputElement.PointerWheelChangedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerWheelChanged, RoutingStrategies.Tunnel, handledEventsToo: true);
         InputElement.PointerExitedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerExited, RoutingStrategies.Direct, handledEventsToo: true);
+        InputElement.KeyDownEvent.AddClassHandler<TopLevel>(OnTopLevelKeyDown, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     private readonly Window _ownerWindow;
@@ -485,6 +486,26 @@ internal sealed class MorphingToolTipService : IDisposable
         }
 
         service.ProcessPointerLeave();
+    }
+
+    private static void OnTopLevelKeyDown(TopLevel topLevel, KeyEventArgs e)
+    {
+        // Ignore pure modifier keys so holding Ctrl (Pause Live Refresh) does not dismiss an active tooltip.
+        if (e.Key is Key.LeftCtrl or Key.RightCtrl or
+            Key.LeftShift or Key.RightShift or
+            Key.LeftAlt or Key.RightAlt or
+            Key.LWin or Key.RWin)
+        {
+            return;
+        }
+
+        var service = ResolveOwnerService(topLevel);
+        if (service is null || service._isDisposed)
+        {
+            return;
+        }
+
+        service.DismissImmediately();
     }
 
     private bool IsOwnPopupRoot(TopLevel topLevel)

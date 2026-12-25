@@ -512,10 +512,11 @@
             controls:ListBoxAssist.AlternateRows="True"
             controls:ListBoxAssist.AutoScroll="{Binding IsAutoScrollEnabled, Mode=TwoWay}"
             AutoScrollToSelectedItem="False"
+            ContextRequested="OnEventsListContextRequested"
             ItemsSource="{Binding FilteredEvents}"
             SelectedItem="{Binding SelectedEvent, Mode=TwoWay}">
-            <ListBox.ContextFlyout>
-              <MenuFlyout>
+            <ListBox.Resources>
+              <MenuFlyout x:Key="EventRowContextFlyout">
                 <MenuItem
                   Command="{Binding LocateRowSourceCommand}"
                   Header="Locate Source">
@@ -557,7 +558,7 @@
                   </MenuItem.Icon>
                 </MenuItem>
               </MenuFlyout>
-            </ListBox.ContextFlyout>
+            </ListBox.Resources>
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="events:RecordedEventRowViewModel">
                 <Border Classes="dev-list-row dev-event-row">

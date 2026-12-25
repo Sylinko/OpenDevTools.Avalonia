@@ -145,6 +145,7 @@
       <TreeView
         x:Name="ElementTree" Background="Transparent"
         BorderThickness="0"
+        ContextRequested="OnTreeContextRequested"
         ItemsSource="{Binding RootNodes}"
         PointerExited="OnTreePointerExited" PointerMoved="OnTreePointerMoved"
         SelectedItem="{Binding SelectedNode, Mode=TwoWay}">
@@ -185,8 +186,8 @@
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
           </Style>
         </TreeView.Styles>
-        <TreeView.ContextFlyout>
-          <MenuFlyout>
+        <TreeView.Resources>
+          <MenuFlyout x:Key="ElementNodeContextFlyout">
             <MenuItem
               Command="{Binding GoToSourceCommand}"
               Header="{Binding GoToSourceHeader}"
@@ -216,7 +217,7 @@
               Command="{Binding FocusNodeCommand}"
               Header="Focus"/>
           </MenuFlyout>
-        </TreeView.ContextFlyout>
+        </TreeView.Resources>
       </TreeView>
     </DockPanel>
 

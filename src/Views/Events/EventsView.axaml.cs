@@ -279,4 +279,29 @@ internal partial class EventsView : DevUserControl<EventsViewModel>
                 break;
         }
     }
+
+    private void OnEventsListContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        e.Handled = true;
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var item = (e.Source as Visual)?
+            .GetSelfAndVisualAncestors()
+            .OfType<ListBoxItem>()
+            .FirstOrDefault();
+        if (item?.DataContext is not RecordedEventRowViewModel row)
+        {
+            return;
+        }
+
+        vm.SelectedEvent = row;
+        if (EventsList.Resources.TryGetResource("EventRowContextFlyout", null, out var resource) &&
+            resource is MenuFlyout flyout)
+        {
+            flyout.ShowAt(EventsList, showAtPointer: true);
+        }
+    }
 }

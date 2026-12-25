@@ -105,7 +105,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         if (AddFlyoutContent is not null)
         {
             AddFlyoutContent.RemoveHandler(KeyDownEvent, OnAddFlyoutKeyDown);
-            AddFlyoutContent.AddHandler(KeyDownEvent, OnAddFlyoutKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
+            AddFlyoutContent.AddHandler(KeyDownEvent, OnAddFlyoutKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
         }
 
         if ((sender as Flyout)?.Content is Visual root)
@@ -157,6 +157,12 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
     {
         if (e.Key == Key.Escape)
         {
+            if (e.Source is Visual src &&
+                src.GetSelfAndVisualAncestors().Any(static v => v is ComboBox { IsDropDownOpen: true } or AutoCompleteBox { IsDropDownOpen: true }))
+            {
+                return;
+            }
+
             AddItemButton?.Flyout?.Hide();
             e.Handled = true;
             return;

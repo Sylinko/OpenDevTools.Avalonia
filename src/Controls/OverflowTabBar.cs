@@ -140,6 +140,7 @@ internal sealed class OverflowTabBar : Panel
             {
                 slot.Button.Opacity = 1;
                 slot.Button.IsHitTestVisible = true;
+                slot.Button.Focusable = true;
                 slot.Button.Arrange(new Rect(x, (finalSize.Height - slot.Button.DesiredSize.Height) * 0.5, width, slot.Button.DesiredSize.Height));
                 x += width;
                 visibleCount++;
@@ -148,6 +149,7 @@ internal sealed class OverflowTabBar : Panel
             {
                 slot.Button.Opacity = 0;
                 slot.Button.IsHitTestVisible = false;
+                slot.Button.Focusable = false;
                 slot.Button.Arrange(new Rect(0, 0, 0, 0));
                 _overflowItems.Add(slot.Item);
                 if (slot.Item.IsSelected)
@@ -164,6 +166,7 @@ internal sealed class OverflowTabBar : Panel
         {
             _overflowButton.Opacity = 1;
             _overflowButton.IsHitTestVisible = true;
+            _overflowButton.Focusable = true;
             _overflowButton.Classes.Set("active", selectedInOverflow);
             _overflowButton.Arrange(new Rect(
                 Math.Min(x + 2, Math.Max(0, finalSize.Width - overflowWidth)),
@@ -175,6 +178,7 @@ internal sealed class OverflowTabBar : Panel
         {
             _overflowButton.Opacity = 0;
             _overflowButton.IsHitTestVisible = false;
+            _overflowButton.Focusable = false;
             _overflowButton.Classes.Set("active", false);
             _overflowButton.Arrange(new Rect(0, 0, 0, 0));
         }

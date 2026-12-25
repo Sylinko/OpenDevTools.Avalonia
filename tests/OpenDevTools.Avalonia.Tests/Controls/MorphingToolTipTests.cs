@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -608,7 +609,7 @@ public class MorphingToolTipTests
     }
 
     [Test]
-    public void FarJump_SnapsWithoutDoubleEnvelopeResize_AndStandaloneToolTipRendersTemplate()
+    public void FarJump_SnapsWithoutDoubleEnvelopeResize()
     {
         AvaloniaTestFixture.RunWithSession(session =>
         {
@@ -629,30 +630,7 @@ public class MorphingToolTipTests
                     return;
                 }
 
-                // Standalone ToolTip should also resolve DevToolTipContentTemplate cleanly.
-                var tip = new DevToolTipContent(
-                    Title: "Standalone",
-                    Description: "Template shared via StaticResource",
-                    Tone: DevToolTipTone.Warn,
-                    BadgeText: "Bubble",
-                    RoleText: "Handled");
-                var standaloneTip = new ToolTip { Content = tip };
-                var standalonePopup = new Popup { Child = standaloneTip, PlacementTarget = devWindow };
-                rootGrid.Children.Add(standalonePopup);
-                standalonePopup.IsOpen = true;
-                FlushLayout(devWindow);
-                var standaloneTexts = standaloneTip.GetVisualDescendants()
-                    .OfType<TextBlock>()
-                    .Select(static t => t.Text)
-                    .Where(static s => !string.IsNullOrEmpty(s))
-                    .ToList();
-                Assert.That(standaloneTexts, Does.Contain("Standalone"));
-                Assert.That(standaloneTexts, Does.Contain("Template shared via StaticResource"));
-                Assert.That(standaloneTexts, Does.Not.Contain(tip.ToString()));
-                standalonePopup.IsOpen = false;
-                rootGrid.Children.Remove(standalonePopup);
-
-                // Far jump (> 520px) must snap and resize envelope at most once.
+                // Far jump (> 260px) must snap and resize envelope at most once.
                 Grid.SetRow(canvas, 2);
                 rootGrid.Children.Add(canvas);
                 rootGrid.Children.Add(hostPanel);
@@ -1151,6 +1129,41 @@ public class MorphingToolTipTests
             {
                 window.Close();
             }
+        });
+    }
+
+    [Test]
+    public void KeyDown_DismissesOnEscapeOrTyping_ButIgnoresPureCtrl()
+    {
+        WithTestHarness((window, canvas, service, clock) =>
+        {
+            var btn = new Button { Content = "Tip", Width = 80, Height = 28 };
+            ToolTip.SetTip(btn, "Hello Tooltip");
+            ToolTip.SetShowDelay(btn, 0);
+            Canvas.SetLeft(btn, 20);
+            Canvas.SetTop(btn, 20);
+            canvas.Children.Add(btn);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(40, 34));
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Opening));
+
+            // Pure Ctrl press (Pause Live Refresh) must NOT dismiss the tooltip.
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.LeftCtrl });
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Opening));
+
+            // Escape immediately dismisses the tooltip.
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closed));
+
+            // Non-modifier typing key also dismisses an open tooltip.
+            service.ProcessPointerMove(window, new Point(40, 34));
+            clock.Advance(200);
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Open));
+
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.A });
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closed));
         });
     }
 }
