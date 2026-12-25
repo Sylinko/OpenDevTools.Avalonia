@@ -422,7 +422,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                 entry,
                 content,
                 defaultDockedWidth: 384,
-                minDetachedSize: new Size(300, 180));
+                minDetachedSize: new Size(300, 88));
         };
 
         box.CommitRequested += (_, args) =>
@@ -755,7 +755,7 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
             entry,
             panel,
             defaultDockedWidth: 280,
-            minDetachedSize: new Size(240, 150));
+            minDetachedSize: new Size(240, 88));
     }
 }
 

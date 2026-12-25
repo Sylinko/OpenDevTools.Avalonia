@@ -176,7 +176,7 @@ internal sealed class EasingEditorProvider : IPropertyEditorProvider
             out var lifecycleHost,
             entry,
             defaultDockedWidth: 288,
-            minDetachedSize: new Size(276, 260));
+            minDetachedSize: new Size(276, 88));
 
         InlineEditorLifecycle.AttachEntrySync(lifecycleHost, entry, () =>
         {

@@ -42,7 +42,7 @@ internal static class SpecializedEditorHelpers
                     Placement = placement,
                     DefaultWidth = defaultDockedWidth,
                     MaxAutoHeight = maxDockedHeight,
-                    MinSize = minDetachedSize ?? new Size(260, 180),
+                    MinSize = minDetachedSize ?? new Size(240, 88),
                     UseScrollableBody = useScrollableBody,
                     OnClosed = onClosed,
                 });

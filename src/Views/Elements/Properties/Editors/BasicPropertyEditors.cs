@@ -491,7 +491,7 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
                 entry,
                 panel,
                 defaultDockedWidth: 250,
-                minDetachedSize: new Size(220, 160),
+                minDetachedSize: new Size(220, 88),
                 placement: PlacementMode.BottomEdgeAlignedLeft,
                 useScrollableBody: true,
                 maxDockedHeight: 320);

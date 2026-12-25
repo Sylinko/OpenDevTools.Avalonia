@@ -40,7 +40,7 @@ internal sealed class BrushEditorProvider : IPropertyEditorProvider
             out var lifecycleHost,
             entry,
             defaultDockedWidth: isColorOnly ? 276 : 304,
-            minDetachedSize: isColorOnly ? new Size(256, 260) : new Size(280, 300));
+            minDetachedSize: isColorOnly ? new Size(256, 88) : new Size(280, 88));
 
         InlineEditorLifecycle.AttachEntrySync(lifecycleHost, entry, () =>
         {

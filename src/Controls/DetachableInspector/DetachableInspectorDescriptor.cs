@@ -16,7 +16,7 @@ internal sealed class DetachableInspectorDescriptor
 
     public double MaxAutoHeight { get; init; } = 540;
 
-    public Size MinSize { get; init; } = new(260, 180);
+    public Size MinSize { get; init; } = new(240, 88);
 
     public bool UseScrollableBody { get; init; } = true;
 

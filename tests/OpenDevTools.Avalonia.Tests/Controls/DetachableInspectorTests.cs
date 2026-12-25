@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenDevTools.Avalonia.Controls;
@@ -484,5 +485,236 @@ public class DetachableInspectorTests
             Assert.That(effectVm.ShadowColor, Is.EqualTo(Color.FromRgb(0xCC, 0x33, 0x00)));
             Assert.That((target.Effect as DropShadowEffect)?.Color, Is.EqualTo(Color.FromRgb(0xCC, 0x33, 0x00)));
         });
+    }
+
+    [Test]
+    public void DefaultPresets_HasEightNeutralsThenEightSpectrumHues()
+    {
+        var presets = DevColorPickerViewModel.DefaultPresets;
+        Assert.That(presets, Has.Count.EqualTo(16));
+        Assert.That(presets[0].Color, Is.EqualTo(Colors.Transparent));
+
+        // Items 1..7 are strictly neutral grayscale (R == G == B) decreasing from White to Black.
+        var prevLuma = 256;
+        for (var i = 1; i < 8; i++)
+        {
+            var c = presets[i].Color;
+            var luma = (c.R + c.G + c.B) / 3;
+            Assert.That(luma, Is.LessThan(prevLuma), $"Neutral preset index {i} should darken monotonically.");
+            prevLuma = luma;
+        }
+
+        Assert.That(presets[1].Color, Is.EqualTo(Colors.White));
+        Assert.That(presets[7].Color, Is.EqualTo(Colors.Black));
+
+        // Items 8..15 are strictly chromatic hues (not grayscale).
+        for (var i = 8; i < 16; i++)
+        {
+            var c = presets[i].Color;
+            Assert.That(c.R == c.G && c.G == c.B, Is.False, $"Hue preset index {i} should be chromatic.");
+        }
+    }
+
+    [Test]
+    public void ColorSpectrumCanvas_AndCompactEffectInspector_FitTightlyWithoutClipping()
+    {
+        AvaloniaTestFixture.RunWithSession(session =>
+        {
+            var target = new EditorTarget
+            {
+                Brush = new SolidColorBrush(Color.FromRgb(0x28, 0x28, 0x28)),
+                Effect = null,
+            };
+
+            using var explorer = new PropertiesExplorerViewModel(
+                target,
+                "EditorTarget",
+                PropertyEditorRegistry.CreateDefault(),
+                NullPropertyMutationRecorder.Instance,
+                [],
+                static () => false);
+            var entries = explorer.NavigationFrames[0].VisibleEntries;
+            PropertyEditorContext Ctx(string name)
+            {
+                var e = entries.First(x => x.Name == name);
+                return new PropertyEditorContext(e, explorer, static () => { }, v => (e.TrySetValue(v, out var err), err));
+            }
+
+            // Verify ColorSpectrumCanvas uses >= 7px inset room inside DevColorPicker.
+            var brushVm = new BrushEditorViewModel(Ctx(nameof(EditorTarget.Brush)));
+            var brushView = new BrushEditorView { DataContext = brushVm };
+            var brushHost = DetachableInspectorHost.Show(
+                session,
+                new DetachableInspectorDescriptor
+                {
+                    Title = "Background",
+                    Subtitle = "MainWindow",
+                    Content = brushView,
+                    DefaultWidth = 304,
+                    MinSize = new Size(280, 88),
+                });
+            try
+            {
+                brushHost.Window?.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                brushHost.Window?.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                var canvas = brushView.GetVisualDescendants().OfType<ColorSpectrumCanvas>().FirstOrDefault();
+                var picker = brushView.GetVisualDescendants().OfType<DevColorPicker>().FirstOrDefault();
+                Assert.That(canvas, Is.Not.Null);
+                Assert.That(picker, Is.Not.Null);
+                Assert.That(canvas?.Bounds.Height, Is.EqualTo(146).Within(0.5));
+                Assert.That(canvas?.Margin.Left, Is.EqualTo(-7).Within(0.01));
+                Assert.That(picker?.ClipToBounds, Is.False);
+                Assert.That(brushView.ClipToBounds, Is.False);
+
+                var swatches = brushView.GetVisualDescendants()
+                    .OfType<Button>()
+                    .Where(b => b.DataContext is ColorPresetSwatch)
+                    .ToList();
+                Assert.That(swatches, Has.Count.EqualTo(16));
+                Assert.That(swatches[0].Bounds.Width, Is.GreaterThan(18));
+
+                var scroll = brushHost.Window?.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+                Assert.That(scroll?.Padding, Is.EqualTo(default(Thickness)));
+            }
+            finally
+            {
+                brushHost.Close();
+            }
+
+            // Verify compact EffectEditor ("None") hugs content tightly without tall empty void.
+            var effectVm = new EffectEditorViewModel(Ctx(nameof(EditorTarget.Effect)));
+            var effectView = new EffectEditorView { DataContext = effectVm };
+            var effectHost = DetachableInspectorHost.Show(
+                session,
+                new DetachableInspectorDescriptor
+                {
+                    Title = "BackdropEffect",
+                    Subtitle = "MainWindow",
+                    Content = effectView,
+                    DefaultWidth = 296,
+                    MinSize = new Size(276, 88),
+                });
+            try
+            {
+                effectHost.Window?.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+                effectHost.Window?.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                var clipHost = effectHost.Window?.GetVisualDescendants().OfType<RoundedClipBorder>().FirstOrDefault();
+                Assert.That(clipHost, Is.Not.Null);
+                Assert.That(clipHost?.Bounds.Height ?? 999, Is.LessThan(150));
+            }
+            finally
+            {
+                effectHost.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void CaptureColorPolishScreenshots_WhenEnvVarSet()
+    {
+        var outputDir = Environment.GetEnvironmentVariable("ODT_CAPTURE_COLOR_POLISH");
+        if (string.IsNullOrWhiteSpace(outputDir))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(outputDir);
+        AvaloniaTestFixture.RunWithSession(session =>
+        {
+            session.Settings.Theme = DevToolsThemePreference.Dark;
+
+            var target = new EditorTarget
+            {
+                Brush = new SolidColorBrush(Color.FromRgb(0x28, 0x28, 0x28)),
+                Effect = null,
+            };
+
+            using var explorer = new PropertiesExplorerViewModel(
+                target,
+                "EditorTarget",
+                PropertyEditorRegistry.CreateDefault(),
+                NullPropertyMutationRecorder.Instance,
+                [],
+                static () => false);
+            var entries = explorer.NavigationFrames[0].VisibleEntries;
+            PropertyEditorContext Ctx(string name)
+            {
+                var e = entries.First(x => x.Name == name);
+                return new PropertyEditorContext(e, explorer, static () => { }, v => (e.TrySetValue(v, out var err), err));
+            }
+
+            var brushVm = new BrushEditorViewModel(Ctx(nameof(EditorTarget.Brush)));
+            var brushHost = DetachableInspectorHost.Show(
+                session,
+                new DetachableInspectorDescriptor
+                {
+                    Title = "Background",
+                    Subtitle = "MainWindow",
+                    Content = new BrushEditorView { DataContext = brushVm },
+                    DefaultWidth = 304,
+                    MinSize = new Size(280, 88),
+                });
+            try
+            {
+                if (brushHost.Window is { } win)
+                {
+                    FlushAndSave(win, Path.Combine(outputDir, "color_polish_after_brush_solid.png"));
+
+                    // Also prove zero clipping on extreme top-left (White) and top-right (Red) corners.
+                    brushVm.SolidColorPicker.ApplyHexText("#FFFFFF");
+                    FlushAndSave(win, Path.Combine(outputDir, "color_edge_top_left_white.png"));
+
+                    brushVm.SolidColorPicker.ApplyHexText("#FF0000");
+                    FlushAndSave(win, Path.Combine(outputDir, "color_edge_top_right_red.png"));
+                }
+            }
+            finally
+            {
+                brushHost.Close();
+            }
+
+            var effectVm = new EffectEditorViewModel(Ctx(nameof(EditorTarget.Effect)));
+            var effectHost = DetachableInspectorHost.Show(
+                session,
+                new DetachableInspectorDescriptor
+                {
+                    Title = "BackdropEffect",
+                    Subtitle = "MainWindow",
+                    Content = new EffectEditorView { DataContext = effectVm },
+                    DefaultWidth = 296,
+                    MinSize = new Size(276, 88),
+                });
+            try
+            {
+                if (effectHost.Window is { } win)
+                {
+                    FlushAndSave(win, Path.Combine(outputDir, "color_polish_after_backdrop_effect.png"));
+                }
+            }
+            finally
+            {
+                effectHost.Close();
+            }
+        });
+    }
+
+    private static void FlushAndSave(Window window, string path)
+    {
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        var size = new PixelSize(
+            Math.Max(1, (int)Math.Ceiling(window.Bounds.Width)),
+            Math.Max(1, (int)Math.Ceiling(window.Bounds.Height)));
+        using var bitmap = new RenderTargetBitmap(size, new Vector(96, 96));
+        bitmap.Render(window);
+        bitmap.Save(path);
     }
 }

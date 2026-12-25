@@ -607,7 +607,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
                     Placement = PlacementMode.LeftEdgeAlignedTop,
                     DefaultWidth = 400,
                     MaxAutoHeight = 540,
-                    MinSize = new Size(340, 320),
+                    MinSize = new Size(340, 180),
                     UseScrollableBody = false,
                     OnPinnedStateChanged = binding.OnPinnedStateChanged,
                     OnClosed = binding.OnClosed,

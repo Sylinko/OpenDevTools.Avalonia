@@ -161,12 +161,16 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
 
         if (wrapInScrollViewer)
         {
+            // Keep padding inside ScrollContentPresenter so child edge visuals sit cleanly within the viewport.
             _bodyHost.Content = new ScrollViewer
             {
-                Padding = new Thickness(10, 8),
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = content,
+                Content = new Border
+                {
+                    Padding = new Thickness(10, 8),
+                    Child = content,
+                },
             };
         }
         else

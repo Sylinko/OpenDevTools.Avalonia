@@ -33,7 +33,7 @@ internal sealed class TransformEditorProvider : IPropertyEditorProvider
             out var lifecycleHost,
             entry,
             defaultDockedWidth: 306,
-            minDetachedSize: new Size(284, 200));
+            minDetachedSize: new Size(284, 88));
 
         InlineEditorLifecycle.AttachEntrySync(lifecycleHost, entry, () =>
         {
