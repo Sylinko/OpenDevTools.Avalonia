@@ -92,9 +92,9 @@ internal sealed class BoxModelAdorner : Control, IDevToolsRoot
             return;
         }
 
-        var margin = _isTargetAncestorOfLayer ? default : (target as Layoutable)?.Margin ?? default;
-        var borderThickness = _isTargetAncestorOfLayer ? default : GetBorderThickness(target);
-        var padding = _isTargetAncestorOfLayer ? default : GetPadding(target);
+        var (margin, borderThickness, padding) = _isTargetAncestorOfLayer
+            ? default
+            : ResolveBoxModel(target);
 
         var marginRect = new Rect(
             -margin.Left,
@@ -107,25 +107,43 @@ internal sealed class BoxModelAdorner : Control, IDevToolsRoot
             DrawFrame(context, MarginBrush, marginRect, bounds);
         }
 
-        var paddingRect = visibleBounds.Deflate(borderThickness);
-        if (borderThickness != default)
+        var (paddingRect, contentRect) = ComputeInnerBoxRects(bounds, borderThickness, padding);
+        using (context.PushClip(visibleBounds))
         {
-            DrawFrame(context, BorderBrush, visibleBounds, paddingRect);
-        }
+            if (borderThickness != default)
+            {
+                DrawFrame(context, BorderBrush, bounds, paddingRect);
+            }
 
-        var contentRect = paddingRect.Deflate(padding);
-        if (padding != default)
-        {
-            DrawFrame(context, PaddingBrush, paddingRect, contentRect);
-        }
+            if (padding != default)
+            {
+                DrawFrame(context, PaddingBrush, paddingRect, contentRect);
+            }
 
-        if (contentRect is { Width: > 0, Height: > 0 })
-        {
-            context.FillRectangle(ContentBrush, contentRect);
+            if (contentRect is { Width: > 0, Height: > 0 })
+            {
+                context.FillRectangle(ContentBrush, contentRect);
+            }
         }
 
         context.DrawRectangle(OutlinePen, visibleBounds);
         DrawTooltip(context, visibleBounds, target);
+    }
+
+    internal static (Thickness Margin, Thickness Border, Thickness Padding) ResolveBoxModel(Visual target)
+    {
+        var margin = (target as Layoutable)?.Margin ?? default;
+        return (margin, GetBorderThickness(target), GetPadding(target));
+    }
+
+    internal static (Rect PaddingRect, Rect ContentRect) ComputeInnerBoxRects(
+        Rect bounds,
+        Thickness borderThickness,
+        Thickness padding)
+    {
+        var paddingRect = bounds.Deflate(borderThickness);
+        var contentRect = paddingRect.Deflate(padding);
+        return (paddingRect, contentRect);
     }
 
     private Rect ComputeVisibleBounds(Rect bounds, Visual target)
@@ -257,6 +275,11 @@ internal sealed class BoxModelAdorner : Control, IDevToolsRoot
         if (_sourceLocation is not null)
         {
             parts.Add(_sourceLocation.DisplayText);
+        }
+
+        if (target is IInputElement { IsHitTestVisible: false })
+        {
+            parts.Add("[hit-test off]");
         }
 
         if (_hitCount > 1)

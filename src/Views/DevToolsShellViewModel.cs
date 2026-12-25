@@ -14,6 +14,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     private readonly DevToolsSession _session;
     private readonly CompositeDisposable _subscriptions = new();
     private readonly Dictionary<DevToolsViewKind, ActivatableViewModel> _activatableViews;
+    private readonly string _inspectGestureText;
     private DevToolsViewKind _selectedViewKind;
     private bool _isDarkTheme;
     private bool _isDisposed;
@@ -75,15 +76,18 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         ];
 
         var hotKeys = session.Options.HotKeys;
-        var inspectGestureText = FormatKeyGesture(hotKeys.InspectHoveredControl);
-        InspectHintText = $"Press {inspectGestureText} over a control to inspect.";
+        _inspectGestureText = FormatKeyGesture(hotKeys.InspectHoveredControl);
         HotKeyItems =
         [
             new HotKeyItem(FormatKeyGesture(session.Options.Gesture), "Open / Activate DevTools", "Opens the singleton DevTools window."),
             new HotKeyItem(
-                inspectGestureText,
+                _inspectGestureText,
                 "Inspect Control Under Pointer",
                 "Selects the visual currently under the host pointer."),
+            new HotKeyItem(
+                "Alt (while picking)",
+                "Include Hit-Test-Off Visuals",
+                "Hold Alt in Pick Mode to hit-test visuals with IsHitTestVisible=false."),
             new HotKeyItem(
                 hotKeys.TogglePopupFreeze.ToString(),
                 "Toggle Popup Freeze",
@@ -120,6 +124,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         _subscriptions.Add(Disposable.Create(() => Clock.PropertyChanged -= OnClockPropertyChanged));
         _subscriptions.Add(Disposable.Create(() => Window.ActualThemeVariantChanged -= OnWindowActualThemeChanged));
         _subscriptions.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
+        _subscriptions.SubscribePropertyChanged(Picker, OnPickerPropertyChanged);
 
         ApplyThemePreference();
         ApplyLayoutClasses();
@@ -159,7 +164,9 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
     public IReadOnlyList<HotKeyItem> HotKeyItems { get; }
 
-    public string InspectHintText { get; }
+    public string InspectHintText => Picker.IsPicking
+        ? "Pick mode: Click to select, Wheel to cycle depth, Hold Alt for hit-test-off, Esc to cancel."
+        : $"Press {_inspectGestureText} over a control to inspect.";
 
     private static string FormatKeyGesture(KeyGesture gesture)
     {
@@ -382,6 +389,14 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
             case nameof(DevToolsSettingsService.IsAccelerateBannerDismissed):
                 RaisePropertyChanged(nameof(IsBannerVisible));
                 break;
+        }
+    }
+
+    private void OnPickerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ElementPickerService.IsPicking))
+        {
+            RaisePropertyChanged(nameof(InspectHintText));
         }
     }
 

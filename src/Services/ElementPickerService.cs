@@ -21,6 +21,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     private Point _lastHostClientPoint;
     private PixelPoint? _lastHostScreenPoint;
     private BoxModelAdorner? _hoverAdorner;
+    private bool _includeHitTestInvisible;
     private bool _pendingModifierOnlyInspect;
     private bool _shouldSuppressNextLeftButtonUp;
     private bool _shouldSuppressNextRightButtonUp;
@@ -96,11 +97,14 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
                 ClearHover();
             }
 
+            _includeHitTestInvisible = false;
             _pendingModifierOnlyInspect = false;
             _shouldSuppressNextLeftButtonUp = false;
             _shouldSuppressNextRightButtonUp = false;
         }
     }
+
+    internal bool IncludeHitTestInvisible => _includeHitTestInvisible;
 
     public Visual? HoveredVisual
     {
@@ -273,10 +277,27 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             return;
         }
 
-        if (IsPicking && e is RawKeyEventArgs { Type: RawKeyEventType.KeyDown, Key: Key.Escape } keyArgs)
+        if (IsPicking && e is RawKeyEventArgs keyArgs)
         {
-            IsPicking = false;
-            keyArgs.Handled = true;
+            if (keyArgs is { Type: RawKeyEventType.KeyDown, Key: Key.Escape })
+            {
+                IsPicking = false;
+                keyArgs.Handled = true;
+            }
+            else if (keyArgs.Key is Key.LeftAlt or Key.RightAlt)
+            {
+                var altHeld = keyArgs.Type == RawKeyEventType.KeyDown;
+                // Prevent Win32 menu/AccessKey activation while holding Alt in pick mode.
+                keyArgs.Handled = true;
+                if (_includeHitTestInvisible != altHeld)
+                {
+                    _includeHitTestInvisible = altHeld;
+                    if (_lastHostTopLevel is not null)
+                    {
+                        UpdateHitStack(_lastHostTopLevel, _lastHostClientPoint, _lastHostScreenPoint);
+                    }
+                }
+            }
         }
     }
 
@@ -345,6 +366,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         switch (e)
         {
             case RawMouseWheelEventArgs wheelArgs:
+                _includeHitTestInvisible = wheelArgs.InputModifiers.HasFlag(RawInputModifiers.Alt);
                 if (_currentHitStack.Count == 0)
                 {
                     UpdateHitStack(hostTopLevel, wheelArgs.Position, screenPoint);
@@ -361,11 +383,13 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
                 break;
 
             case { Type: RawPointerEventType.Move }:
+                _includeHitTestInvisible = e.InputModifiers.HasFlag(RawInputModifiers.Alt);
                 UpdateHitStack(hostTopLevel, e.Position, screenPoint);
                 e.Handled = true;
                 break;
 
             case { Type: RawPointerEventType.LeftButtonDown }:
+                _includeHitTestInvisible = e.InputModifiers.HasFlag(RawInputModifiers.Alt);
                 if (HoveredVisual is null)
                 {
                     UpdateHitStack(hostTopLevel, e.Position, screenPoint);
@@ -524,19 +548,75 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         ApplyHoveredVisual(_currentHitStack[_hitDepthIndex]);
     }
 
-    private IReadOnlyList<Visual> HitTestAt(TopLevel root, Point clientPoint, PixelPoint? screenPoint)
+    private IReadOnlyList<Visual> HitTestAt(TopLevel root, Point clientPoint, PixelPoint? screenPoint) =>
+        HitTestCore(root, clientPoint, screenPoint, _rootRegistry.GetActivePopupRoots(), _includeHitTestInvisible);
+
+    internal static IReadOnlyList<Visual> HitTestCore(
+        TopLevel root,
+        Point clientPoint,
+        PixelPoint? screenPoint,
+        IReadOnlyList<TopLevel> popupRootsBottomToTop,
+        bool includeHitTestInvisible)
     {
         if (screenPoint is { } sp)
         {
-            var popupRoots = _rootRegistry.GetActivePopupRoots();
-            foreach (var popupRoot in popupRoots)
+            var rootIndex = -1;
+            for (var i = 0; i < popupRootsBottomToTop.Count; i++)
             {
-                if (!AvaloniaInternals.TryPointToClient(popupRoot, sp, out var popupPoint))
+                if (ReferenceEquals(popupRootsBottomToTop[i], root))
+                {
+                    rootIndex = i;
+                    break;
+                }
+            }
+
+            if (rootIndex >= 0)
+            {
+                for (var i = popupRootsBottomToTop.Count - 1; i > rootIndex; i--)
+                {
+                    if (!AvaloniaInternals.TryPointToClient(popupRootsBottomToTop[i], sp, out var higherPoint))
+                    {
+                        continue;
+                    }
+
+                    var higherHits = CollectHits(popupRootsBottomToTop[i], higherPoint, includeHitTestInvisible);
+                    if (higherHits.Count > 0)
+                    {
+                        return higherHits;
+                    }
+                }
+
+                var directPopupHits = CollectHits(root, clientPoint, includeHitTestInvisible);
+                if (directPopupHits.Count > 0)
+                {
+                    return directPopupHits;
+                }
+
+                for (var i = rootIndex - 1; i >= 0; i--)
+                {
+                    if (!AvaloniaInternals.TryPointToClient(popupRootsBottomToTop[i], sp, out var lowerPoint))
+                    {
+                        continue;
+                    }
+
+                    var lowerHits = CollectHits(popupRootsBottomToTop[i], lowerPoint, includeHitTestInvisible);
+                    if (lowerHits.Count > 0)
+                    {
+                        return lowerHits;
+                    }
+                }
+
+                return [];
+            }
+
+            for (var i = popupRootsBottomToTop.Count - 1; i >= 0; i--)
+            {
+                if (!AvaloniaInternals.TryPointToClient(popupRootsBottomToTop[i], sp, out var popupPoint))
                 {
                     continue;
                 }
 
-                var popupHits = CollectHits(popupRoot, popupPoint);
+                var popupHits = CollectHits(popupRootsBottomToTop[i], popupPoint, includeHitTestInvisible);
                 if (popupHits.Count > 0)
                 {
                     return popupHits;
@@ -544,15 +624,15 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             }
         }
 
-        return CollectHits(root, clientPoint);
+        return CollectHits(root, clientPoint, includeHitTestInvisible);
     }
 
-    private static List<Visual> CollectHits(Visual root, Point point)
+    private static List<Visual> CollectHits(Visual root, Point point, bool includeHitTestInvisible)
     {
-        return root.GetVisualsAt(point, IsInspectableHitVisual).ToList();
+        return root.GetVisualsAt(point, visual => IsInspectableHitVisual(visual, includeHitTestInvisible)).ToList();
     }
 
-    private static bool IsInspectableHitVisual(Visual visual)
+    private static bool IsInspectableHitVisual(Visual visual, bool includeHitTestInvisible)
     {
         if (!visual.IsVisible || visual is AdornerLayer or BoxModelAdorner)
         {
@@ -564,7 +644,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             return false;
         }
 
-        return visual is not IInputElement inputElement || inputElement.IsHitTestVisible;
+        return includeHitTestInvisible || visual is not IInputElement inputElement || inputElement.IsHitTestVisible;
     }
 
     private void ApplyHoveredVisual(Visual? target)
@@ -586,6 +666,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     {
         _currentHitStack = [];
         _hitDepthIndex = 0;
+        _includeHitTestInvisible = false;
         HoveredVisual = null;
         DetachAdorner();
     }
