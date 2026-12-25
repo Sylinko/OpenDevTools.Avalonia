@@ -123,11 +123,13 @@ public class ChangesViewTests
                         Assert.That(vm.PendingCount, Is.EqualTo(1));
                         Assert.That(vm.DoneCount, Is.EqualTo(0));
                         Assert.That(vm.SelectedExportCount, Is.EqualTo(1));
-                        Assert.That(vm.AiPromptText, Does.StartWith("The following temporary runtime UI changes were recorded in Avalonia DevTools during inspection:"));
+                        Assert.That(vm.AiPromptText, Does.StartWith("# OpenDevTools Runtime Changes"));
+                        Assert.That(vm.AiPromptText, Does.Contain("The following temporary runtime UI changes were recorded in Avalonia DevTools during inspection:"));
                     });
 
-                    // Optional user note updates prompt live while staying neutral.
+                    // Optional user note updates prompt live (debounced) while staying neutral.
                     vm.PromptUserNote = "Dark theme only.";
+                    vm.FlushPendingPreviewRefresh();
                     Assert.That(vm.AiPromptText, Does.Contain("> Note: Dark theme only."));
 
                     // Toggle Done marks Applied, unchecks export, keeps live value intact.
