@@ -2,7 +2,8 @@
   x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts.EffectEditorView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
   xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" MinWidth="256"
-  HorizontalAlignment="Stretch" x:DataType="flyouts:EffectEditorViewModel">
+  HorizontalAlignment="Stretch" ClipToBounds="False"
+  x:DataType="flyouts:EffectEditorViewModel">
   <StackPanel Spacing="8">
     <controls:SegmentedControl
       Classes="stretch"
@@ -142,7 +143,7 @@
           CommittedText="{Binding ShadowColorHex, Mode=OneWay}"/>
       </Grid>
       <Border
-        Padding="6"
+        Padding="8"
         Background="{DynamicResource DevInputBgBrush}"
         BorderBrush="{DynamicResource DevBorderBrush}"
         BorderThickness="1" CornerRadius="4"

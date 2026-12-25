@@ -2,11 +2,13 @@
   x:Class="OpenDevTools.Avalonia.Controls.DevColorPicker" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
   x:Name="Self" MinWidth="236"
-  HorizontalAlignment="Stretch" x:DataType="controls:DevColorPickerViewModel">
+  HorizontalAlignment="Stretch" ClipToBounds="False"
+  x:DataType="controls:DevColorPickerViewModel">
   <StackPanel Spacing="8">
-    <!--  2D HSV Saturation / Value Canvas  -->
+    <!--  2D HSV Saturation / Value Canvas (edge-centered thumb with 7px inset room)  -->
     <controls:ColorSpectrumCanvas
-      Height="132" CornerRadius="5"
+      Height="146" Margin="-7,-7,-7,-7"
+      CornerRadius="5"
       Hue="{Binding Hue, Mode=TwoWay}"
       Saturation="{Binding Saturation, Mode=TwoWay}"
       Value="{Binding Value, Mode=TwoWay}"/>
@@ -142,27 +144,29 @@
       </Grid>
     </Panel>
 
-    <!--  Preset Swatch Palette (16 swatches, 8 per row)  -->
+    <!--  Preset Swatch Palette (Row 1: 8 neutrals, Row 2: 8 spectrum hues; edge-aligned)  -->
     <ItemsControl ItemsSource="{Binding Presets}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
-          <UniformGrid Columns="8"/>
+          <UniformGrid
+            Margin="-2,0,-2,-4" Columns="8"/>
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="controls:ColorPresetSwatch">
           <Button
-            Width="22" Height="18"
-            MinWidth="0" MinHeight="0"
-            Margin="0,0,0,4" Padding="0"
-            HorizontalAlignment="Center" Background="Transparent"
-            BorderThickness="0"
+            Height="18" MinWidth="0"
+            MinHeight="0" Margin="2,0,2,4"
+            Padding="0" HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch"
+            Background="Transparent" BorderThickness="0"
             Command="{Binding #Self.ViewModel?.SelectPresetCommand}"
             CommandParameter="{Binding}"
             Cursor="Hand"
             ToolTip.Tip="{Binding Hex}">
             <Border
-              Width="22" Height="18"
+              Height="18" HorizontalAlignment="Stretch"
               Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
               BorderBrush="{DynamicResource DevBorderBrush}"
               BorderThickness="1" CornerRadius="3">

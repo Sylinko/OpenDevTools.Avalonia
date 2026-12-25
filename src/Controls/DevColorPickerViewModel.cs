@@ -20,22 +20,24 @@ internal sealed class DevColorPickerViewModel : ObservableObject
 
     public static IReadOnlyList<ColorPresetSwatch> DefaultPresets { get; } =
     [
+        // Row 1: Pure neutral scale (Transparent + 7 steps White -> Black)
         CreatePreset(Colors.Transparent),
         CreatePreset(Colors.White),
         CreatePreset(Color.FromRgb(0xE2, 0xE8, 0xF0)),
+        CreatePreset(Color.FromRgb(0xCB, 0xD5, 0xE1)),
         CreatePreset(Color.FromRgb(0x94, 0xA3, 0xB8)),
         CreatePreset(Color.FromRgb(0x47, 0x55, 0x69)),
         CreatePreset(Color.FromRgb(0x1E, 0x29, 0x3B)),
         CreatePreset(Colors.Black),
-        CreatePreset(Color.FromRgb(0x3B, 0x82, 0xF6)),
-        CreatePreset(Color.FromRgb(0x63, 0x66, 0xF1)),
-        CreatePreset(Color.FromRgb(0xA8, 0x55, 0xF7)),
-        CreatePreset(Color.FromRgb(0xEC, 0x48, 0x99)),
+        // Row 2: 8 spectrum hues (Red -> Pink)
         CreatePreset(Color.FromRgb(0xEF, 0x44, 0x44)),
         CreatePreset(Color.FromRgb(0xF9, 0x73, 0x16)),
         CreatePreset(Color.FromRgb(0xEA, 0xB3, 0x08)),
         CreatePreset(Color.FromRgb(0x22, 0xC5, 0x5E)),
         CreatePreset(Color.FromRgb(0x06, 0xB6, 0xD4)),
+        CreatePreset(Color.FromRgb(0x3B, 0x82, 0xF6)),
+        CreatePreset(Color.FromRgb(0xA8, 0x55, 0xF7)),
+        CreatePreset(Color.FromRgb(0xEC, 0x48, 0x99)),
     ];
 
     public Color Color

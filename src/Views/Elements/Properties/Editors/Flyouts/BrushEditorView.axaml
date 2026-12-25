@@ -2,7 +2,8 @@
   x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts.BrushEditorView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
   xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" MinWidth="260"
-  HorizontalAlignment="Stretch" x:DataType="flyouts:BrushEditorViewModel">
+  HorizontalAlignment="Stretch" ClipToBounds="False"
+  x:DataType="flyouts:BrushEditorViewModel">
   <StackPanel Spacing="8">
     <!--  Mode Switcher (Equal Width, No Empty Right Gap)  -->
     <controls:SegmentedControl
@@ -32,7 +33,7 @@
         Width="NaN" HorizontalAlignment="Stretch"
         ViewModel="{Binding SolidColorPicker}"/>
       <Grid
-        ColumnDefinitions="60,*,48" ColumnSpacing="6">
+        ColumnDefinitions="Auto,*,48" ColumnSpacing="8">
         <TextBlock
           Classes="muted" Grid.Column="0"
           VerticalAlignment="Center" FontSize="11"
@@ -65,7 +66,7 @@
       </Border>
 
       <Grid
-        ColumnDefinitions="64,*,48" ColumnSpacing="6">
+        ColumnDefinitions="52,*,48" ColumnSpacing="6">
         <TextBlock
           Classes="muted" Grid.Column="0"
           VerticalAlignment="Center" FontSize="11"
@@ -83,7 +84,7 @@
       </Grid>
 
       <Grid
-        ColumnDefinitions="64,*" ColumnSpacing="6">
+        ColumnDefinitions="52,*" ColumnSpacing="6">
         <TextBlock
           Classes="muted" Grid.Column="0"
           VerticalAlignment="Center" FontSize="11"
@@ -100,7 +101,7 @@
         IsVisible="{Binding IsLinearMode}"
         Spacing="4">
         <Grid
-          ColumnDefinitions="64,*" ColumnSpacing="6">
+          ColumnDefinitions="52,*" ColumnSpacing="6">
           <TextBlock
             Classes="muted" Grid.Column="0"
             VerticalAlignment="Center" FontSize="11"
@@ -111,7 +112,7 @@
             CommittedText="{Binding StartPointText, Mode=OneWay}"/>
         </Grid>
         <Grid
-          ColumnDefinitions="64,*" ColumnSpacing="6">
+          ColumnDefinitions="52,*" ColumnSpacing="6">
           <TextBlock
             Classes="muted" Grid.Column="0"
             VerticalAlignment="Center" FontSize="11"
@@ -128,7 +129,7 @@
         IsVisible="{Binding IsRadialMode}"
         Spacing="4">
         <Grid
-          ColumnDefinitions="64,*" ColumnSpacing="6">
+          ColumnDefinitions="52,*" ColumnSpacing="6">
           <TextBlock
             Classes="muted" Grid.Column="0"
             VerticalAlignment="Center" FontSize="11"
@@ -139,7 +140,7 @@
             CommittedText="{Binding CenterText, Mode=OneWay}"/>
         </Grid>
         <Grid
-          ColumnDefinitions="64,*" ColumnSpacing="6">
+          ColumnDefinitions="52,*" ColumnSpacing="6">
           <TextBlock
             Classes="muted" Grid.Column="0"
             VerticalAlignment="Center" FontSize="11"
@@ -150,7 +151,7 @@
             CommittedText="{Binding OriginText, Mode=OneWay}"/>
         </Grid>
         <Grid
-          ColumnDefinitions="64,*,*" ColumnSpacing="4">
+          ColumnDefinitions="52,*,*" ColumnSpacing="4">
           <TextBlock
             Classes="muted" Grid.Column="0"
             VerticalAlignment="Center" FontSize="11"
@@ -173,7 +174,7 @@
         IsVisible="{Binding IsConicMode}"
         Spacing="4">
         <Grid
-          ColumnDefinitions="64,*" ColumnSpacing="6">
+          ColumnDefinitions="52,*" ColumnSpacing="6">
           <TextBlock
             Classes="muted" Grid.Column="0"
             VerticalAlignment="Center" FontSize="11"
@@ -184,7 +185,7 @@
             CommittedText="{Binding CenterText, Mode=OneWay}"/>
         </Grid>
         <Grid
-          ColumnDefinitions="64,*,48" ColumnSpacing="6">
+          ColumnDefinitions="52,*,48" ColumnSpacing="6">
           <TextBlock
             Classes="muted" Grid.Column="0"
             VerticalAlignment="Center" FontSize="11"
@@ -263,7 +264,7 @@
                 </Button>
               </Grid>
               <Border
-                Padding="6"
+                Padding="8"
                 Background="{DynamicResource DevInputBgBrush}"
                 BorderBrush="{DynamicResource DevBorderBrush}"
                 BorderThickness="1" CornerRadius="4"

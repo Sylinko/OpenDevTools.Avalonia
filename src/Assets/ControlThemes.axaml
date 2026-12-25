@@ -1063,4 +1063,88 @@
       <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
     </Style>
   </ControlTheme>
+
+  <!--  Compact Unified DevTools Slider (matches ColorChannelSlider visual grammar)  -->
+  <ControlTheme
+    x:Key="{x:Type Slider}"
+    TargetType="Slider">
+    <Setter Property="MinHeight" Value="18"/>
+    <Setter Property="Height" Value="18"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid Background="Transparent">
+          <Border
+            Height="4" VerticalAlignment="Center"
+            Background="{DynamicResource DevBorderBrush}"
+            CornerRadius="2" IsHitTestVisible="False"/>
+          <Track
+            Name="PART_Track"
+            IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+            Maximum="{TemplateBinding Maximum}"
+            Minimum="{TemplateBinding Minimum}"
+            Orientation="Horizontal"
+            Value="{TemplateBinding Value, Mode=TwoWay}">
+            <Track.DecreaseButton>
+              <RepeatButton
+                Name="PART_DecreaseButton" Padding="0"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                Background="Transparent" BorderThickness="0">
+                <RepeatButton.Template>
+                  <ControlTemplate>
+                    <Border
+                      Background="Transparent"
+                      VerticalAlignment="Stretch">
+                      <Border
+                        Height="4" VerticalAlignment="Center"
+                        Background="{DynamicResource DevAccentBrush}"
+                        CornerRadius="2,0,0,2"/>
+                    </Border>
+                  </ControlTemplate>
+                </RepeatButton.Template>
+              </RepeatButton>
+            </Track.DecreaseButton>
+            <Track.IncreaseButton>
+              <RepeatButton
+                Name="PART_IncreaseButton" Padding="0"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                Background="Transparent" BorderThickness="0">
+                <RepeatButton.Template>
+                  <ControlTemplate>
+                    <Border
+                      Background="Transparent"
+                      VerticalAlignment="Stretch"/>
+                  </ControlTemplate>
+                </RepeatButton.Template>
+              </RepeatButton>
+            </Track.IncreaseButton>
+            <Thumb
+              Name="thumb" Width="12"
+              Height="12" Margin="0"
+              Padding="0" Cursor="Hand">
+              <Thumb.Template>
+                <ControlTemplate>
+                  <Border
+                    Name="PART_ThumbCircle" Width="12"
+                    Height="12"
+                    Background="{DynamicResource DevAccentBrush}"
+                    BorderBrush="White" BorderThickness="2"
+                    BoxShadow="0 1 3 0 #55000000"
+                    CornerRadius="6"/>
+                </ControlTemplate>
+              </Thumb.Template>
+            </Thumb>
+          </Track>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:disabled">
+      <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+  </ControlTheme>
 </ResourceDictionary>

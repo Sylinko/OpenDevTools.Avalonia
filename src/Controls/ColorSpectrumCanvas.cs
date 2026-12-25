@@ -47,7 +47,8 @@ internal sealed class ColorSpectrumCanvas : Control
         set => SetValue(CornerRadiusProperty, value);
     }
 
-    private const double SpectrumInset = 3.0;
+    // Inset >= ThumbOuterRadius (6.0) + stroke (0.5) so the edge-centered thumb never clips inside Canvas Bounds.
+    private const double SpectrumInset = 7.0;
     private const double ThumbOuterRadius = 6.0;
     private const double ThumbInnerRadius = 4.7;
 
