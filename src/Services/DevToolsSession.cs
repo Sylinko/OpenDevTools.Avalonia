@@ -120,6 +120,8 @@ internal sealed class DevToolsSession : IDisposable
 
     public ElementPickerService PickerService { get; }
 
+    internal DevToolsWindow? ActiveWindow => _window;
+
     public bool ShowOrActivate(DevToolsViewKind? initialView = null)
     {
         if (_isDisposed)
@@ -137,6 +139,7 @@ internal sealed class DevToolsSession : IDisposable
             EventRecorder.SetDevToolsWindowOpen(true);
             LogCollector.SetDevToolsWindowOpen(true);
             PickerService.IsHotKeysActive = true;
+            PickerService.RefreshFocusedElement();
             existingWindow.Activate();
             PickerService.SelectInitialFocusIfEmpty();
             return true;
@@ -161,6 +164,7 @@ internal sealed class DevToolsSession : IDisposable
             EventRecorder.SetDevToolsWindowOpen(true);
             LogCollector.SetDevToolsWindowOpen(true);
             PickerService.IsHotKeysActive = true;
+            PickerService.RefreshFocusedElement();
             PickerService.SelectInitialFocusIfEmpty();
             window.Show();
             return true;
@@ -175,8 +179,7 @@ internal sealed class DevToolsSession : IDisposable
 
             EventRecorder.SetDevToolsWindowOpen(false);
             LogCollector.SetDevToolsWindowOpen(false);
-            PickerService.IsHotKeysActive = false;
-            PickerService.IsPicking = false;
+            PickerService.ResetOnWindowClosed();
             window.ViewModel.Dispose();
             throw;
         }
@@ -198,8 +201,7 @@ internal sealed class DevToolsSession : IDisposable
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
         if (PickerService is not null)
         {
-            PickerService.IsHotKeysActive = false;
-            PickerService.IsPicking = false;
+            PickerService.ResetOnWindowClosed();
         }
 
         if (_window is { } window)
@@ -236,10 +238,11 @@ internal sealed class DevToolsSession : IDisposable
             {
                 _window = null;
                 RefreshHold.SetHeld(false);
+                PopupFreezeService.IsFrozen = false;
+                ClockService.Reset();
                 EventRecorder.SetDevToolsWindowOpen(false);
                 LogCollector.SetDevToolsWindowOpen(false);
-                PickerService.IsHotKeysActive = false;
-                PickerService.IsPicking = false;
+                PickerService.ResetOnWindowClosed();
             }
         }
     }

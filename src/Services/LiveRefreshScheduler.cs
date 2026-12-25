@@ -61,6 +61,12 @@ internal sealed class LiveRefreshScheduler : IDisposable
             return;
         }
 
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(Request, _priority);
+            return;
+        }
+
         _isPending = true;
         if (IsHeld || !CanExecute())
         {

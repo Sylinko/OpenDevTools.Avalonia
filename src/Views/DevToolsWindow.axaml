@@ -239,7 +239,7 @@
           DockPanel.Dock="Left" VerticalAlignment="Center"
           Orientation="Horizontal" Spacing="14">
           <TextBlock
-            FontSize="11" Text="Hold Ctrl+Shift over a control to inspect."/>
+            FontSize="11" Text="{Binding InspectHintText}"/>
           <StackPanel
             Orientation="Horizontal" Spacing="4">
             <TextBlock

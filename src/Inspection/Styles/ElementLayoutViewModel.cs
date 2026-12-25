@@ -1,6 +1,8 @@
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;
 
 namespace OpenDevTools.Avalonia.Inspection.Styles;
@@ -31,8 +33,17 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
             refreshHold,
             canRefresh: () => !_isDisposed);
 
-        _paddingProperty = ResolveThicknessProperty(visual, Decorator.PaddingProperty, TemplatedControl.PaddingProperty, TextBlock.PaddingProperty);
-        _borderProperty = ResolveThicknessProperty(visual, Border.BorderThicknessProperty, TemplatedControl.BorderThicknessProperty);
+        _paddingProperty = ResolveThicknessProperty(
+            visual,
+            Decorator.PaddingProperty,
+            ContentPresenter.PaddingProperty,
+            TemplatedControl.PaddingProperty,
+            TextBlock.PaddingProperty);
+        _borderProperty = ResolveThicknessProperty(
+            visual,
+            Border.BorderThicknessProperty,
+            ContentPresenter.BorderThicknessProperty,
+            TemplatedControl.BorderThicknessProperty);
 
         HasPadding = _paddingProperty is not null;
         HasBorder = _borderProperty is not null;
@@ -310,8 +321,9 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
         var diagnostic = _visual.GetDiagnostic(property);
         var oldValue = ReferenceEquals(diagnostic.Value, AvaloniaProperty.UnsetValue) ? null : diagnostic.Value;
         var hadLocalValue = diagnostic.Priority == BindingPriority.LocalValue;
+        var oldExpression = AvaloniaInternals.CaptureLocalExpressionSnapshot(_visual, property, includeOverridden: false);
 
-        _visual.SetCurrentValue(property, value);
+        _visual.SetValue(property, value);
 
         _mutationRecorder?.RecordMutation(new PropertyMutationRecord(
             Target: _visual,
@@ -325,7 +337,8 @@ internal sealed class ElementLayoutViewModel : ObservableObject, IDisposable
             EntryKind: PropertyEntryKind.Avalonia,
             MutationKind: PropertyMutationKind.SetValue,
             OldPriority: diagnostic.Priority,
-            HadLocalValue: hadLocalValue));
+            HadLocalValue: hadLocalValue,
+            OldExpression: oldExpression));
     }
 
     private static AvaloniaProperty<Thickness>? ResolveThicknessProperty(

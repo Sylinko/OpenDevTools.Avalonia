@@ -67,8 +67,8 @@ internal static class EventPayloadFormatter
                 PointerReleasedEventArgs released => ExtractPointerReleased(released, relativeTo),
                 PointerCaptureLostEventArgs captureLost => ExtractPointerCaptureLost(captureLost),
                 PointerEventArgs pointer => ExtractPointer(pointer, relativeTo),
-                KeyEventArgs key => ExtractKey(key),
-                TextInputEventArgs text => ExtractTextInput(text),
+                KeyEventArgs key => ExtractKey(key, source),
+                TextInputEventArgs text => ExtractTextInput(text, source),
                 TextChangedEventArgs => default,
                 TextChangingEventArgs => default,
                 TemplateAppliedEventArgs => default,
@@ -208,8 +208,27 @@ internal static class EventPayloadFormatter
         return new EventPayloadSnapshot(parts.Length > 0 ? parts.ToString() : null, pos, null);
     }
 
-    private static EventPayloadSnapshot ExtractKey(KeyEventArgs key)
+    private static bool IsPasswordInput(object? source)
     {
+        if (source is TextBox { PasswordChar: not '\0' })
+        {
+            return true;
+        }
+
+        return source is Visual visual &&
+               visual.GetSelfAndVisualAncestors().OfType<TextBox>().Any(static tb => tb.PasswordChar != '\0');
+    }
+
+    private static EventPayloadSnapshot ExtractKey(KeyEventArgs key, object? source)
+    {
+        if (IsPasswordInput(source) &&
+            key.Key is not (Key.Tab or Key.Enter or Key.Escape or
+                Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or
+                Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin))
+        {
+            return new EventPayloadSnapshot("<redacted>", null, null);
+        }
+
         var parts = new StringBuilder();
         if (key.KeyModifiers != KeyModifiers.None)
         {
@@ -233,8 +252,13 @@ internal static class EventPayloadFormatter
         return new EventPayloadSnapshot(parts.ToString(), null, null);
     }
 
-    private static EventPayloadSnapshot ExtractTextInput(TextInputEventArgs text)
+    private static EventPayloadSnapshot ExtractTextInput(TextInputEventArgs text, object? source)
     {
+        if (IsPasswordInput(source))
+        {
+            return new EventPayloadSnapshot("<redacted>", null, null);
+        }
+
         if (string.IsNullOrEmpty(text.Text))
         {
             return new EventPayloadSnapshot("\"\"", null, null);

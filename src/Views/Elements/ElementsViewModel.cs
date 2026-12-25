@@ -1,10 +1,14 @@
 using System.Collections.ObjectModel;
+using Avalonia.Controls.Diagnostics;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input.Platform;
+using Avalonia.LogicalTree;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Resources;
 using OpenDevTools.Avalonia.Inspection.Styles;
 using OpenDevTools.Avalonia.Inspection.Trees;
+using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
@@ -21,11 +25,15 @@ internal enum ElementsDetailsTab
 
 internal sealed class ElementsViewModel : ActivatableViewModel
 {
+    private const int MaxSearchMatches = 1000;
+    private const int MaxSearchTextPreviewLength = 120;
+
     private readonly DevToolsSession _session;
     private readonly Action<object>? _openInGlobalEventsAction;
     private readonly BoxModelAdorner _treeHoverAdorner = new();
-    private readonly List<ElementTreeNode> _searchMatches = [];
+    private readonly List<object> _searchMatches = [];
     private int _searchMatchIndex = -1;
+    private bool _searchMatchesCapped;
     private ElementsTreeMode _treeMode;
     private ElementsDetailsTab _selectedDetailsTab;
     private PropertiesExplorerMode _preferredPropertiesMode;
@@ -405,6 +413,9 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
     protected override void OnDisposing()
     {
+        _searchMatches.Clear();
+        _searchMatchIndex = -1;
+        _searchMatchesCapped = false;
         _treeHoverAdorner.Detach();
         DisposeCurrentDetails();
         _rootNode?.Dispose();
@@ -733,6 +744,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
     {
         _searchMatches.Clear();
         _searchMatchIndex = -1;
+        _searchMatchesCapped = false;
 
         if (!TreeFilter.HasActiveFilter || _rootNode is null)
         {
@@ -742,7 +754,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
             return;
         }
 
-        CollectMatches(_rootNode, maxDepth: 16);
+        CollectTargetMatches(_rootNode.Target);
         FindNextCommand.RaiseCanExecuteChanged();
         FindPreviousCommand.RaiseCanExecuteChanged();
 
@@ -756,42 +768,197 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         SelectMatch(_searchMatches[0]);
     }
 
-    private void CollectMatches(ElementTreeNode node, int maxDepth)
+    private void CollectTargetMatches(object rootTarget)
     {
-        if (MatchesNode(node))
-        {
-            _searchMatches.Add(node);
-        }
+        var visited = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<object>();
+        stack.Push(rootTarget);
 
-        if (maxDepth <= 0)
+        while (stack.Count > 0)
         {
-            return;
-        }
+            var current = stack.Pop();
+            if (!visited.Add(current) || current is BoxModelAdorner || AvaloniaInternals.DoesBelongToDevTools(current))
+            {
+                continue;
+            }
 
-        node.EnsureChildrenInitialized();
-        foreach (var child in node.Children)
-        {
-            CollectMatches(child, maxDepth - 1);
+            if (MatchesTarget(current))
+            {
+                _searchMatches.Add(current);
+                if (_searchMatches.Count >= MaxSearchMatches)
+                {
+                    _searchMatchesCapped = true;
+                    return;
+                }
+            }
+
+            var children = new List<object>();
+            CollectSearchChildren(current, children);
+            for (var i = children.Count - 1; i >= 0; i--)
+            {
+                stack.Push(children[i]);
+            }
         }
     }
 
-    private bool MatchesNode(ElementTreeNode node)
+    private void CollectSearchChildren(object current, List<object> children)
+    {
+        if (current is Application)
+        {
+            foreach (var topLevel in _session.RootRegistry.HostTopLevels)
+            {
+                children.Add(topLevel);
+            }
+
+            return;
+        }
+
+        if (_treeMode == ElementsTreeMode.Logical)
+        {
+            if (current is ILogical logical)
+            {
+                foreach (var child in logical.LogicalChildren)
+                {
+                    children.Add(child);
+                }
+            }
+
+            return;
+        }
+
+        if (current is Visual visual)
+        {
+            foreach (var child in AvaloniaInternals.GetVisualChildren(visual))
+            {
+                children.Add(child);
+            }
+        }
+
+        if (_treeMode == ElementsTreeMode.Hybrid && current is ILogical hybridLogical)
+        {
+            foreach (var child in hybridLogical.LogicalChildren)
+            {
+                children.Add(child);
+            }
+        }
+
+        if (current is Popup popup && AvaloniaInternals.GetPopupHost(popup) is Control popupHost)
+        {
+            children.Add(popupHost);
+        }
+        else if (current is Control control)
+        {
+            AddHostedPopupRoot(control.ContextMenu, children);
+            AddHostedPopupRoot(control.ContextFlyout, children);
+            AddHostedPopupRoot(control.GetValue(FlyoutBase.AttachedFlyoutProperty), children);
+            if (control is Button { Flyout: { } buttonFlyout })
+            {
+                AddHostedPopupRoot(buttonFlyout, children);
+            }
+        }
+    }
+
+    private static void AddHostedPopupRoot(object? provider, List<object> children)
+    {
+        if (provider is ContextMenu { IsOpen: true } menu)
+        {
+            children.Add(menu);
+        }
+        else if (provider is IPopupHostProvider { PopupHost: Control hostControl })
+        {
+            children.Add(hostControl);
+        }
+    }
+
+    private bool MatchesTarget(object target)
     {
         var raw = TreeFilter.FilterText;
+        var comparison = TreeFilter.UseCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        var styled = target as StyledElement;
+
         if (raw.StartsWith('#') && raw.Length > 1)
         {
             var term = raw[1..];
-            return !string.IsNullOrEmpty(node.ElementName) &&
-                node.ElementName.Contains(term, TreeFilter.UseCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            var name = styled?.Name;
+            if (string.IsNullOrEmpty(name))
+            {
+                return false;
+            }
+
+            return TreeFilter.UseWholeWord
+                ? string.Equals(name, term, comparison)
+                : name.Contains(term, comparison);
         }
 
         if (raw.StartsWith('.') && raw.Length > 1)
         {
-            return !string.IsNullOrEmpty(node.ClassesText) &&
-                node.ClassesText.Contains(raw, TreeFilter.UseCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            var term = raw[1..];
+            if (styled is null || styled.Classes.Count == 0)
+            {
+                return false;
+            }
+
+            foreach (var cls in styled.Classes)
+            {
+                if (TreeFilter.UseWholeWord
+                    ? string.Equals(cls, term, comparison)
+                    : cls.Contains(term, comparison))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
-        return TreeFilter.Matches(node.GetSearchText());
+        var searchText = BuildTargetSearchText(target, styled);
+        return TreeFilter.Matches(searchText);
+    }
+
+    private static string BuildTargetSearchText(object target, StyledElement? styled)
+    {
+        var typeName = target.GetType().Name;
+        var name = styled?.Name;
+        var classes = styled?.Classes;
+        var dataContextType = styled?.DataContext?.GetType().Name;
+        var previewText = target switch
+        {
+            TextBlock textBlock when !string.IsNullOrEmpty(textBlock.Text) => textBlock.Text.TruncateUtf16(MaxSearchTextPreviewLength),
+            ContentControl { Content: string content } when !string.IsNullOrEmpty(content) => content.TruncateUtf16(MaxSearchTextPreviewLength),
+            _ => null,
+        };
+
+        var sb = new System.Text.StringBuilder(typeName.Length + 48);
+        sb.Append(typeName);
+        if (!string.IsNullOrEmpty(name))
+        {
+            sb.Append(" #");
+            sb.Append(name);
+        }
+
+        if (classes is { Count: > 0 })
+        {
+            sb.Append(' ');
+            foreach (var cls in classes)
+            {
+                sb.Append('.');
+                sb.Append(cls);
+            }
+        }
+
+        if (!string.IsNullOrEmpty(dataContextType))
+        {
+            sb.Append(' ');
+            sb.Append(dataContextType);
+        }
+
+        if (!string.IsNullOrEmpty(previewText))
+        {
+            sb.Append(' ');
+            sb.Append(previewText);
+        }
+
+        return sb.ToString();
     }
 
     private void StepSearchMatch(int delta)
@@ -805,17 +972,15 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         SelectMatch(_searchMatches[_searchMatchIndex]);
     }
 
-    private void SelectMatch(ElementTreeNode match)
+    private void SelectMatch(object target)
     {
-        var current = match.Parent;
-        while (current is not null)
+        if (_rootNode?.FindOrExpandNodeForTarget(target) is { } match)
         {
-            current.IsExpanded = true;
-            current = current.Parent;
+            SelectedNode = match;
         }
 
-        SelectedNode = match;
-        FindStatusText = $"{_searchMatchIndex + 1}/{_searchMatches.Count}";
+        var countText = _searchMatchesCapped ? $"{_searchMatches.Count}+" : _searchMatches.Count.ToString(CultureInfo.InvariantCulture);
+        FindStatusText = $"{_searchMatchIndex + 1}/{countText}";
     }
 
     private void CopySelector()

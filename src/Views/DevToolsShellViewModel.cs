@@ -67,11 +67,13 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         ];
 
         var hotKeys = session.Options.HotKeys;
+        var inspectGestureText = FormatKeyGesture(hotKeys.InspectHoveredControl);
+        InspectHintText = $"Press {inspectGestureText} over a control to inspect.";
         HotKeyItems =
         [
-            new HotKeyItem(session.Options.Gesture.ToString(), "Open / Activate DevTools", "Opens the singleton DevTools window."),
+            new HotKeyItem(FormatKeyGesture(session.Options.Gesture), "Open / Activate DevTools", "Opens the singleton DevTools window."),
             new HotKeyItem(
-                hotKeys.InspectHoveredControl.ToString(),
+                inspectGestureText,
                 "Inspect Control Under Pointer",
                 "Selects the visual currently under the host pointer."),
             new HotKeyItem(
@@ -146,6 +148,39 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public IReadOnlyList<SpeedPresetItem> SpeedPresets { get; }
 
     public IReadOnlyList<HotKeyItem> HotKeyItems { get; }
+
+    public string InspectHintText { get; }
+
+    private static string FormatKeyGesture(KeyGesture gesture)
+    {
+        if (gesture.Key != Key.None)
+        {
+            return gesture.ToString();
+        }
+
+        var parts = new List<string>(4);
+        if (gesture.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            parts.Add("Ctrl");
+        }
+
+        if (gesture.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            parts.Add("Alt");
+        }
+
+        if (gesture.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            parts.Add("Shift");
+        }
+
+        if (gesture.KeyModifiers.HasFlag(KeyModifiers.Meta))
+        {
+            parts.Add("Meta");
+        }
+
+        return parts.Count > 0 ? string.Join('+', parts) : "None";
+    }
 
     public DevToolsViewKind SelectedViewKind
     {

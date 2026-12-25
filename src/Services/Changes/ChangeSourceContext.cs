@@ -156,7 +156,9 @@ internal static class ChangeContextCapture
         IValueFrameDiagnostic? matchedFrame = null;
         object? matchedRawValue = null;
 
-        foreach (var frame in frames.OrderBy(static f => f.Priority))
+        // ValueStore.AppliedFrames is ordered earliest-declared first while Avalonia resolves
+        // same-priority ties last-declared-wins; LINQ OrderBy is stable, so reverse first to match winning frames first.
+        foreach (var frame in frames.Reverse().OrderBy(static f => f.Priority))
         {
             if (!frame.IsActive || frame.Type == IValueFrameDiagnostic.FrameType.Local)
             {

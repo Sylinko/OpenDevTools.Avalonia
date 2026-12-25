@@ -235,6 +235,82 @@ public class ElementPickerServiceTests
         });
     }
 
+    [Test]
+    public void ModifierOnlyInspectHotKey_IgnoresChordWithOtherKey_AndTriggersOnCleanRelease()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var application = Application.Current;
+            Assert.That(application, Is.Not.Null);
+            if (application is null)
+            {
+                return;
+            }
+
+            var targetButton = new Button
+            {
+                Width = 120,
+                Height = 40,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Content = "Inspect Target",
+            };
+            var window = new Window
+            {
+                Width = 200,
+                Height = 200,
+                Content = targetButton,
+            };
+            window.Show();
+            try
+            {
+                using var clockService = new ControllableClockService(new StubGlobalClock(), registerAsGlobal: false);
+                using var rootRegistry = new DevToolsRootRegistry(application);
+                using var popupFreezeService = new PopupFreezeService(rootRegistry);
+                using var pickerService = new ElementPickerService(
+                    rootRegistry,
+                    clockService,
+                    popupFreezeService,
+                    new XamlSourceInfoLocator(),
+                    new HotKeyConfiguration());
+                pickerService.IsHotKeysActive = true;
+
+                window.MouseMove(new Point(20, 20));
+
+                // Ctrl+Shift+V must NOT trigger inspect.
+                window.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, string.Empty);
+                window.KeyPress(Key.LeftShift, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.ShiftLeft, string.Empty);
+                window.KeyPress(Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, string.Empty);
+                window.KeyRelease(Key.V, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.V, string.Empty);
+                window.KeyRelease(Key.LeftShift, RawInputModifiers.Control, PhysicalKey.ShiftLeft, string.Empty);
+                window.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, string.Empty);
+
+                Assert.That(pickerService.SelectedVisual, Is.Null);
+
+                // Clean Ctrl+Shift press and release over host DOES trigger inspect.
+                window.KeyPress(Key.LeftCtrl, RawInputModifiers.Control, PhysicalKey.ControlLeft, string.Empty);
+                window.KeyPress(Key.LeftShift, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.ShiftLeft, string.Empty);
+                window.KeyRelease(Key.LeftShift, RawInputModifiers.Control, PhysicalKey.ShiftLeft, string.Empty);
+                window.KeyRelease(Key.LeftCtrl, RawInputModifiers.None, PhysicalKey.ControlLeft, string.Empty);
+
+                Assert.That(pickerService.SelectedVisual, Is.Not.Null);
+
+                pickerService.ResetOnWindowClosed();
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(pickerService.IsPicking, Is.False);
+                    Assert.That(pickerService.IsHotKeysActive, Is.False);
+                    Assert.That(pickerService.SelectedVisual, Is.Null);
+                    Assert.That(pickerService.FocusedElement, Is.Null);
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     private sealed class RawInputObserver(Action<RawInputEventArgs> onNext) : IObserver<RawInputEventArgs>
     {
         public void OnCompleted()

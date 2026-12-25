@@ -475,7 +475,9 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var frames = AvaloniaInternals.GetStyleValueFrames(_styledElement).OrderBy(frame => frame.Priority);
+        // ValueStore.AppliedFrames is ordered earliest-declared first while Avalonia resolves
+        // same-priority ties last-declared-wins; LINQ OrderBy is stable, so reverse first to put winners first.
+        var frames = AvaloniaInternals.GetStyleValueFrames(_styledElement).Reverse().OrderBy(static frame => frame.Priority);
         Action<object>? revealOnTarget = _revealResource is { } callback
             ? key => callback(_target, key)
             : null;

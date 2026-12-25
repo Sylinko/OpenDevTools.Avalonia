@@ -1185,12 +1185,24 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     private void OnClrPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        var propertyName = e.PropertyName;
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => QueueClrPropertyRefresh(propertyName), DispatcherPriority.Background);
+            return;
+        }
+
+        QueueClrPropertyRefresh(propertyName);
+    }
+
+    private void QueueClrPropertyRefresh(string? propertyName)
+    {
         if (_isDisposed)
         {
             return;
         }
 
-        if (string.IsNullOrEmpty(e.PropertyName))
+        if (string.IsNullOrEmpty(propertyName))
         {
             foreach (var name in _nameEntryMap.Keys)
             {
@@ -1199,13 +1211,24 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
         else
         {
-            _dirtyNames.Add(e.PropertyName);
+            _dirtyNames.Add(propertyName);
         }
 
         ScheduleRefresh();
     }
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(QueueCollectionRefresh, DispatcherPriority.Background);
+            return;
+        }
+
+        QueueCollectionRefresh();
+    }
+
+    private void QueueCollectionRefresh()
     {
         if (_isDisposed)
         {

@@ -21,6 +21,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     private Point _lastHostClientPoint;
     private PixelPoint? _lastHostScreenPoint;
     private BoxModelAdorner? _hoverAdorner;
+    private bool _pendingModifierOnlyInspect;
     private bool _shouldSuppressNextLeftButtonUp;
     private bool _shouldSuppressNextRightButtonUp;
     private bool _isDisposed;
@@ -66,12 +67,16 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             }
 
             field = value;
-            if (!value && !IsPicking)
+            if (!value)
             {
-                _lastHostTopLevel = null;
-                _lastHostScreenPoint = null;
-                PointerOverRoot = null;
-                PointerOverElement = null;
+                _pendingModifierOnlyInspect = false;
+                if (!IsPicking)
+                {
+                    _lastHostTopLevel = null;
+                    _lastHostScreenPoint = null;
+                    PointerOverRoot = null;
+                    PointerOverElement = null;
+                }
             }
         }
     }
@@ -91,6 +96,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
                 ClearHover();
             }
 
+            _pendingModifierOnlyInspect = false;
             _shouldSuppressNextLeftButtonUp = false;
             _shouldSuppressNextRightButtonUp = false;
         }
@@ -172,6 +178,25 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         VisualSelected?.Invoke(visual);
     }
 
+    public void RefreshFocusedElement()
+    {
+        UpdateFocusedElement();
+    }
+
+    public void ResetOnWindowClosed()
+    {
+        IsPicking = false;
+        IsHotKeysActive = false;
+        _pendingModifierOnlyInspect = false;
+        _lastHostTopLevel = null;
+        _lastHostScreenPoint = null;
+        SelectedVisual = null;
+        PointerOverRoot = null;
+        PointerOverElement = null;
+        FocusedElement = null;
+        ClearHover();
+    }
+
     public void Dispose()
     {
         if (_isDisposed)
@@ -182,6 +207,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         _isDisposed = true;
         _shouldSuppressNextLeftButtonUp = false;
         _shouldSuppressNextRightButtonUp = false;
+        _pendingModifierOnlyInspect = false;
         _lastHostTopLevel = null;
         _lastHostScreenPoint = null;
         SelectedVisual = null;
@@ -201,6 +227,11 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (e is RawPointerEventArgs pointerArgs)
         {
+            if (pointerArgs.Type is RawPointerEventType.LeftButtonDown or RawPointerEventType.RightButtonDown or RawPointerEventType.MiddleButtonDown)
+            {
+                _pendingModifierOnlyInspect = false;
+            }
+
             if (IsHotKeysActive || IsPicking)
             {
                 TrackPointer(pointerArgs);
@@ -256,9 +287,18 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             return;
         }
 
-        if (e is RawKeyEventArgs { Type: RawKeyEventType.KeyDown } keyArgs)
+        if (e is not RawKeyEventArgs keyArgs)
         {
-            HandleGlobalHotKey(keyArgs);
+            return;
+        }
+
+        if (keyArgs.Type == RawKeyEventType.KeyDown)
+        {
+            HandleGlobalHotKeyDown(keyArgs);
+        }
+        else if (keyArgs.Type == RawKeyEventType.KeyUp)
+        {
+            HandleGlobalHotKeyUp(keyArgs);
         }
     }
 
@@ -269,6 +309,9 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (AvaloniaInternals.DoesBelongToDevTools(e.Root.FocusRoot))
         {
+            _lastHostTopLevel = null;
+            _lastHostScreenPoint = null;
+            _pendingModifierOnlyInspect = false;
             return;
         }
 
@@ -346,7 +389,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         }
     }
 
-    private void HandleGlobalHotKey(RawKeyEventArgs e)
+    private void HandleGlobalHotKeyDown(RawKeyEventArgs e)
     {
         if (!IsHotKeysActive)
         {
@@ -355,6 +398,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.TogglePopupFreeze, e.Key, e.Modifiers))
         {
+            _pendingModifierOnlyInspect = false;
             _popupFreezeService.ToggleFreeze();
             e.Handled = true;
             return;
@@ -362,6 +406,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.ToggleTimeFreeze, e.Key, e.Modifiers))
         {
+            _pendingModifierOnlyInspect = false;
             _clockService.ToggleFreeze();
             e.Handled = true;
             return;
@@ -369,6 +414,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.ValueFramesFreeze, e.Key, e.Modifiers))
         {
+            _pendingModifierOnlyInspect = false;
             ValueFramesFreezeRequested?.Invoke(true);
             e.Handled = true;
             return;
@@ -376,6 +422,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.ValueFramesUnfreeze, e.Key, e.Modifiers))
         {
+            _pendingModifierOnlyInspect = false;
             ValueFramesFreezeRequested?.Invoke(false);
             e.Handled = true;
             return;
@@ -383,16 +430,60 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.ScreenshotSelectedControl, e.Key, e.Modifiers))
         {
+            _pendingModifierOnlyInspect = false;
             ScreenshotRequested?.Invoke();
             e.Handled = true;
             return;
         }
 
-        if (AvaloniaInternals.MatchesKeyGesture(_hotKeys.InspectHoveredControl, e.Key, e.Modifiers))
+        var inspectGesture = _hotKeys.InspectHoveredControl;
+        if (inspectGesture.Key == Key.None)
+        {
+            if (IsModifierKey(e.Key))
+            {
+                if (AvaloniaInternals.MatchesKeyGesture(inspectGesture, e.Key, e.Modifiers) &&
+                    _lastHostTopLevel is not null &&
+                    !AvaloniaInternals.DoesBelongToDevTools(PointerOverRoot?.FocusRoot))
+                {
+                    _pendingModifierOnlyInspect = true;
+                }
+            }
+            else
+            {
+                // Any non-modifier key (e.g. Ctrl+Shift+V/Z/Arrow) cancels the pending modifier-only inspect chord.
+                _pendingModifierOnlyInspect = false;
+            }
+        }
+        else if (AvaloniaInternals.MatchesKeyGesture(inspectGesture, e.Key, e.Modifiers) &&
+                 _lastHostTopLevel is not null &&
+                 !AvaloniaInternals.DoesBelongToDevTools(PointerOverRoot?.FocusRoot))
         {
             InspectHoveredAtLastPointer();
         }
     }
+
+    private void HandleGlobalHotKeyUp(RawKeyEventArgs e)
+    {
+        if (!IsHotKeysActive ||
+            !_pendingModifierOnlyInspect ||
+            _hotKeys.InspectHoveredControl.Key != Key.None ||
+            !IsModifierKey(e.Key))
+        {
+            return;
+        }
+
+        _pendingModifierOnlyInspect = false;
+        if (_lastHostTopLevel is not null && !AvaloniaInternals.DoesBelongToDevTools(PointerOverRoot?.FocusRoot))
+        {
+            InspectHoveredAtLastPointer();
+        }
+    }
+
+    private static bool IsModifierKey(Key key) => key is
+        Key.LeftCtrl or Key.RightCtrl or
+        Key.LeftShift or Key.RightShift or
+        Key.LeftAlt or Key.RightAlt or
+        Key.LWin or Key.RWin;
 
     private void InspectHoveredAtLastPointer()
     {
@@ -506,7 +597,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
     private void OnKeyboardPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(KeyboardDevice.FocusedElement))
+        if (e.PropertyName == nameof(KeyboardDevice.FocusedElement) && (IsHotKeysActive || IsPicking))
         {
             UpdateFocusedElement();
         }

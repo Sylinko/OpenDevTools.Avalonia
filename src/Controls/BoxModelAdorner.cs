@@ -1,3 +1,4 @@
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using OpenDevTools.Avalonia.Internals;
@@ -166,6 +167,11 @@ internal sealed class BoxModelAdorner : Control, IDevToolsRoot
             return target.GetValue(Border.BorderThicknessProperty);
         }
 
+        if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, ContentPresenter.BorderThicknessProperty))
+        {
+            return target.GetValue(ContentPresenter.BorderThicknessProperty);
+        }
+
         if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, TemplatedControl.BorderThicknessProperty))
         {
             return target.GetValue(TemplatedControl.BorderThicknessProperty);
@@ -179,6 +185,11 @@ internal sealed class BoxModelAdorner : Control, IDevToolsRoot
         if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, Decorator.PaddingProperty))
         {
             return target.GetValue(Decorator.PaddingProperty);
+        }
+
+        if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, ContentPresenter.PaddingProperty))
+        {
+            return target.GetValue(ContentPresenter.PaddingProperty);
         }
 
         if (AvaloniaPropertyRegistry.Instance.IsRegistered(target, TemplatedControl.PaddingProperty))

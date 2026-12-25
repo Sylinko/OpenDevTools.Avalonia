@@ -165,4 +165,58 @@ public class ElementsViewSearchTests
             }
         });
     }
+
+    [Test]
+    public void DeepTreeSearch_FindsNodeDeeperThan16Levels_WithoutExpandingUnrelatedSibling()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            var leaf = new TextBlock { Name = "DeepLeaf", Text = "FindMe" };
+            Control current = leaf;
+            for (var i = 0; i < 22; i++)
+            {
+                current = new Border { Child = current };
+            }
+
+            var unrelatedBranch = new Border { Child = new Border { Child = new TextBlock { Text = "Other" } } };
+            var rootPanel = new StackPanel { Children = { unrelatedBranch, current } };
+            using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+            var hostWindow = new Window { Width = 300, Height = 200, Content = rootPanel };
+            hostWindow.Show();
+            hostWindow.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+
+            using var elementsVm = new ElementsViewModel(session);
+            try
+            {
+                elementsVm.TreeFilter.FilterText = "#DeepLeaf";
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(elementsVm.FindStatusText, Is.EqualTo("1/1"));
+                    Assert.That(elementsVm.SelectedNode?.Target, Is.SameAs(leaf));
+                }
+
+                var hostNode = elementsVm.RootNodes[0].Children.FirstOrDefault(n => ReferenceEquals(n.Target, hostWindow));
+                Assert.That(hostNode, Is.Not.Null);
+                var unrelatedNode = hostNode?.Children
+                    .SelectMany(static c => c.Children)
+                    .FirstOrDefault(n => ReferenceEquals(n.Target, unrelatedBranch));
+                if (unrelatedNode is not null)
+                {
+                    Assert.That(unrelatedNode.IsExpanded, Is.False);
+                }
+            }
+            finally
+            {
+                hostWindow.Close();
+            }
+        });
+    }
 }
