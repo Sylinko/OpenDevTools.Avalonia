@@ -1,9 +1,10 @@
 <UserControl
   x:Class="OpenDevTools.Avalonia.Views.Elements.ElementResourcesView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
-  xmlns:resources="using:OpenDevTools.Avalonia.Inspection.Resources" x:DataType="resources:ElementResourcesViewModel">
+  xmlns:resources="using:OpenDevTools.Avalonia.Inspection.Resources" x:Name="Self"
+  x:DataType="resources:ElementResourcesViewModel">
 
-  <Grid RowDefinitions="Auto,*,Auto">
+  <Grid RowDefinitions="Auto,Auto,*,Auto">
     <!--  Compact Scope + Filter Bar  -->
     <Border
       Grid.Row="0" Padding="6,4"
@@ -78,97 +79,188 @@
       </StackPanel>
     </Border>
 
-    <!--  Virtualized Scoped Resource List  -->
-    <Panel Grid.Row="1">
+    <!--  Compact Column Header Bar  -->
+    <Border
+      Grid.Row="1" Height="22"
+      Padding="6,0"
+      Background="{DynamicResource DevHeaderBrush}"
+      BorderBrush="{DynamicResource DevBorderBrush}"
+      BorderThickness="0,0,0,1">
+      <DockPanel LastChildFill="True">
+        <TextBlock
+          Classes="muted" DockPanel.Dock="Left"
+          Width="{Binding KeyColumnWidth}" Margin="0,0,6,0"
+          Padding="16,0,0,0" VerticalAlignment="Center"
+          FontSize="10" FontWeight="SemiBold"
+          Text="Key"/>
+        <TextBlock
+          Classes="muted" DockPanel.Dock="Right"
+          Width="48" Margin="6,0,0,0"
+          HorizontalAlignment="Right" VerticalAlignment="Center"
+          FontSize="10" FontWeight="SemiBold"
+          Text="Theme" TextAlignment="Right"/>
+        <TextBlock
+          Classes="muted" VerticalAlignment="Center"
+          FontSize="10" FontWeight="SemiBold"
+          Text="Value"/>
+      </DockPanel>
+    </Border>
+
+    <!--  Virtualized Grouped & Aligned Resource List  -->
+    <Panel
+      x:Name="ResourceListHost" Grid.Row="2"
+      ClipToBounds="True">
       <ListBox
-        x:Name="ResourceListBox" Classes="dev-resource-list"
-        controls:ListBoxAssist.AlternateRows="True" AutoScrollToSelectedItem="False"
+        x:Name="ResourceListBox" Classes="dev-resource-list dev-prop-list"
+        AutoScrollToSelectedItem="False"
         ItemsSource="{Binding Resources}"
+        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
         SelectedItem="{Binding SelectedResource, Mode=TwoWay}">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="resources:ElementResourceEntryViewModel">
-            <Border
-              Classes="dev-list-row" MinHeight="22"
-              Padding="6,2"
-              Opacity="{Binding RowOpacity}">
-              <Border.ContextMenu>
-                <ContextMenu>
-                  <MenuItem
-                    Command="{Binding CopyKeyCommand}"
-                    Header="Copy key"/>
-                  <MenuItem
-                    Command="{Binding CopyDynamicResourceCommand}"
-                    Header="Copy {DynamicResource}"/>
-                  <MenuItem
-                    Command="{Binding CopyValueCommand}"
-                    Header="Copy value"/>
-                  <MenuItem Header="-"/>
-                  <MenuItem
-                    Command="{Binding InspectValueCommand}"
-                    Header="Inspect value in Properties"
-                    IsEnabled="{Binding CanInspectValue}"/>
-                  <MenuItem
-                    Command="{Binding SelectOwnerCommand}"
-                    Header="Select owner in tree"
-                    IsEnabled="{Binding CanSelectOwner}"/>
-                  <MenuItem
-                    Command="{Binding GoToSourceCommand}"
-                    Header="Go to Source"
-                    IsEnabled="{Binding CanGoToSource}"/>
-                </ContextMenu>
-              </Border.ContextMenu>
-
-              <Grid
-                ColumnDefinitions="*,125,Auto" ColumnSpacing="6">
-                <DockPanel
-                  Grid.Column="0" VerticalAlignment="Center"
-                  ClipToBounds="True" LastChildFill="True">
-                  <Border
-                    DockPanel.Dock="Left" Width="10"
-                    Height="10" Margin="0,0,5,0"
-                    VerticalAlignment="Center"
-                    Background="{Binding PreviewBrush}"
-                    BorderBrush="{DynamicResource DevBorderBrush}"
-                    BorderThickness="1" CornerRadius="2"
-                    IsVisible="{Binding HasColorPreview}"/>
+            <StackPanel Spacing="0">
+              <!--  Inline Owner Group Header  -->
+              <Border
+                Classes="dev-prop-group"
+                Classes.first-group="{Binding IsFirstVisibleGroup}"
+                Cursor="Hand"
+                IsVisible="{Binding ShowGroupHeader}"
+                PointerPressed="OnGroupHeaderPointerPressed"
+                ToolTip.Tip="Click to jump to a resource group">
+                <DockPanel LastChildFill="True">
                   <TextBlock
-                    Classes="mono" VerticalAlignment="Center"
-                    controls:ToolTipAssist.ShowWhenTrimmed="True"
-                    Classes.shadowed="{Binding IsShadowed}"
-                    FontSize="11" FontWeight="Medium"
-                    Text="{Binding KeyDisplayText}"
+                    Classes="muted mono" DockPanel.Dock="Right"
+                    Margin="6,0,0,0" VerticalAlignment="Center"
+                    FontSize="10"
+                    Text="{Binding GroupCountText}"/>
+                  <TextBlock
+                    Classes="muted" VerticalAlignment="Center"
+                    FontSize="10.5" FontWeight="SemiBold"
+                    Text="{Binding GroupHeaderText}"
                     TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
+              </Border>
 
-                <TextBlock
-                  Classes="muted mono" Grid.Column="1"
-                  VerticalAlignment="Center" controls:ToolTipAssist.ShowWhenTrimmed="True"
-                  FontSize="11"
-                  Text="{Binding ValueSummary}"
-                  TextTrimming="CharacterEllipsis"/>
+              <!--  Aligned Resource Row  -->
+              <Border
+                Classes="dev-list-row" MinHeight="22"
+                Padding="6,2"
+                Classes.alt-row="{Binding IsAlternateRow}"
+                Opacity="{Binding RowOpacity}">
+                <Border.ContextMenu>
+                  <ContextMenu>
+                    <MenuItem
+                      Command="{Binding CopyKeyCommand}"
+                      Header="Copy key"/>
+                    <MenuItem
+                      Command="{Binding CopyDynamicResourceCommand}"
+                      Header="Copy {DynamicResource}"/>
+                    <MenuItem
+                      Command="{Binding CopyValueCommand}"
+                      Header="Copy value"/>
+                    <MenuItem Header="-"/>
+                    <MenuItem
+                      Command="{Binding InspectValueCommand}"
+                      Header="Inspect value in Properties"
+                      IsEnabled="{Binding CanInspectValue}"/>
+                    <MenuItem
+                      Command="{Binding SelectOwnerCommand}"
+                      Header="Select owner in tree"
+                      IsEnabled="{Binding CanSelectOwner}"/>
+                    <MenuItem
+                      Command="{Binding GoToSourceCommand}"
+                      Header="Go to Source"
+                      IsEnabled="{Binding CanGoToSource}"/>
+                  </ContextMenu>
+                </Border.ContextMenu>
 
-                <StackPanel
-                  Grid.Column="2" VerticalAlignment="Center"
-                  Orientation="Horizontal" Spacing="3">
-                  <Border
-                    Classes="dev-badge"
-                    IsVisible="{Binding HasThemeVariant}">
-                    <TextBlock Text="{Binding MatchedThemeVariantText}"/>
-                  </Border>
-                  <Border
-                    Classes="dev-badge" MaxWidth="140"
-                    Classes.accent="{Binding IsLocalTier}"
-                    ToolTip.Tip="{Binding OwnerLabel}">
+                <DockPanel LastChildFill="True">
+                  <!--  Col 0: Fixed 16px Swatch Slot + Key  -->
+                  <DockPanel
+                    DockPanel.Dock="Left"
+                    Width="{Binding #Self.ViewModel?.KeyColumnWidth}"
+                    Margin="0,0,6,0" VerticalAlignment="Center"
+                    ClipToBounds="True" LastChildFill="True">
+                    <Border
+                      DockPanel.Dock="Left" Width="16"
+                      VerticalAlignment="Center">
+                      <Border
+                        Width="10" Height="10"
+                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Background="{Binding PreviewBrush}"
+                        BorderBrush="{DynamicResource DevBorderBrush}"
+                        BorderThickness="1" CornerRadius="2"
+                        IsVisible="{Binding HasColorPreview}"/>
+                    </Border>
                     <TextBlock
-                      Text="{Binding CompactOwnerLabel}"
+                      Classes="mono" VerticalAlignment="Center"
+                      controls:ToolTipAssist.ShowWhenTrimmed="True"
+                      Classes.shadowed="{Binding IsShadowed}"
+                      FontSize="11" FontWeight="Medium"
+                      Text="{Binding KeyDisplayText}"
                       TextTrimming="CharacterEllipsis"/>
-                  </Border>
-                </StackPanel>
-              </Grid>
-            </Border>
+                  </DockPanel>
+
+                  <!--  Col 2: Reserved 48px Theme Column  -->
+                  <TextBlock
+                    Classes="muted" DockPanel.Dock="Right"
+                    Width="48" Margin="6,0,0,0"
+                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                    FontSize="10"
+                    IsVisible="{Binding HasThemeVariant}"
+                    Text="{Binding MatchedThemeVariantText}"
+                    TextAlignment="Right"/>
+                  <Border
+                    DockPanel.Dock="Right" Width="48"
+                    Margin="6,0,0,0"
+                    IsVisible="{Binding !HasThemeVariant}"/>
+
+                  <!--  Col 1: Strictly Aligned Value Column  -->
+                  <TextBlock
+                    Classes="muted mono" VerticalAlignment="Center"
+                    controls:ToolTipAssist.ShowWhenTrimmed="True"
+                    FontSize="11"
+                    Text="{Binding ValueSummary}"
+                    TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+              </Border>
+            </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+
+      <!--  Sticky Group Header Overlay  -->
+      <Border
+        x:Name="StickyGroupHeader" Classes="dev-prop-group dev-prop-sticky"
+        VerticalAlignment="Top" Cursor="Hand"
+        IsVisible="False" PointerPressed="OnGroupHeaderPointerPressed"
+        ToolTip.Tip="Click to jump to a resource group">
+        <DockPanel>
+          <controls:DevIcon
+            DockPanel.Dock="Right" Margin="4,0,0,0"
+            VerticalAlignment="Center" Kind="ChevronDown"
+            Opacity="0.6" Size="10"/>
+          <TextBlock
+            x:Name="StickyGroupHeaderText" Classes="muted"
+            VerticalAlignment="Center" FontSize="10.5"
+            FontWeight="SemiBold"/>
+        </DockPanel>
+      </Border>
+
+      <!--  In-Table Key Column Resizer  -->
+      <Border
+        x:Name="ColumnResizer" Classes="dev-col-resizer"
+        Width="7" HorizontalAlignment="Left"
+        VerticalAlignment="Stretch" Background="Transparent"
+        Cursor="SizeWestEast" PointerCaptureLost="OnColumnResizerPointerCaptureLost"
+        PointerMoved="OnColumnResizerPointerMoved" PointerPressed="OnColumnResizerPointerPressed"
+        PointerReleased="OnColumnResizerPointerReleased" ToolTip.Tip="Drag to resize column (double-click to reset)">
+        <Border
+          Classes="dev-col-resizer-line" Width="1"
+          HorizontalAlignment="Center" VerticalAlignment="Stretch"
+          Background="{DynamicResource DevAccentBrush}"
+          IsHitTestVisible="False"/>
+      </Border>
 
       <TextBlock
         Classes="muted" MaxWidth="260"
@@ -181,7 +273,7 @@
 
     <!--  Compact Bottom Detail Strip  -->
     <Border
-      Grid.Row="2" Padding="8,6"
+      Grid.Row="3" Padding="8,6"
       Background="{DynamicResource DevHeaderBrush}"
       BorderBrush="{DynamicResource DevBorderBrush}"
       BorderThickness="0,1,0,0"

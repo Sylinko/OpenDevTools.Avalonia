@@ -473,24 +473,23 @@ public class DevToolsChangeLedgerTests
 
                 var bgSlots = bgRow.GetVisualDescendants().OfType<Panel>().Where(p => p.Classes.Contains("dev-row-action-slot")).ToList();
                 var btSlots = btRow.GetVisualDescendants().OfType<Panel>().Where(p => p.Classes.Contains("dev-row-action-slot")).ToList();
-                var bgUndoSlot = bgSlots[0];
-                var bgDrillSlot = bgSlots[1];
-                var btDrillSlot = btSlots[1];
+                var bgDrillSlot = bgSlots[0];
+                var btDrillSlot = btSlots[0];
 
                 var bgHostRight = bgHost.TranslatePoint(new Point(bgHost.Bounds.Width, 0), paneView)?.X ?? 0;
+                var bgUndoLeft = bgUndo.TranslatePoint(default, paneView)?.X ?? 0;
+                var bgUndoRight = bgUndo.TranslatePoint(new Point(bgUndo.Bounds.Width, 0), paneView)?.X ?? 0;
                 var bgPinLeft = bgPin.TranslatePoint(default, paneView)?.X ?? 0;
                 var bgPinRight = bgPin.TranslatePoint(new Point(bgPin.Bounds.Width, 0), paneView)?.X ?? 0;
                 var btPinLeft = btPin.TranslatePoint(default, paneView)?.X ?? 0;
                 var cornerPinLeft = cornerPin.TranslatePoint(default, paneView)?.X ?? 0;
-                var bgUndoSlotLeft = bgUndoSlot.TranslatePoint(default, paneView)?.X ?? 0;
-                var bgUndoSlotRight = bgUndoSlot.TranslatePoint(new Point(bgUndoSlot.Bounds.Width, 0), paneView)?.X ?? 0;
                 var bgDrillSlotLeft = bgDrillSlot.TranslatePoint(default, paneView)?.X ?? 0;
                 var bgDrillSlotRight = bgDrillSlot.TranslatePoint(new Point(bgDrillSlot.Bounds.Width, 0), paneView)?.X ?? 0;
                 var btDrillSlotRight = btDrillSlot.TranslatePoint(new Point(btDrillSlot.Bounds.Width, 0), paneView)?.X ?? 0;
 
-                Assert.That(bgHostRight, Is.LessThan(bgPinLeft));
-                Assert.That(bgPinRight, Is.EqualTo(bgUndoSlotLeft).Within(0.5));
-                Assert.That(bgUndoSlotRight, Is.EqualTo(bgDrillSlotLeft).Within(0.5));
+                Assert.That(bgHostRight, Is.LessThan(bgUndoLeft));
+                Assert.That(bgUndoRight, Is.EqualTo(bgPinLeft).Within(0.5));
+                Assert.That(bgPinRight, Is.EqualTo(bgDrillSlotLeft).Within(0.5));
                 Assert.That(bgPinLeft, Is.EqualTo(btPinLeft).Within(0.5));
                 Assert.That(bgPinLeft, Is.EqualTo(cornerPinLeft).Within(0.5));
                 Assert.That(bgDrillSlotRight, Is.EqualTo(btDrillSlotRight).Within(0.5));

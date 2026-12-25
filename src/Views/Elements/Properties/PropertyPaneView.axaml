@@ -617,6 +617,7 @@
                       <Button
                         Classes="dev-source-chip" DockPanel.Dock="Right"
                         Margin="4,0,0,0"
+                        Classes.default-source="{Binding IsDefaultSourceChip}"
                         Classes.expr-binding="{Binding IsBindingChip}"
                         Classes.expr-compiled="{Binding IsCompiledBindingChip}"
                         Classes.expr-error="{Binding IsErrorChip}"
@@ -627,7 +628,7 @@
                         Classes.expr-template="{Binding IsTemplateBindingChip}"
                         Classes.interactive="{Binding CanInspectValueSource}"
                         Click="OnSourceChipClick"
-                        IsVisible="{Binding HasSourceBadge}"
+                        IsVisible="{Binding ShowSourceChip}"
                         PointerEntered="OnSourceChipPointerEntered">
                         <StackPanel
                           Orientation="Horizontal" Spacing="2">
@@ -638,7 +639,7 @@
                             Size="10"/>
                           <TextBlock
                             VerticalAlignment="Center"
-                            Text="{Binding SourceBadgeText}"/>
+                            Text="{Binding EffectiveSourceChipText}"/>
                         </StackPanel>
                       </Button>
                       <TextBlock
@@ -654,17 +655,24 @@
                     <views:PropertyValueRowPanel
                       ColumnSpacing="6"
                       MaxValueWidth="{Binding #Self.ViewModel?.ValueColumnWidth}"
-                      MinActionsWidth="88">
+                      MinActionsWidth="46">
                       <views:PropertyRowEditorHost
                         x:Name="EditorHost" VerticalAlignment="Center"
                         Entry="{Binding}"
                         Explorer="{Binding #Self.ViewModel?.Explorer}"
                         Pane="{Binding #Self.ViewModel}"/>
 
-                      <!--  Col 2: Right-Aligned Zero-Spacing Fixed-Slot Actions (Collection -> Pin -> Undo -> Inspect)  -->
+                      <!--  Col 2: Right-Aligned Actions (Undo -> Remove -> Pin -> Inspect slot)  -->
                       <StackPanel
                         HorizontalAlignment="Right" VerticalAlignment="Center"
                         Orientation="Horizontal" Spacing="0">
+                        <Button
+                          Classes="dev-icon-btn dev-row-icon-btn"
+                          Command="{Binding RevertSessionChangeCommand}"
+                          IsVisible="{Binding IsSessionModified}"
+                          ToolTip.Tip="Revert DevTools change">
+                          <controls:DevIcon Kind="Undo"/>
+                        </Button>
                         <Button
                           Classes="dev-icon-btn dev-row-icon-btn"
                           Command="{Binding RemoveItemCommand}"
@@ -680,15 +688,6 @@
                           ToolTip.Tip="{Binding PinToolTip}">
                           <controls:DevIcon Kind="{Binding PinIconKind}"/>
                         </Button>
-                        <Panel Classes="dev-row-action-slot">
-                          <Button
-                            Classes="dev-icon-btn dev-row-icon-btn"
-                            Command="{Binding RevertSessionChangeCommand}"
-                            IsVisible="{Binding IsSessionModified}"
-                            ToolTip.Tip="Revert DevTools change">
-                            <controls:DevIcon Kind="Undo"/>
-                          </Button>
-                        </Panel>
                         <Panel Classes="dev-row-action-slot">
                           <Button
                             Classes="dev-icon-btn dev-row-icon-btn dev-drill-btn"

@@ -174,6 +174,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     public PropertiesExplorerViewModel Explorer => _explorer;
 
+    internal bool IsDisposed => _isDisposed;
+
     public object Target { get; }
 
     public PropertyPathSegment Segment { get; }

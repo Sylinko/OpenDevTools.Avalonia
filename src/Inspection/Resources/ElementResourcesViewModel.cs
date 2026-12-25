@@ -81,6 +81,10 @@ internal sealed class ElementResourceEntryViewModel
             _ => definition.ScopeTier.ToString(),
         };
         IsLocalTier = definition.IsOwnedByTarget;
+        GroupKey = $"{definition.HostDepth}|{CompactOwnerLabel}";
+        GroupHeaderText = definition.IsOwnedByTarget
+            ? $"Local ({CompactOwnerLabel})"
+            : CompactOwnerLabel;
 
         IsShadowed = definition.IsShadowed;
         ShadowedByOwnerLabel = definition.ShadowedByOwnerLabel;
@@ -139,6 +143,20 @@ internal sealed class ElementResourceEntryViewModel
     public string ScopeTierLabel { get; }
 
     public bool IsLocalTier { get; }
+
+    public string GroupKey { get; }
+
+    public string GroupHeaderText { get; }
+
+    public bool IsFirstInGroup { get; internal set; }
+
+    public bool IsFirstVisibleGroup { get; internal set; }
+
+    public bool ShowGroupHeader => IsFirstInGroup;
+
+    public string GroupCountText { get; internal set; } = string.Empty;
+
+    public bool IsAlternateRow { get; internal set; }
 
     public string MatchedThemeVariantText { get; }
 
@@ -237,6 +255,10 @@ internal sealed class ElementResourceEntryViewModel
 
 internal sealed class ElementResourcesViewModel : ActivatableViewModel
 {
+    public const double DefaultKeyColumnWidth = 220.0;
+    public const double MinKeyColumnWidth = 110.0;
+    public const double MaxKeyColumnWidth = 480.0;
+
     private static readonly TimeSpan RefreshThrottleInterval = TimeSpan.FromMilliseconds(120);
 
     private readonly AvaloniaObject _target;
@@ -337,6 +359,48 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
     {
         get => _effectiveThemeVariantText;
         private set => SetProperty(ref _effectiveThemeVariantText, value);
+    }
+
+    public double KeyColumnWidth
+    {
+        get;
+        set => SetProperty(ref field, Math.Clamp(value, MinKeyColumnWidth, MaxKeyColumnWidth));
+    } = DefaultKeyColumnWidth;
+
+    public IReadOnlyList<(string Title, int Count, ElementResourceEntryViewModel FirstEntry)> GetVisibleGroups()
+    {
+        var groups = new List<(string Title, int Count, ElementResourceEntryViewModel FirstEntry)>();
+        string? currentKey = null;
+        string? currentTitle = null;
+        ElementResourceEntryViewModel? currentFirst = null;
+        var currentCount = 0;
+
+        foreach (var entry in Resources)
+        {
+            if (currentKey is null || !string.Equals(entry.GroupKey, currentKey, StringComparison.Ordinal))
+            {
+                if (currentTitle is not null && currentFirst is not null)
+                {
+                    groups.Add((currentTitle, currentCount, currentFirst));
+                }
+
+                currentKey = entry.GroupKey;
+                currentTitle = entry.GroupHeaderText;
+                currentFirst = entry;
+                currentCount = 1;
+            }
+            else
+            {
+                currentCount++;
+            }
+        }
+
+        if (currentTitle is not null && currentFirst is not null)
+        {
+            groups.Add((currentTitle, currentCount, currentFirst));
+        }
+
+        return groups;
     }
 
     public string SummaryText
@@ -465,6 +529,12 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
             if (depthCompare != 0)
             {
                 return depthCompare;
+            }
+
+            var ownerCompare = StringComparer.OrdinalIgnoreCase.Compare(left.CompactOwnerLabel, right.CompactOwnerLabel);
+            if (ownerCompare != 0)
+            {
+                return ownerCompare;
             }
 
             var shadowedCompare = left.IsShadowed.CompareTo(right.IsShadowed);
@@ -836,6 +906,34 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
             }
 
             filtered.Add(entry);
+        }
+
+        // Compute contiguous group headers, counts, and per-group zebra stripes.
+        var i = 0;
+        var isFirstVisible = true;
+        while (i < filtered.Count)
+        {
+            var groupKey = filtered[i].GroupKey;
+            var groupEnd = i + 1;
+            while (groupEnd < filtered.Count && string.Equals(filtered[groupEnd].GroupKey, groupKey, StringComparison.Ordinal))
+            {
+                groupEnd++;
+            }
+
+            var groupCount = groupEnd - i;
+            var countText = groupCount.ToString(CultureInfo.InvariantCulture);
+            for (var j = i; j < groupEnd; j++)
+            {
+                var item = filtered[j];
+                var isFirst = j == i;
+                item.IsFirstInGroup = isFirst;
+                item.IsFirstVisibleGroup = isFirst && isFirstVisible;
+                item.GroupCountText = isFirst ? countText : string.Empty;
+                item.IsAlternateRow = (j - i) % 2 == 1;
+            }
+
+            isFirstVisible = false;
+            i = groupEnd;
         }
 
         Resources.ReplaceAll(filtered);

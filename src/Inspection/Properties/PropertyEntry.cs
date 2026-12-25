@@ -234,6 +234,9 @@ internal sealed class PropertyEntry : ObservableObject
                 RaisePropertyChanged(nameof(PriorityText));
                 RaisePropertyChanged(nameof(SourceBadgeText));
                 RaisePropertyChanged(nameof(HasSourceBadge));
+                RaisePropertyChanged(nameof(IsDefaultSourceChip));
+                RaisePropertyChanged(nameof(ShowSourceChip));
+                RaisePropertyChanged(nameof(EffectiveSourceChipText));
                 RaisePropertyChanged(nameof(HasSourceChipIcon));
                 RaisePropertyChanged(nameof(SourceChipIconKind));
                 RaisePropertyChanged(nameof(IsInheritedChip));
@@ -301,6 +304,12 @@ internal sealed class PropertyEntry : ObservableObject
         HasActiveExpression ||
         HasBindingError ||
         (!string.IsNullOrEmpty(PriorityText) && _priority != BindingPriority.Unset);
+
+    public bool IsDefaultSourceChip => CanInspectValueSource && !HasSourceBadge;
+
+    public bool ShowSourceChip => HasSourceBadge || CanInspectValueSource;
+
+    public string EffectiveSourceChipText => HasSourceBadge ? SourceBadgeText : "Default";
 
     public bool HasSourceChipIcon =>
         ExpressionKind != PropertyExpressionKind.None ||
@@ -854,6 +863,11 @@ internal sealed class PropertyEntry : ObservableObject
 
     public string BuildSourceChipToolTip()
     {
+        if (IsDefaultSourceChip)
+        {
+            return "Default value — click to inspect source or bind expression";
+        }
+
         if (_valueSourceSummary is not { } summary)
         {
             return PriorityText;
@@ -1172,6 +1186,9 @@ internal sealed class PropertyEntry : ObservableObject
         RaisePropertyChanged(nameof(HasExpressionText));
         RaisePropertyChanged(nameof(SourceBadgeText));
         RaisePropertyChanged(nameof(HasSourceBadge));
+        RaisePropertyChanged(nameof(IsDefaultSourceChip));
+        RaisePropertyChanged(nameof(ShowSourceChip));
+        RaisePropertyChanged(nameof(EffectiveSourceChipText));
         RaisePropertyChanged(nameof(HasSourceChipIcon));
         RaisePropertyChanged(nameof(SourceChipIconKind));
         RaisePropertyChanged(nameof(IsBindingChip));

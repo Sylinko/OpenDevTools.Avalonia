@@ -18,6 +18,7 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
     private EditableExpressionKind _editableKind = EditableExpressionKind.Binding;
     private string? _editValidationError;
     private string? _actionErrorMessage;
+    private bool _isPinnedWindow;
     private bool _isDisposed;
 
     public PropertyValueSourcePopoverViewModel(PropertyPaneViewModel pane, PropertyEntry entry)
@@ -28,8 +29,8 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
         _target = entry.Owner as AvaloniaObject;
         _property = entry.AvaloniaProperty;
 
-        CopyXamlFeedback = new CopyFeedbackState("Copy expression");
-        CopyProvenanceFeedback = new CopyFeedbackState("Copy provenance for AI");
+        CopyXamlFeedback = new CopyFeedbackState("Copy");
+        CopyProvenanceFeedback = new CopyFeedbackState("Copy for AI");
 
         DynamicResourceEditor = new DynamicResourceEditorViewModel(
             _target,
@@ -45,6 +46,7 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
 
         RefreshCommand = new RelayCommand(() => RefreshProvenance(refreshEntry: true, syncEditors: true));
         CloseCommand = new RelayCommand(() => CloseRequested?.Invoke(this, EventArgs.Empty));
+        SwitchToSourceTabCommand = new RelayCommand(() => ActiveTab = ValueSourcePopoverTab.Source);
         SwitchToEditTabCommand = new RelayCommand(() => ActiveTab = ValueSourcePopoverTab.Edit, () => CanEdit);
         CopyExpressionCommand = new RelayCommand(CopyExpression, () => CanCopyExpression);
         CopyProvenanceForAiCommand = new RelayCommand(CopyProvenanceForAi, () => CanCopyProvenanceForAi);
@@ -70,6 +72,12 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
     }
 
     public event EventHandler? CloseRequested;
+
+    public bool IsPinnedWindow
+    {
+        get => _isPinnedWindow;
+        internal set => SetProperty(ref _isPinnedWindow, value);
+    }
 
     public PropertyEntry Entry { get; }
 
@@ -107,6 +115,8 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
                 RaisePropertyChanged(nameof(SelectedTabOption));
                 RaisePropertyChanged(nameof(IsSourceTab));
                 RaisePropertyChanged(nameof(IsEditTab));
+                RaisePropertyChanged(nameof(ShowDetachButton));
+                RaisePropertyChanged(nameof(ShowClearButton));
                 if (value == ValueSourcePopoverTab.Edit)
                 {
                     ActiveEditor.EnsureCatalogLoaded();
@@ -130,6 +140,10 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
     public bool IsSourceTab => _activeTab == ValueSourcePopoverTab.Source;
 
     public bool IsEditTab => _activeTab == ValueSourcePopoverTab.Edit;
+
+    public bool ShowDetachButton => IsSourceTab && Entry.CanDetachBinding;
+
+    public bool ShowClearButton => IsSourceTab && Entry.CanClearValue;
 
     public EditableExpressionKind EditableKind
     {
@@ -306,7 +320,11 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
 
     public RelayCommand CloseCommand { get; }
 
+    public RelayCommand SwitchToSourceTabCommand { get; }
+
     public RelayCommand SwitchToEditTabCommand { get; }
+
+    public string EditButtonToolTip => CanEdit ? "Edit or bind expression" : ReadOnlyReason;
 
     public RelayCommand CopyExpressionCommand { get; }
 
@@ -768,7 +786,11 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
 
         var explorer = _explorer;
         var target = _pane.Target;
-        CloseRequested?.Invoke(this, EventArgs.Empty);
+        if (!_isPinnedWindow)
+        {
+            CloseRequested?.Invoke(this, EventArgs.Empty);
+        }
+
         explorer.RevealResource(target, resourceKey);
     }
 
@@ -825,15 +847,28 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
             return;
         }
 
-        CloseRequested?.Invoke(this, EventArgs.Empty);
+        if (!_isPinnedWindow)
+        {
+            CloseRequested?.Invoke(this, EventArgs.Empty);
+        }
+
         explorer.NavigateToElement(target, property);
     }
 
     private void CloseAndOpenAuxiliaryTarget(object target, string label)
     {
         var explorer = _explorer;
-        var pane = _pane;
-        CloseRequested?.Invoke(this, EventArgs.Empty);
+        var pane = _pane.IsDisposed ? explorer.CurrentFrame : _pane;
+        if (pane is null)
+        {
+            return;
+        }
+
+        if (!_isPinnedWindow)
+        {
+            CloseRequested?.Invoke(this, EventArgs.Empty);
+        }
+
         explorer.OpenAuxiliaryTarget(pane, target, label);
     }
 
@@ -882,6 +917,8 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
         InspectObservableCommand.RaiseCanExecuteChanged();
         GoToXamlHintSourceCommand.RaiseCanExecuteChanged();
         ApplyExpressionCommand.RaiseCanExecuteChanged();
+        RaisePropertyChanged(nameof(ShowDetachButton));
+        RaisePropertyChanged(nameof(ShowClearButton));
         DetachCommand.RaiseCanExecuteChanged();
         ClearCommand.RaiseCanExecuteChanged();
     }

@@ -676,6 +676,43 @@ public class ElementResourcesTests
         });
     }
 
+    [Test]
+    public void ElementResourcesViewModel_GroupsEntriesContiguouslyByOwner_AndExposesVisibleGroups()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            using var session = new DevToolsSession(app, new DevToolsOptions { PersistSettings = false });
+            var ancestor = new Border { Name = "OuterHost" };
+            ancestor.Resources["Test.Group.A"] = Brushes.Gray;
+            ancestor.Resources["Test.Group.B"] = Brushes.Silver;
+            var child = new Border { Name = "InnerHost" };
+            child.Resources["Test.Group.Local"] = Brushes.Teal;
+            ancestor.Child = child;
+
+            using var vm = new ElementResourcesViewModel(child, session, static () => null, isInitiallyActive: true);
+            var groups = vm.GetVisibleGroups();
+            Assert.That(groups.Count, Is.GreaterThanOrEqualTo(2));
+            Assert.That(groups[0].FirstEntry.IsFirstInGroup, Is.True);
+            Assert.That(groups[0].FirstEntry.IsFirstVisibleGroup, Is.True);
+            Assert.That(groups[0].FirstEntry.GroupCountText, Is.EqualTo(groups[0].Count.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            Assert.That(groups[0].FirstEntry.GroupHeaderText, Does.StartWith("Local ("));
+
+            var outerGroup = groups.FirstOrDefault(g => g.Title.Contains("OuterHost", StringComparison.Ordinal));
+            Assert.That(outerGroup.Count, Is.EqualTo(2));
+            Assert.That(outerGroup.FirstEntry.IsAlternateRow, Is.False);
+            var outerIndex = vm.Resources.IndexOf(outerGroup.FirstEntry);
+            Assert.That(vm.Resources[outerIndex + 1].IsFirstInGroup, Is.False);
+            Assert.That(vm.Resources[outerIndex + 1].IsAlternateRow, Is.True);
+        });
+    }
+
     private sealed class NullSourceLocator : ISourceLocator
     {
         public SourceLocation? Locate(object target) => null;

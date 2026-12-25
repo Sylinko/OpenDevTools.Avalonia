@@ -1,8 +1,10 @@
 using Avalonia.Controls.Primitives;
 using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Controls.DetachableInspector;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties;
 
@@ -10,14 +12,15 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 {
     private const double StickyHeaderHeight = 24.0;
     private const double RowHorizontalMarginAndGap = 14.0;
-    private const double RowMinActionsWidth = 88.0;
+    private const double RowMinActionsWidth = 46.0;
     private const double ValueActionsGap = 6.0;
 
     private readonly CollectionReorderDragHandler _dragReorderHandler;
     private ScrollViewer? _listScrollViewer;
-    private Flyout? _valueSourceFlyout;
+    private DetachableInspectorHost? _activePopoverHost;
+    private Flyout? _fallbackValueSourceFlyout;
     private PropertyValueSourcePopoverViewModel? _valueSourcePopoverVm;
-    private ActiveValueSourcePopover? _activePopover;
+    private Action? _cleanupFallbackPopover;
     private bool _isDraggingResizer;
     private Point _resizerDragStart;
     private double _resizerStartWidth;
@@ -693,6 +696,32 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         var anchor = e.Anchor ?? PropertyList.ContainerFromItem(e.Entry) ?? PropertyList;
         var popoverVm = new PropertyValueSourcePopoverViewModel(pane, e.Entry);
         var popoverView = new PropertyValueSourcePopoverView { ViewModel = popoverVm };
+
+        if (TopLevel.GetTopLevel(this) is DevToolsWindow window)
+        {
+            var subtitle = SpecializedEditorHelpers.FormatEntrySubtitle(e.Entry);
+            var binding = new ActiveFloatingPopover(this, popoverVm);
+            var host = DetachableInspectorHost.Show(
+                window.Session,
+                new DetachableInspectorDescriptor
+                {
+                    Title = e.Entry.Name,
+                    Subtitle = subtitle,
+                    Content = popoverView,
+                    Anchor = anchor,
+                    Placement = PlacementMode.LeftEdgeAlignedTop,
+                    DefaultWidth = 400,
+                    MaxAutoHeight = 540,
+                    MinSize = new Size(340, 320),
+                    UseScrollableBody = false,
+                    OnPinnedStateChanged = binding.OnPinnedStateChanged,
+                    OnClosed = binding.OnClosed,
+                });
+            binding.AttachHost(host);
+            return;
+        }
+
+        // Isolated headless test fallback when hosted outside a DevToolsWindow.
         var flyout = new Flyout
         {
             Placement = PlacementMode.LeftEdgeAlignedTop,
@@ -700,31 +729,112 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         };
         flyout.FlyoutPresenterClasses.Add("dev-popover-flush");
 
-        var session = new ActiveValueSourcePopover(this, flyout, popoverVm);
-        _valueSourceFlyout = flyout;
+        var fallback = new ActiveFallbackPopover(this, flyout, popoverVm);
+        _fallbackValueSourceFlyout = flyout;
         _valueSourcePopoverVm = popoverVm;
-        _activePopover = session;
+        _cleanupFallbackPopover = fallback.Cleanup;
         flyout.ShowAt(anchor);
     }
 
     internal PropertyValueSourcePopoverViewModel? ActiveValueSourcePopoverViewModel => _valueSourcePopoverVm;
 
+    internal DetachableInspectorHost? ActiveValueSourcePopoverHost => _activePopoverHost;
+
     internal void CloseValueSourcePopover()
     {
-        if (_activePopover is { } session)
+        if (_activePopoverHost is { } host)
         {
-            session.HideAndCleanupIfClosed();
+            host.CloseIfUnpinned();
+            return;
+        }
+
+        if (_fallbackValueSourceFlyout is { } flyout)
+        {
+            flyout.Hide();
+            if (!flyout.IsOpen)
+            {
+                _cleanupFallbackPopover?.Invoke();
+            }
         }
     }
 
-    private sealed class ActiveValueSourcePopover
+    private sealed class ActiveFloatingPopover
+    {
+        private readonly PropertyPaneView _owner;
+        private readonly PropertyValueSourcePopoverViewModel _viewModel;
+        private DetachableInspectorHost? _host;
+
+        public ActiveFloatingPopover(PropertyPaneView owner, PropertyValueSourcePopoverViewModel viewModel)
+        {
+            _owner = owner;
+            _viewModel = viewModel;
+            _viewModel.CloseRequested += OnCloseRequested;
+        }
+
+        public void AttachHost(DetachableInspectorHost host)
+        {
+            _host = host;
+            if (!host.IsClosed)
+            {
+                _owner._activePopoverHost = host;
+                _owner._valueSourcePopoverVm = _viewModel;
+            }
+        }
+
+        public void OnPinnedStateChanged(bool pinned)
+        {
+            _viewModel.IsPinnedWindow = pinned;
+            if (pinned)
+            {
+                if (ReferenceEquals(_owner._activePopoverHost, _host))
+                {
+                    _owner._activePopoverHost = null;
+                }
+
+                if (ReferenceEquals(_owner._valueSourcePopoverVm, _viewModel))
+                {
+                    _owner._valueSourcePopoverVm = null;
+                }
+            }
+            else if (_host is { IsClosed: false } host)
+            {
+                if (_owner._activePopoverHost is { IsClosed: false } existing && !ReferenceEquals(existing, host))
+                {
+                    existing.CloseIfUnpinned();
+                }
+
+                _owner._activePopoverHost = host;
+                _owner._valueSourcePopoverVm = _viewModel;
+            }
+        }
+
+        public void OnClosed()
+        {
+            _viewModel.CloseRequested -= OnCloseRequested;
+            if (ReferenceEquals(_owner._activePopoverHost, _host))
+            {
+                _owner._activePopoverHost = null;
+            }
+
+            if (ReferenceEquals(_owner._valueSourcePopoverVm, _viewModel))
+            {
+                _owner._valueSourcePopoverVm = null;
+            }
+
+            _viewModel.Dispose();
+        }
+
+        private void OnCloseRequested(object? sender, EventArgs e) => _host?.Close();
+    }
+
+    private sealed class ActiveFallbackPopover
     {
         private readonly PropertyPaneView _owner;
         private readonly Flyout _flyout;
         private readonly PropertyValueSourcePopoverViewModel _viewModel;
         private bool _cleanedUp;
 
-        public ActiveValueSourcePopover(
+        public ActiveFallbackPopover(
             PropertyPaneView owner,
             Flyout flyout,
             PropertyValueSourcePopoverViewModel viewModel)
@@ -733,32 +843,11 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
             _flyout = flyout;
             _viewModel = viewModel;
             _viewModel.CloseRequested += OnCloseRequested;
-            _flyout.Opened += OnFlyoutOpened;
-            _flyout.Closed += OnFlyoutClosed;
+            _flyout.Opened += OnOpened;
+            _flyout.Closed += OnClosed;
         }
 
-        public void HideAndCleanupIfClosed()
-        {
-            _flyout.Hide();
-            if (!_flyout.IsOpen)
-            {
-                Cleanup();
-            }
-        }
-
-        private void OnCloseRequested(object? sender, EventArgs e) => _flyout.Hide();
-
-        private static void OnFlyoutOpened(object? sender, EventArgs e)
-        {
-            if (sender is Flyout { Content: Visual content })
-            {
-                AvaloniaInternals.MarkDevToolsSubtree(content);
-            }
-        }
-
-        private void OnFlyoutClosed(object? sender, EventArgs e) => Cleanup();
-
-        private void Cleanup()
+        public void Cleanup()
         {
             if (_cleanedUp)
             {
@@ -766,26 +855,33 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
             }
 
             _cleanedUp = true;
-            _flyout.Opened -= OnFlyoutOpened;
-            _flyout.Closed -= OnFlyoutClosed;
+            _flyout.Opened -= OnOpened;
+            _flyout.Closed -= OnClosed;
             _viewModel.CloseRequested -= OnCloseRequested;
+            if (ReferenceEquals(_owner._fallbackValueSourceFlyout, _flyout))
+            {
+                _owner._fallbackValueSourceFlyout = null;
+            }
 
             if (ReferenceEquals(_owner._valueSourcePopoverVm, _viewModel))
             {
                 _owner._valueSourcePopoverVm = null;
             }
 
-            if (ReferenceEquals(_owner._valueSourceFlyout, _flyout))
-            {
-                _owner._valueSourceFlyout = null;
-            }
-
-            if (ReferenceEquals(_owner._activePopover, this))
-            {
-                _owner._activePopover = null;
-            }
-
+            _owner._cleanupFallbackPopover = null;
             _viewModel.Dispose();
+        }
+
+        private void OnCloseRequested(object? sender, EventArgs e) => _flyout.Hide();
+
+        private void OnClosed(object? sender, EventArgs e) => Cleanup();
+
+        private static void OnOpened(object? sender, EventArgs e)
+        {
+            if (sender is Flyout { Content: Visual content })
+            {
+                AvaloniaInternals.MarkDevToolsSubtree(content);
+            }
         }
     }
 
