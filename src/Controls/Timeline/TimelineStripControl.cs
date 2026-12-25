@@ -173,7 +173,7 @@ internal sealed class TimelineStripControl : Control
         var domainStart = DomainStartTicks;
         var domainEnd = DomainEndTicks;
         var domainSpan = domainEnd - domainStart;
-        if (domainSpan <= 0 || scaleFactor <= 0 || double.IsNaN(scaleFactor) || double.IsInfinity(scaleFactor))
+        if (domainSpan <= 0 || scaleFactor <= 0 || !double.IsFinite(scaleFactor))
         {
             return;
         }
@@ -227,8 +227,8 @@ internal sealed class TimelineStripControl : Control
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var width = double.IsFinite(availableSize.Width) ? availableSize.Width : 300.0;
-        var height = double.IsFinite(availableSize.Height) ? availableSize.Height : DefaultHeight;
+        var width = availableSize.Width.FiniteOrDefault(300.0);
+        var height = availableSize.Height.FiniteOrDefault(DefaultHeight);
         return new Size(width, Math.Max(MinHeight, height));
     }
 
@@ -1249,32 +1249,10 @@ internal sealed class TimelineStripControl : Control
         return severityScore >= 0.3 ? warnColor : laneColor;
     }
 
-    private static string FormatRelativeTime(double ms)
-    {
-        if (ms < 0.05)
-        {
-            return "0ms";
-        }
+    private static string FormatRelativeTime(double ms) =>
+        Humanizer.HumanizeOffset(TimeSpan.FromMilliseconds(ms), compact: true);
 
-        if (ms >= 1000.0)
-        {
-            return $"+{(ms / 1000.0).ToString("0.00", CultureInfo.InvariantCulture)}s";
-        }
-
-        if (ms < 10.0 && Math.Abs(ms - Math.Round(ms)) >= 0.05)
-        {
-            return $"+{ms.ToString("0.0", CultureInfo.InvariantCulture)}ms";
-        }
-
-        return $"+{ms.ToString("0", CultureInfo.InvariantCulture)}ms";
-    }
-
-    private static string FormatDuration(TimeSpan duration)
-    {
-        return duration.TotalMilliseconds >= 1.0
-            ? $"{duration.TotalMilliseconds.ToString("0.00", CultureInfo.InvariantCulture)} ms"
-            : $"{duration.TotalMicroseconds.ToString("0.#", CultureInfo.InvariantCulture)} μs";
-    }
+    private static string FormatDuration(TimeSpan duration) => Humanizer.HumanizeDuration(duration);
 
     private static FormattedText CreateText(string text, double fontSize, IBrush brush)
     {

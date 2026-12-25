@@ -6,6 +6,11 @@ internal static class DoubleExtensions
     {
         return double.IsFinite(value) ? value : defaultValue;
     }
+
+    public static double FiniteClamp(this double value, double defaultValue, double min, double max)
+    {
+        return Math.Clamp(value.FiniteOrDefault(defaultValue), min, max);
+    }
 }
 
 internal static class StringUtilities

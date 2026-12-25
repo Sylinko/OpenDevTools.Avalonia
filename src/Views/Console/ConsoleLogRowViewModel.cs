@@ -331,7 +331,7 @@ internal sealed class ConsoleLogRowViewModel : ObservableObject, IDisposable
 
     public bool IsCoalesced => Record.RepeatCount > 1;
 
-    public string RepeatBadgeText => Record.RepeatCount > 999 ? "999+" : Record.RepeatCount.ToString(CultureInfo.InvariantCulture);
+    public string RepeatBadgeText => Humanizer.HumanizeNumber(Record.RepeatCount);
 
     public string RepeatToolTipText =>
         $"Repeated {Record.RepeatCount.ToString(CultureInfo.InvariantCulture)} consecutive times";

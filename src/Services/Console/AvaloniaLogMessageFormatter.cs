@@ -123,8 +123,7 @@ internal static class AvaloniaLogMessageFormatter
             return value;
         }
 
-        var sliceLength = char.IsHighSurrogate(value[MaxPropertyValueLength - 1]) ? MaxPropertyValueLength - 1 : MaxPropertyValueLength;
-        return string.Concat(value.AsSpan(0, sliceLength), "… (truncated, ", value.Length.ToString(CultureInfo.InvariantCulture), " chars)");
+        return string.Concat(value.TruncateUtf16(MaxPropertyValueLength), "… (truncated, ", value.Length.ToString(CultureInfo.InvariantCulture), " chars)");
     }
 
     public static object? NormalizePropertyValue(object? value)

@@ -1668,7 +1668,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
         Action<double> persistToSettings,
         [CallerMemberName] string? propertyName = null)
     {
-        var clamped = Math.Clamp(double.IsFinite(value) ? value : defaultValue, min, max);
+        var clamped = value.FiniteClamp(defaultValue, min, max);
         if (Math.Abs(backingField - clamped) < 0.01)
         {
             return;
@@ -1817,10 +1817,7 @@ internal sealed class EventsViewModel : ActivatableViewModel
     {
         var total = _session.EventRecorder.Count;
         var filtered = FilteredEvents.Count;
-        var mb = _session.EventRecorder.EstimatedBytes / (1024.0 * 1024.0);
-        var memText = mb >= 0.1 ?
-            $"{mb.ToString("0.0", CultureInfo.InvariantCulture)} MB" :
-            $"{(_session.EventRecorder.EstimatedBytes / 1024.0).ToString("0", CultureInfo.InvariantCulture)} KB";
+        var memText = Humanizer.HumanizeBytes(_session.EventRecorder.EstimatedBytes);
         TelemetrySummaryText = filtered == total ?
             $"{total.ToString("N0", CultureInfo.InvariantCulture)} events, {memText}" :
             $"{filtered.ToString("N0", CultureInfo.InvariantCulture)} / {total.ToString("N0", CultureInfo.InvariantCulture)} events, {memText}";
@@ -1909,8 +1906,6 @@ internal sealed class EventsViewModel : ActivatableViewModel
 
     private static string FormatRangeMs(double ms)
     {
-        return ms >= 1000.0 ?
-            $"+{(ms / 1000.0).ToString("0.00", CultureInfo.InvariantCulture)}s" :
-            $"+{ms.ToString("0", CultureInfo.InvariantCulture)}ms";
+        return Humanizer.HumanizeOffset(TimeSpan.FromMilliseconds(ms), compact: true);
     }
 }

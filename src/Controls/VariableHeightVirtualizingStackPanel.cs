@@ -17,19 +17,19 @@ internal sealed class VariableHeightVirtualizingStackPanel : VirtualizingPanel
         AvaloniaProperty.Register<VariableHeightVirtualizingStackPanel, double>(
             nameof(EstimatedItemHeight),
             27,
-            validate: static value => value > 0 && !double.IsNaN(value) && !double.IsInfinity(value));
+            validate: static value => value > 0 && double.IsFinite(value));
 
     public static readonly StyledProperty<double> CacheLengthProperty =
         AvaloniaProperty.Register<VariableHeightVirtualizingStackPanel, double>(
             nameof(CacheLength),
             1.0,
-            validate: static value => value >= 0 && !double.IsNaN(value) && !double.IsInfinity(value));
+            validate: static value => value >= 0 && double.IsFinite(value));
 
     public static readonly StyledProperty<double> RecycleHysteresisLengthProperty =
         AvaloniaProperty.Register<VariableHeightVirtualizingStackPanel, double>(
             nameof(RecycleHysteresisLength),
             0.5,
-            validate: static value => value >= 0 && !double.IsNaN(value) && !double.IsInfinity(value));
+            validate: static value => value >= 0 && double.IsFinite(value));
 
     private const double MinRecycleHysteresisPixels = 400;
 
@@ -635,7 +635,7 @@ internal sealed class VariableHeightVirtualizingStackPanel : VirtualizingPanel
                 : _observedScrollViewer?.Viewport.Width is > 0 and var viewportWidth ? viewportWidth
                 : double.PositiveInfinity;
             MeasureElement(element, index, new Size(measureWidth, double.PositiveInfinity));
-            var arrangeWidth = double.IsFinite(measureWidth) ? measureWidth : element.DesiredSize.Width;
+            var arrangeWidth = measureWidth.FiniteOrDefault(element.DesiredSize.Width);
             var itemRect = new Rect(0, GetOffsetForIndex(index), arrangeWidth, GetItemHeight(index));
             element.Arrange(itemRect);
 

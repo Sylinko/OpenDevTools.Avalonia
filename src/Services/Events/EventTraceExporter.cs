@@ -219,15 +219,5 @@ internal static class EventTraceExporter
         return string.Join(" → ", parts);
     }
 
-    private static string FormatDuration(TimeSpan duration)
-    {
-        var totalMs = duration.TotalMilliseconds;
-        if (totalMs >= 1.0)
-        {
-            return $"{totalMs.ToString("0.00", CultureInfo.InvariantCulture)} ms";
-        }
-
-        var totalUs = duration.TotalMicroseconds;
-        return $"{totalUs.ToString("0.#", CultureInfo.InvariantCulture)} μs";
-    }
+    private static string FormatDuration(TimeSpan duration) => Humanizer.HumanizeDuration(duration);
 }

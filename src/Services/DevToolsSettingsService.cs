@@ -738,7 +738,7 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         double max,
         [CallerMemberName] string? propertyName = null)
     {
-        var clamped = Math.Clamp(double.IsFinite(value) ? value : defaultValue, min, max);
+        var clamped = value.FiniteClamp(defaultValue, min, max);
         var shouldSchedule = false;
         lock (_saveLock)
         {

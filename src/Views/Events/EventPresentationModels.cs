@@ -78,37 +78,10 @@ internal static class EventCategoryPalette
 
     public static int GetLaneIndex(EventCategory category) => InfoMap[category].LaneIndex;
 
-    public static string FormatDuration(TimeSpan duration)
-    {
-        var totalMs = duration.TotalMilliseconds;
-        if (totalMs >= 1.0)
-        {
-            return $"{totalMs.ToString("0.00", CultureInfo.InvariantCulture)} ms";
-        }
+    public static string FormatDuration(TimeSpan duration) => Humanizer.HumanizeDuration(duration);
 
-        return $"{duration.TotalMicroseconds.ToString("0.#", CultureInfo.InvariantCulture)} μs";
-    }
-
-    public static string FormatOffsetMs(long startTicks, long originTicks)
-    {
-        var ms = StopwatchHelper.TicksToTimeSpan(startTicks - originTicks).TotalMilliseconds;
-        if (ms < 0.05)
-        {
-            return "0.0ms";
-        }
-
-        if (ms >= 10_000.0)
-        {
-            return $"+{(ms / 1000.0).ToString("0.0", CultureInfo.InvariantCulture)}s";
-        }
-
-        if (ms >= 1000.0)
-        {
-            return $"+{(ms / 1000.0).ToString("0.00", CultureInfo.InvariantCulture)}s";
-        }
-
-        return $"+{ms.ToString("0.0", CultureInfo.InvariantCulture)}ms";
-    }
+    public static string FormatOffsetMs(long startTicks, long originTicks) =>
+        Humanizer.HumanizeOffset(StopwatchHelper.TicksToTimeSpan(startTicks - originTicks));
 
     public static string FormatRoutesBadge(RoutingStrategies routes)
     {
