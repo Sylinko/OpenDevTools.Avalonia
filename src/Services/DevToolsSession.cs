@@ -1,5 +1,6 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Raw;
+using OpenDevTools.Avalonia.Controls.DetachableInspector;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services.AiExport;
@@ -59,6 +60,8 @@ internal sealed class DevToolsSession : IDisposable
             ChangeExportService = new ChangeExportService(XamlValueSerializer, SourceSnippetReader);
             SourceNavigationService = new SourceNavigationService(Options, Settings);
             AiExportService = new AiExportService(this);
+            DetachedInspectors = new DetachableInspectorManager();
+            _disposables.Add(DetachedInspectors);
 
             PickerService = new ElementPickerService(RootRegistry, ClockService, PopupFreezeService, SourceLocator, Options.HotKeys);
             _disposables.Add(PickerService);
@@ -115,6 +118,8 @@ internal sealed class DevToolsSession : IDisposable
     public ChangeExportService ChangeExportService { get; }
 
     public AiExportService AiExportService { get; }
+
+    public DetachableInspectorManager DetachedInspectors { get; }
 
     public IPropertyMutationRecorder MutationRecorder => ChangeLedger;
 
@@ -199,6 +204,8 @@ internal sealed class DevToolsSession : IDisposable
         _isDisposed = true;
         RefreshHold.SetHeld(false);
         // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
+        DetachedInspectors?.CloseAll();
+        // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
         EventRecorder?.SetDevToolsWindowOpen(false);
         // ReSharper disable once ConditionalAccessQualifierIsNonNullableAccordingToAPIContract
         LogCollector?.SetDevToolsWindowOpen(false);
@@ -242,6 +249,7 @@ internal sealed class DevToolsSession : IDisposable
             {
                 _window = null;
                 RefreshHold.SetHeld(false);
+                DetachedInspectors.CloseAll();
                 PopupFreezeService.IsFrozen = false;
                 ClockService.Reset();
                 EventRecorder.SetDevToolsWindowOpen(false);

@@ -150,6 +150,7 @@
                     <TextBlock
                       Classes="dev-label" Text="Speed Scale"/>
                     <controls:SegmentedControl
+                      Classes="stretch"
                       ItemsSource="{Binding SpeedPresets}"
                       SelectedOption="{Binding SelectedSpeedPreset, Mode=TwoWay}">
                       <controls:SegmentedControl.ItemTemplate>

@@ -1924,7 +1924,7 @@
     <Setter Property="MinWidth" Value="0"/>
     <Setter Property="Padding" Value="4,0"/>
     <Setter Property="CornerRadius" Value="3"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
@@ -1947,7 +1947,7 @@
   <Style Selector="Button.dev-source-chip /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="CornerRadius" Value="3"/>
     <Setter Property="Padding" Value="4,0"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
@@ -1961,14 +1961,22 @@
   </Style>
   <Style Selector="Button.dev-source-chip.interactive:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevTextBrush}"/>
   </Style>
   <Style Selector="Button.dev-source-chip.interactive:pressed">
-    <Setter Property="Opacity" Value="0.82"/>
+    <Setter Property="Opacity" Value="0.8"/>
   </Style>
-  <Style Selector="Button.dev-source-chip.interactive:pointerover">
-    <Setter Property="Opacity" Value="0.88"/>
+  <Style Selector="Button.dev-source-chip.default-source">
+    <Setter Property="Opacity" Value="0"/>
+    <Setter Property="IsHitTestVisible" Value="False"/>
+  </Style>
+  <Style Selector="ListBoxItem:pointerover Button.dev-source-chip.default-source">
+    <Setter Property="Opacity" Value="0.65"/>
+    <Setter Property="IsHitTestVisible" Value="True"/>
+  </Style>
+  <Style Selector="Button.dev-source-chip.default-source:pointerover">
+    <Setter Property="Opacity" Value="1"/>
   </Style>
 
   <Style Selector="Button.dev-source-chip.expr-observable">
@@ -1976,7 +1984,7 @@
   </Style>
   <Style Selector="Button.dev-source-chip.expr-observable /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-observable:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-observable:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
   </Style>
 
@@ -1985,7 +1993,7 @@
   </Style>
   <Style Selector="Button.dev-source-chip.expr-binding /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-binding:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-binding:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevSelectionBorderBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
   </Style>
 
@@ -1994,7 +2002,7 @@
   </Style>
   <Style Selector="Button.dev-source-chip.expr-compiled /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-compiled:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-compiled:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevBindingCompiledTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBindingCompiledBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevBindingCompiledBrush}"/>
   </Style>
 
@@ -2003,7 +2011,7 @@
   </Style>
   <Style Selector="Button.dev-source-chip.expr-resource /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-resource:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-resource:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevResourceTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevResourceBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevResourceBrush}"/>
   </Style>
 
@@ -2012,7 +2020,7 @@
   </Style>
   <Style Selector="Button.dev-source-chip.expr-template /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-template:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-template:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-override /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-override:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-override:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevWarnTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevWarnBorderBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevWarnBrush}"/>
   </Style>
 
@@ -2022,7 +2030,7 @@
   </Style>
   <Style Selector="Button.dev-source-chip.expr-error /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-error:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.dev-source-chip.expr-error:pressed /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevDangerTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevDangerBrush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevDangerBrush}"/>
   </Style>
 
@@ -2075,45 +2083,38 @@
     <Setter Property="Height" Value="16"/>
     <Setter Property="Padding" Value="5,0"/>
     <Setter Property="CornerRadius" Value="3"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
   <Style Selector="Border.dev-source-badge.expr-inherit">
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
   </Style>
   <Style Selector="Border.dev-source-badge.expr-observable">
     <Setter Property="Background" Value="{DynamicResource SyntaxBadgeBgBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevMutedTextBrush}"/>
   </Style>
   <Style Selector="Border.dev-source-badge.expr-binding">
     <Setter Property="Background" Value="{DynamicResource DevAccentTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevSelectionBorderBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevAccentBrush}"/>
   </Style>
   <Style Selector="Border.dev-source-badge.expr-compiled">
     <Setter Property="Background" Value="{DynamicResource DevBindingCompiledTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBindingCompiledBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevBindingCompiledBrush}"/>
   </Style>
   <Style Selector="Border.dev-source-badge.expr-resource">
     <Setter Property="Background" Value="{DynamicResource DevResourceTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevResourceBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevResourceBrush}"/>
   </Style>
   <Style Selector="Border.dev-source-badge.expr-template, Border.dev-source-badge.expr-override">
     <Setter Property="Background" Value="{DynamicResource DevWarnTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevWarnBorderBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevWarnBrush}"/>
   </Style>
   <Style Selector="Border.dev-source-badge.expr-error">
     <Setter Property="Background" Value="{DynamicResource DevDangerTintBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevDangerBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource DevDangerBrush}"/>
   </Style>
   <Style Selector="Border.dev-node-row">

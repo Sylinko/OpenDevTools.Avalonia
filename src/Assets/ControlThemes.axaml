@@ -469,29 +469,31 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border
-          Name="ShadowRoot" Margin="6"
+          Name="ShadowRoot" Margin="14,8,14,18"
+          Background="{TemplateBinding Background}"
           BoxShadow="{DynamicResource DevPopupShadow}"
           CornerRadius="{TemplateBinding CornerRadius}">
-          <Border
-            Name="LayoutRoot"
-            Background="{TemplateBinding Background}"
-            BorderBrush="{TemplateBinding BorderBrush}"
-            BorderThickness="{TemplateBinding BorderThickness}"
-            ClipToBounds="True"
-            CornerRadius="{TemplateBinding CornerRadius}">
-            <ScrollViewer
-              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
-              <ContentPresenter
-                Name="PART_ContentPresenter"
-                Margin="{TemplateBinding Padding}"
-                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                Content="{TemplateBinding Content}"
-                ContentTemplate="{TemplateBinding ContentTemplate}"/>
-            </ScrollViewer>
-          </Border>
+          <Panel>
+            <controls:RoundedClipBorder CornerRadius="{TemplateBinding CornerRadius}">
+              <ScrollViewer
+                HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                <ContentPresenter
+                  Name="PART_ContentPresenter"
+                  Margin="{TemplateBinding Padding}"
+                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                  HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                  Content="{TemplateBinding Content}"
+                  ContentTemplate="{TemplateBinding ContentTemplate}"/>
+              </ScrollViewer>
+            </controls:RoundedClipBorder>
+            <Border
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
+              CornerRadius="{TemplateBinding CornerRadius}"
+              IsHitTestVisible="False"/>
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>
@@ -511,27 +513,29 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border
-          Name="ShadowRoot" Margin="6"
+          Name="ShadowRoot" Margin="14,8,14,18"
+          Background="{TemplateBinding Background}"
           BoxShadow="{DynamicResource DevPopupShadow}"
           CornerRadius="{TemplateBinding CornerRadius}">
-          <Border
-            Name="LayoutRoot"
-            Background="{TemplateBinding Background}"
-            BorderBrush="{TemplateBinding BorderBrush}"
-            BorderThickness="{TemplateBinding BorderThickness}"
-            ClipToBounds="True"
-            CornerRadius="{TemplateBinding CornerRadius}">
-            <ScrollViewer
-              HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-              VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
-              <ItemsPresenter
-                Name="PART_ItemsPresenter"
-                Margin="{TemplateBinding Padding}"
-                Grid.IsSharedSizeScope="True"
-                ItemsPanel="{TemplateBinding ItemsPanel}"
-                KeyboardNavigation.TabNavigation="Continue"/>
-            </ScrollViewer>
-          </Border>
+          <Panel>
+            <controls:RoundedClipBorder CornerRadius="{TemplateBinding CornerRadius}">
+              <ScrollViewer
+                HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                <ItemsPresenter
+                  Name="PART_ItemsPresenter"
+                  Margin="{TemplateBinding Padding}"
+                  Grid.IsSharedSizeScope="True"
+                  ItemsPanel="{TemplateBinding ItemsPanel}"
+                  KeyboardNavigation.TabNavigation="Continue"/>
+              </ScrollViewer>
+            </controls:RoundedClipBorder>
+            <Border
+              BorderBrush="{TemplateBinding BorderBrush}"
+              BorderThickness="{TemplateBinding BorderThickness}"
+              CornerRadius="{TemplateBinding CornerRadius}"
+              IsHitTestVisible="False"/>
+          </Panel>
         </Border>
       </ControlTemplate>
     </Setter>
@@ -752,24 +756,27 @@
               PlacementTarget="{TemplateBinding}"
               VerticalOffset="-3" WindowManagerAddShadowHint="False">
               <Border
-                Margin="6"
+                Margin="14,8,14,18"
+                Background="{DynamicResource DevPopupBgBrush}"
                 BoxShadow="{DynamicResource DevPopupShadow}"
                 CornerRadius="6">
-                <Border
-                  Background="{DynamicResource DevPopupBgBrush}"
-                  BorderBrush="{DynamicResource DevBorderBrush}"
-                  BorderThickness="1" ClipToBounds="True"
-                  CornerRadius="6">
-                  <ScrollViewer
-                    HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
-                    IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
-                    IsScrollChainingEnabled="False"
-                    VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
-                    <ItemsPresenter
-                      Name="PART_ItemsPresenter" Margin="3"
-                      ItemsPanel="{TemplateBinding ItemsPanel}"/>
-                  </ScrollViewer>
-                </Border>
+                <Panel>
+                  <controls:RoundedClipBorder CornerRadius="6">
+                    <ScrollViewer
+                      HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                      IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
+                      IsScrollChainingEnabled="False"
+                      VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                      <ItemsPresenter
+                        Name="PART_ItemsPresenter" Margin="3"
+                        ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                    </ScrollViewer>
+                  </controls:RoundedClipBorder>
+                  <Border
+                    BorderBrush="{DynamicResource DevBorderBrush}"
+                    BorderThickness="1" CornerRadius="6"
+                    IsHitTestVisible="False"/>
+                </Panel>
               </Border>
             </Popup>
           </Grid>
@@ -837,23 +844,26 @@
             PlacementTarget="{TemplateBinding}"
             VerticalOffset="-3" WindowManagerAddShadowHint="False">
             <Border
-              Margin="6"
+              Margin="14,8,14,18"
+              Background="{DynamicResource DevPopupBgBrush}"
               BoxShadow="{DynamicResource DevPopupShadow}"
               CornerRadius="6">
-              <Border
-                Background="{DynamicResource DevPopupBgBrush}"
-                BorderBrush="{DynamicResource DevBorderBrush}"
-                BorderThickness="1" ClipToBounds="True"
-                CornerRadius="6">
-                <ListBox
-                  Name="PART_SelectingItemsControl" Classes="dev-autocomplete-list"
-                  Margin="0" Background="Transparent"
-                  BorderThickness="0"
-                  Foreground="{TemplateBinding Foreground}"
-                  ItemTemplate="{TemplateBinding ItemTemplate}"
-                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.IsScrollChainingEnabled="False"
-                  ScrollViewer.VerticalScrollBarVisibility="Auto"/>
-              </Border>
+              <Panel>
+                <controls:RoundedClipBorder CornerRadius="6">
+                  <ListBox
+                    Name="PART_SelectingItemsControl" Classes="dev-autocomplete-list"
+                    Margin="0" Background="Transparent"
+                    BorderThickness="0"
+                    Foreground="{TemplateBinding Foreground}"
+                    ItemTemplate="{TemplateBinding ItemTemplate}"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.IsScrollChainingEnabled="False"
+                    ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                </controls:RoundedClipBorder>
+                <Border
+                  BorderBrush="{DynamicResource DevBorderBrush}"
+                  BorderThickness="1" CornerRadius="6"
+                  IsHitTestVisible="False"/>
+              </Panel>
             </Border>
           </Popup>
         </Panel>

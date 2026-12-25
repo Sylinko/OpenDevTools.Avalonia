@@ -61,6 +61,8 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
     public DevToolsShellViewModel ViewModel { get; }
 
+    internal DevToolsSession Session => _session;
+
     internal MorphingToolTipService ToolTipService { get; }
 
     IStyleHost? IStyleHost.StylingParent => null;
@@ -124,6 +126,7 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
     protected override void OnClosed(EventArgs e)
     {
         _session.RefreshHold.SetHeld(false);
+        _session.DetachedInspectors.CloseAll();
         ToolTipService.Dispose();
         base.OnClosed(e);
         ViewModel.Dispose();
