@@ -42,7 +42,10 @@ internal sealed class BoxShadowsEditorProvider : IPropertyEditorProvider
             () => CreateFlyoutEditor(context),
             out var summaryText,
             out _,
-            out var lifecycleHost);
+            out var lifecycleHost,
+            entry,
+            defaultDockedWidth: 330,
+            minDetachedSize: new Size(300, 240));
 
         InlineEditorLifecycle.AttachEntrySync(lifecycleHost, entry, () =>
         {
@@ -91,7 +94,10 @@ internal sealed class EffectEditorProvider : IPropertyEditorProvider
             () => CreateFlyoutEditor(context),
             out var summaryText,
             out _,
-            out var lifecycleHost);
+            out var lifecycleHost,
+            entry,
+            defaultDockedWidth: 296,
+            minDetachedSize: new Size(276, 220));
 
         InlineEditorLifecycle.AttachEntrySync(lifecycleHost, entry, () =>
         {
@@ -193,7 +199,10 @@ internal sealed class GeometryEditorProvider : IPropertyEditorProvider
             out var summaryText,
             out _,
             out var previewButton,
-            out var lifecycleHost);
+            out var lifecycleHost,
+            entry,
+            defaultDockedWidth: 306,
+            minDetachedSize: new Size(284, 260));
 
         void SyncPreviewVisibility(Geometry? geometry)
         {

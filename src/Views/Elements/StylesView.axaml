@@ -313,15 +313,20 @@
                                   <Flyout Placement="BottomEdgeAlignedRight">
                                     <StackPanel
                                       Width="380" Spacing="6">
+                                      <DockPanel LastChildFill="False">
+                                        <TextBlock
+                                          Classes="dev-label" DockPanel.Dock="Left"
+                                          VerticalAlignment="Center" Text="Full Value"/>
+                                        <Button
+                                          Classes="dev-small-btn" DockPanel.Dock="Right"
+                                          Command="{Binding CopyValueCommand}"
+                                          Content="Copy"/>
+                                      </DockPanel>
                                       <TextBox
-                                        MaxHeight="240" FontSize="11.5"
-                                        IsReadOnly="True"
+                                        Classes="mono" MaxHeight="240"
+                                        FontSize="11" IsReadOnly="True"
                                         Text="{Binding ValueText, Mode=OneWay}"
                                         TextWrapping="Wrap"/>
-                                      <Button
-                                        Classes="dev-small-btn" HorizontalAlignment="Right"
-                                        Command="{Binding CopyValueCommand}"
-                                        Content="Copy"/>
                                     </StackPanel>
                                   </Flyout>
                                 </Button.Flyout>
@@ -392,15 +397,20 @@
                                   <Flyout Placement="BottomEdgeAlignedRight">
                                     <StackPanel
                                       Width="380" Spacing="6">
+                                      <DockPanel LastChildFill="False">
+                                        <TextBlock
+                                          Classes="dev-label" DockPanel.Dock="Left"
+                                          VerticalAlignment="Center" Text="Full Value"/>
+                                        <Button
+                                          Classes="dev-small-btn" DockPanel.Dock="Right"
+                                          Command="{Binding CopyValueCommand}"
+                                          Content="Copy"/>
+                                      </DockPanel>
                                       <TextBox
-                                        MaxHeight="240" FontSize="11.5"
-                                        IsReadOnly="True"
+                                        Classes="mono" MaxHeight="240"
+                                        FontSize="11" IsReadOnly="True"
                                         Text="{Binding ValueText, Mode=OneWay}"
                                         TextWrapping="Wrap"/>
-                                      <Button
-                                        Classes="dev-small-btn" HorizontalAlignment="Right"
-                                        Command="{Binding CopyValueCommand}"
-                                        Content="Copy"/>
                                     </StackPanel>
                                   </Flyout>
                                 </Button.Flyout>

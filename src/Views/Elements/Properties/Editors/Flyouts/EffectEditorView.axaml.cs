@@ -38,21 +38,4 @@ internal partial class EffectEditorView : DevUserControl<EffectEditorViewModel>
     {
         if (ViewModel?.ApplyHexColor(e.Text) is false) e.IsCancelled = true;
     }
-
-    private void OnColorSwatchClick(object? sender, RoutedEventArgs e)
-    {
-        if (ViewModel is not { } vm || sender is not Button btn)
-        {
-            return;
-        }
-
-        var pickerVm = new DevColorPickerViewModel(vm.ShadowColor);
-        pickerVm.UserColorChanged += color => vm.ShadowColor = color;
-        var flyout = new Flyout
-        {
-            Placement = PlacementMode.BottomEdgeAlignedLeft,
-            Content = new DevColorPicker { ViewModel = pickerVm },
-        };
-        flyout.ShowAt(btn);
-    }
 }

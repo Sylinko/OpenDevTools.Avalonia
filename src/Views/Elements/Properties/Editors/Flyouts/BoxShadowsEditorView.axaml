@@ -1,8 +1,8 @@
 <UserControl
   x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts.BoxShadowsEditorView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
-  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="310"
-  x:DataType="flyouts:BoxShadowsEditorViewModel">
+  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" MinWidth="280"
+  HorizontalAlignment="Stretch" x:DataType="flyouts:BoxShadowsEditorViewModel">
   <StackPanel Spacing="8">
     <Border
       Background="{DynamicResource DevInputBgBrush}"
@@ -21,98 +21,107 @@
       </Border>
     </Border>
 
-    <ScrollViewer MaxHeight="220">
-      <ItemsControl ItemsSource="{Binding Items}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="flyouts:BoxShadowItemViewModel">
-            <Border
-              Margin="0,0,0,6" Padding="6"
-              BorderBrush="{DynamicResource DevBorderBrush}"
-              BorderThickness="1" CornerRadius="4">
-              <StackPanel Spacing="4">
-                <Grid
-                  ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="5">
-                  <Button
-                    Grid.Column="0" MinWidth="0"
-                    MinHeight="0" Padding="0"
-                    Background="Transparent" BorderThickness="0"
-                    Click="OnColorSwatchClick" Cursor="Hand"
-                    ToolTip.Tip="Pick shadow color">
+    <ItemsControl ItemsSource="{Binding Items}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="flyouts:BoxShadowItemViewModel">
+          <Border
+            Margin="0,0,0,6" Padding="6"
+            BorderBrush="{DynamicResource DevBorderBrush}"
+            BorderThickness="1" CornerRadius="4">
+            <StackPanel Spacing="4">
+              <Grid
+                ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="5">
+                <Button
+                  Grid.Column="0" MinWidth="0"
+                  MinHeight="0" Padding="0"
+                  Background="Transparent" BorderThickness="0"
+                  Command="{Binding ToggleColorPickerCommand}" Cursor="Hand"
+                  ToolTip.Tip="Toggle shadow color picker">
+                  <Border
+                    Width="16" Height="16"
+                    Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
+                    BorderBrush="{DynamicResource DevBorderBrush}"
+                    BorderThickness="1" CornerRadius="3">
                     <Border
-                      Width="16" Height="16"
-                      Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
-                      BorderBrush="{DynamicResource DevBorderBrush}"
-                      BorderThickness="1" CornerRadius="3">
-                      <Border
-                        Background="{Binding SwatchBrush}"
-                        CornerRadius="2"/>
-                    </Border>
-                  </Button>
+                      Background="{Binding SwatchBrush}"
+                      CornerRadius="2"/>
+                  </Border>
+                </Button>
+                <controls:CommitTextBox
+                  Classes="dev-inline-input" Grid.Column="1"
+                  CommitRequested="OnHexCommit"
+                  CommittedText="{Binding HexText, Mode=OneWay}"/>
+                <CheckBox
+                  Grid.Column="2" Content="Inset"
+                  FontSize="11"
+                  IsChecked="{Binding IsInset, Mode=TwoWay}"/>
+                <Button
+                  Classes="dev-icon-btn" Grid.Column="3"
+                  Width="18" Height="18"
+                  Command="{Binding RemoveCommand}">
+                  <controls:DevIcon
+                    Kind="Trash" Size="10"/>
+                </Button>
+              </Grid>
+              <Grid
+                ColumnDefinitions="*,*,*,*" ColumnSpacing="4">
+                <StackPanel
+                  Grid.Column="0" Spacing="1">
+                  <TextBlock
+                    Classes="muted" FontSize="9.5"
+                    Text="X"/>
                   <controls:CommitTextBox
-                    Classes="dev-inline-input" Grid.Column="1"
-                    CommitRequested="OnHexCommit"
-                    CommittedText="{Binding HexText, Mode=OneWay}"/>
-                  <CheckBox
-                    Grid.Column="2" Content="Inset"
-                    FontSize="11"
-                    IsChecked="{Binding IsInset, Mode=TwoWay}"/>
-                  <Button
-                    Classes="dev-icon-btn" Grid.Column="3"
-                    Width="18" Height="18"
-                    Command="{Binding RemoveCommand}">
-                    <controls:DevIcon
-                      Kind="Trash" Size="10"/>
-                  </Button>
-                </Grid>
-                <Grid
-                  ColumnDefinitions="*,*,*,*" ColumnSpacing="4">
-                  <StackPanel
-                    Grid.Column="0" Spacing="1">
-                    <TextBlock
-                      Classes="muted" FontSize="9.5"
-                      Text="X"/>
-                    <controls:CommitTextBox
-                      Classes="dev-inline-input" CommitRequested="OnOffsetXCommit"
-                      CommittedText="{Binding OffsetXText, Mode=OneWay}"
-                      IsNumericStepEnabled="True"/>
-                  </StackPanel>
-                  <StackPanel
-                    Grid.Column="1" Spacing="1">
-                    <TextBlock
-                      Classes="muted" FontSize="9.5"
-                      Text="Y"/>
-                    <controls:CommitTextBox
-                      Classes="dev-inline-input" CommitRequested="OnOffsetYCommit"
-                      CommittedText="{Binding OffsetYText, Mode=OneWay}"
-                      IsNumericStepEnabled="True"/>
-                  </StackPanel>
-                  <StackPanel
-                    Grid.Column="2" Spacing="1">
-                    <TextBlock
-                      Classes="muted" FontSize="9.5"
-                      Text="Blur"/>
-                    <controls:CommitTextBox
-                      Classes="dev-inline-input" CommitRequested="OnBlurCommit"
-                      CommittedText="{Binding BlurText, Mode=OneWay}"
-                      IsNumericStepEnabled="True"/>
-                  </StackPanel>
-                  <StackPanel
-                    Grid.Column="3" Spacing="1">
-                    <TextBlock
-                      Classes="muted" FontSize="9.5"
-                      Text="Spread"/>
-                    <controls:CommitTextBox
-                      Classes="dev-inline-input" CommitRequested="OnSpreadCommit"
-                      CommittedText="{Binding SpreadText, Mode=OneWay}"
-                      IsNumericStepEnabled="True"/>
-                  </StackPanel>
-                </Grid>
-              </StackPanel>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+                    Classes="dev-inline-input" CommitRequested="OnOffsetXCommit"
+                    CommittedText="{Binding OffsetXText, Mode=OneWay}"
+                    IsNumericStepEnabled="True"/>
+                </StackPanel>
+                <StackPanel
+                  Grid.Column="1" Spacing="1">
+                  <TextBlock
+                    Classes="muted" FontSize="9.5"
+                    Text="Y"/>
+                  <controls:CommitTextBox
+                    Classes="dev-inline-input" CommitRequested="OnOffsetYCommit"
+                    CommittedText="{Binding OffsetYText, Mode=OneWay}"
+                    IsNumericStepEnabled="True"/>
+                </StackPanel>
+                <StackPanel
+                  Grid.Column="2" Spacing="1">
+                  <TextBlock
+                    Classes="muted" FontSize="9.5"
+                    Text="Blur"/>
+                  <controls:CommitTextBox
+                    Classes="dev-inline-input" CommitRequested="OnBlurCommit"
+                    CommittedText="{Binding BlurText, Mode=OneWay}"
+                    IsNumericStepEnabled="True"/>
+                </StackPanel>
+                <StackPanel
+                  Grid.Column="3" Spacing="1">
+                  <TextBlock
+                    Classes="muted" FontSize="9.5"
+                    Text="Spread"/>
+                  <controls:CommitTextBox
+                    Classes="dev-inline-input" CommitRequested="OnSpreadCommit"
+                    CommittedText="{Binding SpreadText, Mode=OneWay}"
+                    IsNumericStepEnabled="True"/>
+                </StackPanel>
+              </Grid>
+              <Border
+                Padding="6"
+                Background="{DynamicResource DevInputBgBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1" CornerRadius="4"
+                IsVisible="{Binding IsColorPickerExpanded}">
+                <controls:DevColorPicker
+                  Width="NaN" MinWidth="0"
+                  HorizontalAlignment="Stretch"
+                  ViewModel="{Binding ColorPicker}"/>
+              </Border>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
 
     <StackPanel
       HorizontalAlignment="Right" Orientation="Horizontal"

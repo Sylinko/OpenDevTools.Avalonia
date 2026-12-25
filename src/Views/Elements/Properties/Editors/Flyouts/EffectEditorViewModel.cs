@@ -176,6 +176,8 @@ internal sealed class EffectEditorViewModel : ObservableObject
 
     public string OpacityText => Opacity.ToString("0.##", CultureInfo.InvariantCulture);
 
+    private bool _syncingColorPicker;
+
     public Color ShadowColor
     {
         get;
@@ -185,6 +187,11 @@ internal sealed class EffectEditorViewModel : ObservableObject
             {
                 RaisePropertyChanged(nameof(ShadowColorBrush));
                 RaisePropertyChanged(nameof(ShadowColorHex));
+                if (!_syncingColorPicker && ColorPicker is { } picker)
+                {
+                    picker.SetColorFromExternal(value);
+                }
+
                 if (!_isSyncing)
                 {
                     CommitDropShadow();
@@ -192,6 +199,39 @@ internal sealed class EffectEditorViewModel : ObservableObject
             }
         }
     } = Colors.Black;
+
+    public bool IsColorPickerExpanded
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value) && value && ColorPicker is null)
+            {
+                var picker = new DevColorPickerViewModel(ShadowColor, showFooter: false);
+                picker.UserColorChanged += color =>
+                {
+                    _syncingColorPicker = true;
+                    try
+                    {
+                        ShadowColor = color;
+                    }
+                    finally
+                    {
+                        _syncingColorPicker = false;
+                    }
+                };
+                ColorPicker = picker;
+            }
+        }
+    }
+
+    public DevColorPickerViewModel? ColorPicker
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public RelayCommand ToggleColorPickerCommand { get; }
 
     public IBrush ShadowColorBrush => new SolidColorBrush(ShadowColor);
 
@@ -222,6 +262,7 @@ internal sealed class EffectEditorViewModel : ObservableObject
 
         ModeOptions = BuildModeOptions(context.Entry.DeclaredType, initialMode == EffectEditorMode.Custom);
         DrillInCommand = new RelayCommand(() => context.OpenDrillIn(), () => context.Entry.CanDrillIn);
+        ToggleColorPickerCommand = new RelayCommand(() => IsColorPickerExpanded = !IsColorPickerExpanded);
 
         LoadFromEffect(initial);
     }

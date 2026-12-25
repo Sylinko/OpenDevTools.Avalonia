@@ -1,8 +1,8 @@
 <UserControl
   x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts.GeometryEditorView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:editors="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors"
-  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="286"
-  x:DataType="flyouts:GeometryEditorViewModel">
+  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" MinWidth="264"
+  HorizontalAlignment="Stretch" x:DataType="flyouts:GeometryEditorViewModel">
   <StackPanel Spacing="8">
     <Border
       Background="{DynamicResource DevInputBgBrush}"

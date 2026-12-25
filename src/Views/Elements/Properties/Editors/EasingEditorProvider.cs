@@ -173,7 +173,10 @@ internal sealed class EasingEditorProvider : IPropertyEditorProvider
             () => CreateFlyoutEditor(context),
             out var summaryText,
             out _,
-            out var lifecycleHost);
+            out var lifecycleHost,
+            entry,
+            defaultDockedWidth: 288,
+            minDetachedSize: new Size(276, 260));
 
         InlineEditorLifecycle.AttachEntrySync(lifecycleHost, entry, () =>
         {

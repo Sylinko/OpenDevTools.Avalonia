@@ -30,7 +30,10 @@ internal sealed class TransformEditorProvider : IPropertyEditorProvider
             () => CreateFlyoutEditor(context),
             out var summaryText,
             out _,
-            out var lifecycleHost);
+            out var lifecycleHost,
+            entry,
+            defaultDockedWidth: 306,
+            minDetachedSize: new Size(284, 200));
 
         InlineEditorLifecycle.AttachEntrySync(lifecycleHost, entry, () =>
         {

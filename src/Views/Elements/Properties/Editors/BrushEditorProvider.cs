@@ -25,6 +25,9 @@ internal sealed class BrushEditorProvider : IPropertyEditorProvider
         var previewBrush = ResolvePreviewBrush(entry.Value);
         var swatch = SpecializedEditorHelpers.CreatePreviewSwatch(14, 14, 3, previewBrush);
 
+        var effective = Nullable.GetUnderlyingType(entry.DeclaredType) ?? entry.DeclaredType;
+        var isColorOnly = effective == typeof(Color);
+
         var editor = SpecializedEditorHelpers.CreateInlineSwatchRow(
             swatch,
             SpecializedEditorHelpers.FormatBrushSummary(entry.Value),
@@ -34,7 +37,10 @@ internal sealed class BrushEditorProvider : IPropertyEditorProvider
             () => CreateFlyoutEditor(context),
             out var summaryText,
             out _,
-            out var lifecycleHost);
+            out var lifecycleHost,
+            entry,
+            defaultDockedWidth: isColorOnly ? 276 : 304,
+            minDetachedSize: isColorOnly ? new Size(256, 260) : new Size(280, 300));
 
         InlineEditorLifecycle.AttachEntrySync(lifecycleHost, entry, () =>
         {

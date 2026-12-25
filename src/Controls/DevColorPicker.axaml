@@ -1,8 +1,8 @@
 <UserControl
   x:Class="OpenDevTools.Avalonia.Controls.DevColorPicker" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
-  x:Name="Self" Width="256"
-  x:DataType="controls:DevColorPickerViewModel">
+  x:Name="Self" MinWidth="236"
+  HorizontalAlignment="Stretch" x:DataType="controls:DevColorPickerViewModel">
   <StackPanel Spacing="8">
     <!--  2D HSV Saturation / Value Canvas  -->
     <controls:ColorSpectrumCanvas

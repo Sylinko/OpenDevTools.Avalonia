@@ -1,8 +1,8 @@
 <UserControl
   x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts.BrushEditorView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
-  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="284"
-  x:DataType="flyouts:BrushEditorViewModel">
+  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" MinWidth="260"
+  HorizontalAlignment="Stretch" x:DataType="flyouts:BrushEditorViewModel">
   <StackPanel Spacing="8">
     <!--  Mode Switcher (Equal Width, No Empty Right Gap)  -->
     <controls:SegmentedControl
@@ -221,19 +221,19 @@
         </Button>
       </DockPanel>
 
-      <ScrollViewer MaxHeight="148">
-        <ItemsControl ItemsSource="{Binding Stops}">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="flyouts:GradientStopItemViewModel">
+      <ItemsControl ItemsSource="{Binding Stops}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="flyouts:GradientStopItemViewModel">
+            <StackPanel
+              Margin="0,0,0,4" Spacing="4">
               <Grid
-                Margin="0,0,0,4" ColumnDefinitions="Auto,*,52,Auto"
-                ColumnSpacing="5">
+                ColumnDefinitions="Auto,*,52,Auto" ColumnSpacing="5">
                 <Button
                   Grid.Column="0" MinWidth="0"
                   MinHeight="0" Padding="0"
                   Background="Transparent" BorderThickness="0"
-                  Click="OnStopSwatchClick" Cursor="Hand"
-                  ToolTip.Tip="Pick stop color">
+                  Command="{Binding ToggleColorPickerCommand}" Cursor="Hand"
+                  ToolTip.Tip="Toggle stop color picker">
                   <Border
                     Width="18" Height="18"
                     Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
@@ -262,10 +262,21 @@
                     Kind="Trash" Size="10"/>
                 </Button>
               </Grid>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </ScrollViewer>
+              <Border
+                Padding="6"
+                Background="{DynamicResource DevInputBgBrush}"
+                BorderBrush="{DynamicResource DevBorderBrush}"
+                BorderThickness="1" CornerRadius="4"
+                IsVisible="{Binding IsColorPickerExpanded}">
+                <controls:DevColorPicker
+                  Width="NaN" MinWidth="0"
+                  HorizontalAlignment="Stretch"
+                  ViewModel="{Binding ColorPicker}"/>
+              </Border>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </StackPanel>
 
     <!--  Custom / Unknown Brush Mode (Preserves Original Value)  -->

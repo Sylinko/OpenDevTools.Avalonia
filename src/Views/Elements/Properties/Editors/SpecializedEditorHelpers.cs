@@ -1,5 +1,8 @@
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using OpenDevTools.Avalonia.Controls;
+using OpenDevTools.Avalonia.Controls.DetachableInspector;
+using OpenDevTools.Avalonia.Inspection.Properties;
 
 namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
@@ -30,6 +33,70 @@ internal static class SpecializedEditorHelpers
         };
     }
 
+    public static string? FormatEntrySubtitle(PropertyEntry entry) =>
+        entry.Owner switch
+        {
+            StyledElement se when !string.IsNullOrWhiteSpace(se.Name) => $"{se.GetType().Name}#{se.Name}",
+            { } owner => owner.GetType().Name,
+            _ => null,
+        };
+
+    public static Action ShowInspectorPopover(
+        Control anchor,
+        PropertyEntry entry,
+        Control content,
+        double defaultDockedWidth = 308,
+        Size? minDetachedSize = null,
+        PlacementMode placement = PlacementMode.BottomEdgeAlignedRight,
+        bool useScrollableBody = true,
+        double maxDockedHeight = 540,
+        Action? onClosed = null)
+    {
+        if (TopLevel.GetTopLevel(anchor) is DevToolsWindow window)
+        {
+            var host = DetachableInspectorHost.Show(
+                window.Session,
+                new DetachableInspectorDescriptor
+                {
+                    Title = entry.Name,
+                    Subtitle = FormatEntrySubtitle(entry),
+                    Content = content,
+                    Anchor = anchor,
+                    Placement = placement,
+                    DefaultWidth = defaultDockedWidth,
+                    MaxAutoHeight = maxDockedHeight,
+                    MinSize = minDetachedSize ?? new Size(260, 180),
+                    UseScrollableBody = useScrollableBody,
+                    OnClosed = onClosed,
+                });
+            return host.Close;
+        }
+
+        // Isolated headless test fallback when hosted outside a DevToolsWindow.
+        Control flyoutContent = useScrollableBody
+            ? new ScrollViewer
+            {
+                MaxHeight = Math.Min(320, maxDockedHeight),
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = content,
+            }
+            : content;
+
+        var flyout = new Flyout
+        {
+            Placement = placement,
+            Content = flyoutContent,
+        };
+        if (onClosed is not null)
+        {
+            flyout.Closed += (_, _) => onClosed();
+        }
+
+        flyout.ShowAt(anchor);
+        return flyout.Hide;
+    }
+
     public static Control CreateInlineSwatchRow(
         Control? previewControl,
         string summary,
@@ -39,7 +106,10 @@ internal static class SpecializedEditorHelpers
         Func<Control> flyoutContentFactory,
         out TextBlock summaryText,
         out Button triggerButton,
-        out Control lifecycleHost)
+        out Control lifecycleHost,
+        PropertyEntry? entry = null,
+        double defaultDockedWidth = 308,
+        Size? minDetachedSize = null)
     {
         return CreateInlineSwatchRow(
             previewControl,
@@ -51,7 +121,10 @@ internal static class SpecializedEditorHelpers
             out summaryText,
             out triggerButton,
             out _,
-            out lifecycleHost);
+            out lifecycleHost,
+            entry,
+            defaultDockedWidth,
+            minDetachedSize);
     }
 
     public static Control CreateInlineSwatchRow(
@@ -64,7 +137,10 @@ internal static class SpecializedEditorHelpers
         out TextBlock summaryText,
         out Button triggerButton,
         out Button? previewButton,
-        out Control lifecycleHost)
+        out Control lifecycleHost,
+        PropertyEntry? entry = null,
+        double defaultDockedWidth = 308,
+        Size? minDetachedSize = null)
     {
         var hasPreview = previewControl is not null;
         var text = new TextBlock
@@ -94,6 +170,17 @@ internal static class SpecializedEditorHelpers
         {
             if (isReadOnly)
             {
+                return;
+            }
+
+            if (entry is not null)
+            {
+                ShowInspectorPopover(
+                    anchor,
+                    entry,
+                    flyoutContentFactory(),
+                    defaultDockedWidth: defaultDockedWidth,
+                    minDetachedSize: minDetachedSize);
                 return;
             }
 

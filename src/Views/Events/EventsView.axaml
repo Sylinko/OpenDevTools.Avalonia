@@ -130,6 +130,9 @@
                   <CheckBox
                     Content="Group consecutive high-frequency events"
                     IsChecked="{Binding GroupDuplicates, Mode=TwoWay}"/>
+                  <Border
+                    Height="1"
+                    Background="{DynamicResource DevBorderBrush}"/>
                   <Button
                     Classes="dev-small-btn" HorizontalAlignment="Right"
                     Command="{Binding ResetFiltersCommand}"

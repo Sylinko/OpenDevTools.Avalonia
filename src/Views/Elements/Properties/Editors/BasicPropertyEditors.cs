@@ -486,12 +486,15 @@ internal sealed class FlagsEnumPropertyEditorProvider : IPropertyEditorProvider
 
             panel.Children.Add(actions);
 
-            var flyout = new Flyout
-            {
-                Placement = PlacementMode.BottomEdgeAlignedLeft,
-                Content = new ScrollViewer { MaxHeight = 260, Content = panel },
-            };
-            flyout.ShowAt(button);
+            SpecializedEditorHelpers.ShowInspectorPopover(
+                button,
+                entry,
+                panel,
+                defaultDockedWidth: 250,
+                minDetachedSize: new Size(220, 160),
+                placement: PlacementMode.BottomEdgeAlignedLeft,
+                useScrollableBody: true,
+                maxDockedHeight: 320);
         };
 
         InlineEditorLifecycle.AttachEntrySync(button, entry, SyncLabel);

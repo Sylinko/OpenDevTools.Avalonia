@@ -73,23 +73,6 @@ internal partial class BrushEditorView : DevUserControl<BrushEditorViewModel>
         }
     }
 
-    private void OnStopSwatchClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: GradientStopItemViewModel stop } btn)
-        {
-            return;
-        }
-
-        var pickerVm = new DevColorPickerViewModel(stop.Color);
-        pickerVm.UserColorChanged += color => stop.Color = color;
-        var flyout = new Flyout
-        {
-            Placement = PlacementMode.BottomEdgeAlignedLeft,
-            Content = new DevColorPicker { ViewModel = pickerVm },
-        };
-        flyout.ShowAt(btn);
-    }
-
     private void OnStopHexCommitRequested(object? sender, CommitTextBoxCommitEventArgs e)
     {
         if (sender is CommitTextBox { DataContext: GradientStopItemViewModel stop } && !stop.ApplyHex(e.Text))

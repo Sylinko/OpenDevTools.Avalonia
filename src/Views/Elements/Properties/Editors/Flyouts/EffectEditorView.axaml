@@ -1,8 +1,8 @@
 <UserControl
   x:Class="OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts.EffectEditorView" xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:OpenDevTools.Avalonia.Controls"
-  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" Width="276"
-  x:DataType="flyouts:EffectEditorViewModel">
+  xmlns:flyouts="using:OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts" MinWidth="256"
+  HorizontalAlignment="Stretch" x:DataType="flyouts:EffectEditorViewModel">
   <StackPanel Spacing="8">
     <controls:SegmentedControl
       Classes="stretch"
@@ -124,8 +124,8 @@
           Grid.Column="1" MinWidth="0"
           MinHeight="0" Padding="0"
           Background="Transparent" BorderThickness="0"
-          Click="OnColorSwatchClick" Cursor="Hand"
-          ToolTip.Tip="Pick shadow color">
+          Command="{Binding ToggleColorPickerCommand}" Cursor="Hand"
+          ToolTip.Tip="Toggle shadow color picker">
           <Border
             Width="18" Height="18"
             Background="{x:Static controls:DevColorPickerViewModel.CheckerboardBrush}"
@@ -141,6 +141,17 @@
           CommitRequested="OnColorHexCommit"
           CommittedText="{Binding ShadowColorHex, Mode=OneWay}"/>
       </Grid>
+      <Border
+        Padding="6"
+        Background="{DynamicResource DevInputBgBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" CornerRadius="4"
+        IsVisible="{Binding IsColorPickerExpanded}">
+        <controls:DevColorPicker
+          Width="NaN" MinWidth="0"
+          HorizontalAlignment="Stretch"
+          ViewModel="{Binding ColorPicker}"/>
+      </Border>
     </StackPanel>
 
     <!--  Custom / DropShadowDirectionEffect  -->

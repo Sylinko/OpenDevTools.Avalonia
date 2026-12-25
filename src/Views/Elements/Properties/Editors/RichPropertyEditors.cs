@@ -279,7 +279,8 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                 TextWrapping = TextWrapping.Wrap,
                 IsReadOnly = entry.IsReadOnly,
                 MaxHeight = 240,
-                Width = 360,
+                MinHeight = 64,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 FontSize = 11.5,
             };
 
@@ -312,7 +313,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                 Children = { copyBtn },
             };
 
-            var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+            var closeHandle = new System.Runtime.CompilerServices.StrongBox<Action>();
 
             if (!entry.IsReadOnly)
             {
@@ -357,7 +358,7 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                         if (string.IsNullOrEmpty(editor.Text))
                         {
                             session.Commit(null);
-                            flyout.Hide();
+                            closeHandle.Value?.Invoke();
                             return;
                         }
 
@@ -368,12 +369,12 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                         }
 
                         session.Commit(parsedUri);
-                        flyout.Hide();
+                        closeHandle.Value?.Invoke();
                         return;
                     }
 
                     session.Commit(editor.Text);
-                    flyout.Hide();
+                    closeHandle.Value?.Invoke();
                 };
                 actions.Children.Add(applyBtn);
             }
@@ -416,8 +417,12 @@ internal sealed class StringAndUriPropertyEditorProvider : IPropertyEditorProvid
                 }
             }
 
-            flyout.Content = content;
-            flyout.ShowAt(expandBtn);
+            closeHandle.Value = SpecializedEditorHelpers.ShowInspectorPopover(
+                expandBtn,
+                entry,
+                content,
+                defaultDockedWidth: 384,
+                minDetachedSize: new Size(300, 180));
         };
 
         box.CommitRequested += (_, args) =>
@@ -613,7 +618,7 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
 
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("Auto,64,Auto,64"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,*"),
             RowDefinitions = new RowDefinitions("Auto,Auto"),
             ColumnSpacing = 6,
             RowSpacing = 4,
@@ -745,12 +750,12 @@ internal sealed class StructVectorPropertyEditorProvider : IPropertyEditorProvid
         panel.Children.Add(grid);
         panel.Children.Add(footer);
 
-        var flyout = new Flyout
-        {
-            Placement = PlacementMode.BottomEdgeAlignedRight,
-            Content = panel,
-        };
-        flyout.ShowAt(anchor);
+        SpecializedEditorHelpers.ShowInspectorPopover(
+            anchor,
+            entry,
+            panel,
+            defaultDockedWidth: 280,
+            minDetachedSize: new Size(240, 150));
     }
 }
 

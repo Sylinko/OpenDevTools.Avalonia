@@ -7,6 +7,7 @@ namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;
 internal sealed class BoxShadowItemViewModel : ObservableObject
 {
     private readonly Action _onChanged;
+    private bool _syncingColorPicker;
 
     public Color Color
     {
@@ -17,10 +18,48 @@ internal sealed class BoxShadowItemViewModel : ObservableObject
             {
                 RaisePropertyChanged(nameof(SwatchBrush));
                 RaisePropertyChanged(nameof(HexText));
+                if (!_syncingColorPicker && ColorPicker is { } picker)
+                {
+                    picker.SetColorFromExternal(value);
+                }
+
                 _onChanged();
             }
         }
     }
+
+    public bool IsColorPickerExpanded
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value) && value && ColorPicker is null)
+            {
+                var picker = new DevColorPickerViewModel(Color, showFooter: false);
+                picker.UserColorChanged += color =>
+                {
+                    _syncingColorPicker = true;
+                    try
+                    {
+                        Color = color;
+                    }
+                    finally
+                    {
+                        _syncingColorPicker = false;
+                    }
+                };
+                ColorPicker = picker;
+            }
+        }
+    }
+
+    public DevColorPickerViewModel? ColorPicker
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public RelayCommand ToggleColorPickerCommand { get; }
 
     public IBrush SwatchBrush => new SolidColorBrush(Color);
 
@@ -72,7 +111,11 @@ internal sealed class BoxShadowItemViewModel : ObservableObject
 
     public RelayCommand RemoveCommand { get; }
 
-    public BoxShadowItemViewModel(BoxShadow shadow, Action onChanged, Action<BoxShadowItemViewModel> onRemove)
+    public BoxShadowItemViewModel(
+        BoxShadow shadow,
+        Action onChanged,
+        Action<BoxShadowItemViewModel> onRemove,
+        Action<BoxShadowItemViewModel>? onToggleColorPicker = null)
     {
         _onChanged = static () => { };
 
@@ -85,6 +128,17 @@ internal sealed class BoxShadowItemViewModel : ObservableObject
 
         _onChanged = onChanged;
         RemoveCommand = new RelayCommand(() => onRemove(this));
+        ToggleColorPickerCommand = new RelayCommand(() =>
+        {
+            if (onToggleColorPicker is not null)
+            {
+                onToggleColorPicker(this);
+            }
+            else
+            {
+                IsColorPickerExpanded = !IsColorPickerExpanded;
+            }
+        });
     }
 
     public BoxShadow ToBoxShadow() => new()
@@ -208,7 +262,25 @@ internal sealed class BoxShadowsEditorViewModel : ObservableObject
             {
                 Items.Remove(item);
                 CommitItems();
-            });
+            },
+            ToggleColorPicker);
+    }
+
+    private void ToggleColorPicker(BoxShadowItemViewModel target)
+    {
+        var next = !target.IsColorPickerExpanded;
+        if (next)
+        {
+            foreach (var item in Items)
+            {
+                if (!ReferenceEquals(item, target))
+                {
+                    item.IsColorPickerExpanded = false;
+                }
+            }
+        }
+
+        target.IsColorPickerExpanded = next;
     }
 
     private void CommitItems()

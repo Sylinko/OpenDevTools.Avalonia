@@ -9,23 +9,6 @@ internal partial class BoxShadowsEditorView : DevUserControl<BoxShadowsEditorVie
         InitializeComponent();
     }
 
-    private void OnColorSwatchClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: BoxShadowItemViewModel item } btn)
-        {
-            return;
-        }
-
-        var pickerVm = new DevColorPickerViewModel(item.Color);
-        pickerVm.UserColorChanged += color => item.Color = color;
-        var flyout = new Flyout
-        {
-            Placement = PlacementMode.BottomEdgeAlignedLeft,
-            Content = new DevColorPicker { ViewModel = pickerVm },
-        };
-        flyout.ShowAt(btn);
-    }
-
     private void OnHexCommit(object? sender, CommitTextBoxCommitEventArgs e)
     {
         if (sender is CommitTextBox { DataContext: BoxShadowItemViewModel item } && !item.ApplyHex(e.Text))

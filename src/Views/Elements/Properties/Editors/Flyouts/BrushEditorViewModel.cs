@@ -19,6 +19,7 @@ internal sealed record BrushModeOption(BrushEditorMode Mode, string Label);
 internal sealed class GradientStopItemViewModel : ObservableObject
 {
     private readonly Action<GradientStopItemViewModel> _onChanged;
+    private bool _syncingColorPicker;
 
     public Color Color
     {
@@ -29,10 +30,48 @@ internal sealed class GradientStopItemViewModel : ObservableObject
             {
                 RaisePropertyChanged(nameof(SwatchBrush));
                 RaisePropertyChanged(nameof(HexText));
+                if (!_syncingColorPicker && ColorPicker is { } picker)
+                {
+                    picker.SetColorFromExternal(value);
+                }
+
                 _onChanged(this);
             }
         }
     }
+
+    public bool IsColorPickerExpanded
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value) && value && ColorPicker is null)
+            {
+                var picker = new DevColorPickerViewModel(Color, showFooter: false);
+                picker.UserColorChanged += color =>
+                {
+                    _syncingColorPicker = true;
+                    try
+                    {
+                        Color = color;
+                    }
+                    finally
+                    {
+                        _syncingColorPicker = false;
+                    }
+                };
+                ColorPicker = picker;
+            }
+        }
+    }
+
+    public DevColorPickerViewModel? ColorPicker
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    }
+
+    public RelayCommand ToggleColorPickerCommand { get; }
 
     public double Offset
     {
@@ -76,13 +115,25 @@ internal sealed class GradientStopItemViewModel : ObservableObject
         Color color,
         double offset,
         Action<GradientStopItemViewModel> onChanged,
-        Action<GradientStopItemViewModel> onRemove)
+        Action<GradientStopItemViewModel> onRemove,
+        Action<GradientStopItemViewModel>? onToggleColorPicker = null)
     {
         _onChanged = static _ => { };
         Color = color;
         Offset = offset;
         _onChanged = onChanged;
         RemoveCommand = new RelayCommand(() => onRemove(this), () => CanRemove);
+        ToggleColorPickerCommand = new RelayCommand(() =>
+        {
+            if (onToggleColorPicker is not null)
+            {
+                onToggleColorPicker(this);
+            }
+            else
+            {
+                IsColorPickerExpanded = !IsColorPickerExpanded;
+            }
+        });
     }
 
     public bool ApplyHex(string? text)
@@ -647,7 +698,25 @@ internal sealed class BrushEditorViewModel : ObservableObject
                     ApplyBrushMutation();
                 }
             },
-            RemoveStop);
+            RemoveStop,
+            ToggleStopColorPicker);
+    }
+
+    private void ToggleStopColorPicker(GradientStopItemViewModel target)
+    {
+        var next = !target.IsColorPickerExpanded;
+        if (next)
+        {
+            foreach (var stop in Stops)
+            {
+                if (!ReferenceEquals(stop, target))
+                {
+                    stop.IsColorPickerExpanded = false;
+                }
+            }
+        }
+
+        target.IsColorPickerExpanded = next;
     }
 
     private void AddStop()
