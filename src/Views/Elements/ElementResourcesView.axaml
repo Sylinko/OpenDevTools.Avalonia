@@ -207,13 +207,8 @@
                     Width="48" Margin="6,0,0,0"
                     HorizontalAlignment="Right" VerticalAlignment="Center"
                     FontSize="10"
-                    IsVisible="{Binding HasThemeVariant}"
                     Text="{Binding MatchedThemeVariantText}"
                     TextAlignment="Right"/>
-                  <Border
-                    DockPanel.Dock="Right" Width="48"
-                    Margin="6,0,0,0"
-                    IsVisible="{Binding !HasThemeVariant}"/>
 
                   <!--  Col 1: Strictly Aligned Value Column  -->
                   <TextBlock

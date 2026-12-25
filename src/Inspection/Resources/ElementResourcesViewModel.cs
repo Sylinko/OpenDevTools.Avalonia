@@ -69,7 +69,6 @@ internal sealed class ElementResourceEntryViewModel
 
         OwnerLabel = definition.OwnerLabel;
         MatchedThemeVariantText = definition.MatchedThemeVariant?.ToString() ?? string.Empty;
-        HasThemeVariant = definition.MatchedThemeVariant is not null;
         CompactOwnerLabel = FormatCompactOwnerLabel(definition.OwnerLabel, definition.MatchedThemeVariant);
 
         ScopeTier = definition.ScopeTier;
@@ -159,8 +158,6 @@ internal sealed class ElementResourceEntryViewModel
     public bool IsAlternateRow { get; internal set; }
 
     public string MatchedThemeVariantText { get; }
-
-    public bool HasThemeVariant { get; }
 
     public bool IsShadowed { get; }
 

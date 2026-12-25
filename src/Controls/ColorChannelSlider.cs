@@ -59,8 +59,6 @@ internal sealed class ColorChannelSlider : Control
         },
     };
 
-    private static readonly IBrush CheckerboardBrush = CreateCheckerboardBrush();
-
     private bool _isDragging;
 
     static ColorChannelSlider()
@@ -91,7 +89,7 @@ internal sealed class ColorChannelSlider : Control
             }
             else
             {
-                context.FillRectangle(CheckerboardBrush, trackRect);
+                context.FillRectangle(DevColorPickerViewModel.CheckerboardBrush, trackRect);
                 var alphaBrush = new LinearGradientBrush
                 {
                     StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
@@ -200,27 +198,5 @@ internal sealed class ColorChannelSlider : Control
         var ratio = Math.Clamp((point.X - ThumbRadius) / usable, 0.0, 1.0);
         var maxValue = Kind == ColorChannelSliderKind.Hue ? 360.0 : 1.0;
         SetCurrentValue(ValueProperty, ratio * maxValue);
-    }
-
-    private static IBrush CreateCheckerboardBrush()
-    {
-        var group = new DrawingGroup();
-        group.Children.Add(new GeometryDrawing
-        {
-            Brush = new SolidColorBrush(Color.FromRgb(220, 224, 230)),
-            Geometry = new RectangleGeometry(new Rect(0, 0, 8, 8)),
-        });
-        group.Children.Add(new GeometryDrawing
-        {
-            Brush = new SolidColorBrush(Color.FromRgb(176, 182, 190)),
-            Geometry = Geometry.Parse("M 0 0 L 4 0 L 4 4 L 0 4 Z M 4 4 L 8 4 L 8 8 L 4 8 Z"),
-        });
-
-        return new DrawingBrush(group)
-        {
-            DestinationRect = new RelativeRect(0, 0, 8, 8, RelativeUnit.Absolute),
-            SourceRect = new RelativeRect(0, 0, 8, 8, RelativeUnit.Absolute),
-            TileMode = TileMode.Tile,
-        };
     }
 }

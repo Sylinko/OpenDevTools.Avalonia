@@ -8,30 +8,7 @@ namespace OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 internal static class SpecializedEditorHelpers
 {
-    private static readonly IBrush CheckerboardBrush = CreateCheckerboardBrush();
     private static readonly IBrush SwatchBorderBrush = new SolidColorBrush(Color.FromArgb(90, 128, 128, 128));
-
-    private static IBrush CreateCheckerboardBrush()
-    {
-        var group = new DrawingGroup();
-        group.Children.Add(new GeometryDrawing
-        {
-            Brush = new SolidColorBrush(Color.FromRgb(220, 224, 230)),
-            Geometry = new RectangleGeometry(new Rect(0, 0, 8, 8)),
-        });
-        group.Children.Add(new GeometryDrawing
-        {
-            Brush = new SolidColorBrush(Color.FromRgb(176, 182, 190)),
-            Geometry = Geometry.Parse("M 0 0 L 4 0 L 4 4 L 0 4 Z M 4 4 L 8 4 L 8 8 L 4 8 Z"),
-        });
-
-        return new DrawingBrush(group)
-        {
-            DestinationRect = new RelativeRect(0, 0, 8, 8, RelativeUnit.Absolute),
-            SourceRect = new RelativeRect(0, 0, 8, 8, RelativeUnit.Absolute),
-            TileMode = TileMode.Tile,
-        };
-    }
 
     public static string? FormatEntrySubtitle(PropertyEntry entry) =>
         entry.Owner switch
@@ -238,7 +215,7 @@ internal static class SpecializedEditorHelpers
             Width = width,
             Height = height,
             CornerRadius = new CornerRadius(cornerRadius),
-            Background = CheckerboardBrush,
+            Background = DevColorPickerViewModel.CheckerboardBrush,
             BorderThickness = new Thickness(1),
             BorderBrush = SwatchBorderBrush,
             Child = new Border

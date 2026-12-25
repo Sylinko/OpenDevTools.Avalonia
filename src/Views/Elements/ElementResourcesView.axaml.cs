@@ -1,3 +1,4 @@
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Resources;
 
 namespace OpenDevTools.Avalonia.Views.Elements;
@@ -6,10 +7,8 @@ internal partial class ElementResourcesView : DevUserControl<ElementResourcesVie
 {
     private const double StickyHeaderHeight = 24.0;
 
+    private readonly ColumnResizerDragHandler _keyResizerDrag = new();
     private ScrollViewer? _listScrollViewer;
-    private bool _isDraggingResizer;
-    private Point _resizerDragStart;
-    private double _resizerStartWidth;
     private bool _isStickySyncQueued;
 
     public ElementResourcesView()
@@ -122,64 +121,14 @@ internal partial class ElementResourcesView : DevUserControl<ElementResourcesVie
         }
 
         var scrollViewer = _listScrollViewer ?? ResourceListBox.FindDescendantOfType<ScrollViewer>();
-        if (scrollViewer is null || scrollViewer.Offset.Y <= 0.5)
-        {
-            StickyGroupHeader.IsVisible = false;
-            StickyGroupHeader.RenderTransform = null;
-            UpdateColumnResizerPosition();
-            return;
-        }
-
-        string? topGroupTitle = null;
-        var nextHeaderOffset = double.PositiveInfinity;
-        var foundTop = false;
-        var stickyHeight = StickyGroupHeader.Bounds.Height > 0 ? StickyGroupHeader.Bounds.Height : StickyHeaderHeight;
-
-        foreach (var item in ResourceListBox.GetRealizedContainers().OfType<ListBoxItem>().OrderBy(i => i.TranslatePoint(default, scrollViewer)?.Y ?? double.MaxValue))
-        {
-            if (item.DataContext is not ElementResourceEntryViewModel entry)
-            {
-                continue;
-            }
-
-            if (item.TranslatePoint(default, scrollViewer) is not { } point)
-            {
-                continue;
-            }
-
-            var bottom = point.Y + item.Bounds.Height;
-            if (!foundTop && bottom > 1.0)
-            {
-                topGroupTitle = entry.GroupHeaderText;
-                foundTop = true;
-                continue;
-            }
-
-            if (foundTop && entry.IsFirstInGroup && point.Y > 0 && point.Y < stickyHeight)
-            {
-                nextHeaderOffset = point.Y;
-                break;
-            }
-
-            if (point.Y >= stickyHeight)
-            {
-                break;
-            }
-        }
-
-        if (string.IsNullOrEmpty(topGroupTitle))
-        {
-            StickyGroupHeader.IsVisible = false;
-            StickyGroupHeader.RenderTransform = null;
-        }
-        else
-        {
-            StickyGroupHeaderText.Text = topGroupTitle;
-            StickyGroupHeader.IsVisible = true;
-            StickyGroupHeader.RenderTransform = nextHeaderOffset < stickyHeight
-                ? new TranslateTransform(0, nextHeaderOffset - stickyHeight)
-                : null;
-        }
+        GroupedListChromeHelper.UpdateStickyGroupHeader<ElementResourceEntryViewModel>(
+            ResourceListBox,
+            scrollViewer,
+            StickyGroupHeader,
+            StickyGroupHeaderText,
+            StickyHeaderHeight,
+            static entry => entry.GroupHeaderText,
+            static entry => entry.IsFirstInGroup);
 
         UpdateColumnResizerPosition();
     }
@@ -220,87 +169,56 @@ internal partial class ElementResourcesView : DevUserControl<ElementResourcesVie
             return;
         }
 
-        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        ElementResourceEntryViewModel? pendingJumpTarget = null;
-        foreach (var (title, count, firstEntry) in groups)
-        {
-            var captured = firstEntry;
-            var menuItem = new MenuItem { Header = $"{title} ({count})" };
-            menuItem.Click += (_, _) => pendingJumpTarget = captured;
-            menu.Items.Add(menuItem);
-        }
-
-        menu.Closed += (_, _) =>
-        {
-            if (pendingJumpTarget is not { } target)
+        GroupedListChromeHelper.ShowGroupJumpMenu(
+            anchor,
+            groups,
+            target =>
             {
-                return;
-            }
-
-            pendingJumpTarget = null;
-            ResourceListBox.ScrollIntoView(target);
-            QueueStickyHeaderSync();
-        };
-
-        menu.ShowAt(anchor);
+                ResourceListBox.ScrollIntoView(target);
+                QueueStickyHeaderSync();
+            });
         e.Handled = true;
     }
 
     private void OnColumnResizerPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ViewModel is not { } vm || ColumnResizer is null || !e.GetCurrentPoint(ColumnResizer).Properties.IsLeftButtonPressed)
+        if (ViewModel is not { } vm || ColumnResizer is null)
         {
             return;
         }
 
-        if (e.ClickCount == 2)
-        {
-            vm.KeyColumnWidth = ElementResourcesViewModel.DefaultKeyColumnWidth;
-            e.Handled = true;
-            return;
-        }
-
-        _isDraggingResizer = true;
-        _resizerDragStart = e.GetPosition(this);
-        _resizerStartWidth = vm.KeyColumnWidth;
-        ColumnResizer.Classes.Add("dragging");
-        e.Pointer.Capture(ColumnResizer);
-        e.Handled = true;
+        _keyResizerDrag.OnPointerPressed(
+            this,
+            ColumnResizer,
+            e,
+            vm.KeyColumnWidth,
+            () => vm.KeyColumnWidth = ElementResourcesViewModel.DefaultKeyColumnWidth);
     }
 
     private void OnColumnResizerPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (!_isDraggingResizer || ViewModel is not { } vm)
+        if (ViewModel is not { } vm)
         {
             return;
         }
 
-        vm.KeyColumnWidth = _resizerStartWidth + (e.GetPosition(this).X - _resizerDragStart.X);
-        e.Handled = true;
+        _keyResizerDrag.OnPointerMoved(this, e, width => vm.KeyColumnWidth = width);
     }
 
     private void OnColumnResizerPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (!_isDraggingResizer || ColumnResizer is null)
+        if (ColumnResizer is not null)
         {
-            return;
+            _keyResizerDrag.OnPointerReleased(ColumnResizer, e);
         }
-
-        _isDraggingResizer = false;
-        ColumnResizer.Classes.Remove("dragging");
-        e.Pointer.Capture(null);
-        e.Handled = true;
     }
 
     private void OnColumnResizerPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (!_isDraggingResizer || ColumnResizer is null)
+        if (ColumnResizer is not null)
         {
-            return;
+            _keyResizerDrag.OnPointerCaptureLost(ColumnResizer);
         }
-
-        _isDraggingResizer = false;
-        ColumnResizer.Classes.Remove("dragging");
     }
 
     private void OnFocusEntryRequested(object? sender, ElementResourceEntryViewModel entry)
