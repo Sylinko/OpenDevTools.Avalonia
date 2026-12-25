@@ -283,6 +283,24 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         set => Settings.ConsoleAvaloniaLoggerMinLevel = value;
     }
 
+    public AiExportPreset AiExportPreset
+    {
+        get => Settings.AiExportPreset;
+        set => Settings.AiExportPreset = value;
+    }
+
+    public AiRedactionMode AiExportRedactionMode
+    {
+        get => Settings.AiExportRedactionMode;
+        set => Settings.AiExportRedactionMode = value;
+    }
+
+    public bool AiExportIncludeSourceContext
+    {
+        get => Settings.AiExportIncludeSourceContext;
+        set => Settings.AiExportIncludeSourceContext = value;
+    }
+
     public string DetectedEditorHint => $"Detected: {_session.SourceNavigationService.DetectedEditorDisplayName}";
 
     public string ProfileDisplayName => Settings.ProfileDisplayName;

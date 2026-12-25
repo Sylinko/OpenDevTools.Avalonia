@@ -29,6 +29,7 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
         _property = entry.AvaloniaProperty;
 
         CopyXamlFeedback = new CopyFeedbackState("Copy expression");
+        CopyProvenanceFeedback = new CopyFeedbackState("Copy provenance for AI");
 
         DynamicResourceEditor = new DynamicResourceEditorViewModel(
             _target,
@@ -46,6 +47,7 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
         CloseCommand = new RelayCommand(() => CloseRequested?.Invoke(this, EventArgs.Empty));
         SwitchToEditTabCommand = new RelayCommand(() => ActiveTab = ValueSourcePopoverTab.Edit, () => CanEdit);
         CopyExpressionCommand = new RelayCommand(CopyExpression, () => CanCopyExpression);
+        CopyProvenanceForAiCommand = new RelayCommand(CopyProvenanceForAi, () => CanCopyProvenanceForAi);
         ClearLocalOverrideCommand = new RelayCommand(ClearLocalOverride, () => Entry.IsTemporarilyOverriddenByLocal);
         UpdateBindingTargetCommand = new RelayCommand(UpdateBindingTarget, () => Entry.CanUpdateBindingTarget);
         UpdateBindingSourceCommand = new RelayCommand(UpdateBindingSource, () => Entry.CanUpdateBindingSource);
@@ -72,6 +74,12 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
     public PropertyEntry Entry { get; }
 
     public CopyFeedbackState CopyXamlFeedback { get; }
+
+    public CopyFeedbackState CopyProvenanceFeedback { get; }
+
+    public bool CanCopyProvenanceForAi => _provenance is not null && _explorer.AiExportService is not null;
+
+    public RelayCommand CopyProvenanceForAiCommand { get; }
 
     public DynamicResourceEditorViewModel DynamicResourceEditor { get; }
 
@@ -335,6 +343,7 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
 
         _isDisposed = true;
         CopyXamlFeedback.Dispose();
+        CopyProvenanceFeedback.Dispose();
         _provenance = null;
         _lastRecipe = null;
         ClearDisplayCollections();
@@ -738,6 +747,18 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
             .Detach("Failed to copy property expression.");
     }
 
+    private void CopyProvenanceForAi()
+    {
+        if (_provenance is null || _explorer.AiExportService is not { } aiExport)
+        {
+            return;
+        }
+
+        var result = aiExport.ExportPropertyProvenance(Entry, _provenance);
+        CopyProvenanceFeedback.CopyAiResultAsync(_explorer.ClipboardProvider?.Invoke(), result, "Failed to copy property provenance.")
+            .Detach("Failed to copy property provenance.");
+    }
+
     private void RevealInResources()
     {
         if (_provenance?.DynamicResource?.ResourceKey is not { } resourceKey || !_explorer.CanRevealResource)
@@ -849,6 +870,8 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
 
         SwitchToEditTabCommand.RaiseCanExecuteChanged();
         CopyExpressionCommand.RaiseCanExecuteChanged();
+        RaisePropertyChanged(nameof(CanCopyProvenanceForAi));
+        CopyProvenanceForAiCommand.RaiseCanExecuteChanged();
         ClearLocalOverrideCommand.RaiseCanExecuteChanged();
         UpdateBindingTargetCommand.RaiseCanExecuteChanged();
         UpdateBindingSourceCommand.RaiseCanExecuteChanged();

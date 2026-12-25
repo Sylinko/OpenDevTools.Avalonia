@@ -63,6 +63,17 @@
             <Button
               Classes="dev-icon-btn" Width="22"
               Height="22"
+              Classes.done-active="{Binding CopyProvenanceFeedback.IsCopied}"
+              Command="{Binding CopyProvenanceForAiCommand}"
+              IsVisible="{Binding CanCopyProvenanceForAi}"
+              ToolTip.Tip="{Binding CopyProvenanceFeedback.Label}">
+              <controls:DevIcon
+                Kind="{Binding CopyProvenanceFeedback.IconKind}"
+                Size="12"/>
+            </Button>
+            <Button
+              Classes="dev-icon-btn" Width="22"
+              Height="22"
               Command="{Binding CloseCommand}"
               ToolTip.Tip="Close (Esc)">
               <controls:DevIcon

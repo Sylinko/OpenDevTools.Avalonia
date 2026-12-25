@@ -3,6 +3,7 @@ using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Controls.Timeline;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.AiExport;
 using OpenDevTools.Avalonia.Services.Events;
 
 namespace OpenDevTools.Avalonia.Views.Events;
@@ -85,7 +86,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
             _session.SourceLocator,
             _session.SourceNavigationService,
             _clipboardProvider,
-            _locateElementAction);
+            _locateElementAction,
+            _session.AiExportService);
 
         _refreshScheduler = new LiveRefreshScheduler(
             RefreshNow,
@@ -111,8 +113,18 @@ internal sealed class EventsViewModel : ActivatableViewModel
         });
         ClearCommand = new RelayCommand(() => _session.EventRecorder.Clear());
         ToggleAutoScrollCommand = new RelayCommand(() => IsAutoScrollEnabled = !IsAutoScrollEnabled);
+        ExportFilteredJsonlCommand = new RelayCommand(() => ExportFilteredFile(DiagnosticExportFormat.Jsonl, useFilePicker: false), () => FilteredEvents.Count > 0);
+        ExportFilteredTsvCommand = new RelayCommand(() => ExportFilteredFile(DiagnosticExportFormat.Tsv, useFilePicker: false), () => FilteredEvents.Count > 0);
+        SaveFilteredEventsAsCommand = new RelayCommand(() => ExportFilteredFile(DiagnosticExportFormat.Jsonl, useFilePicker: true), () => FilteredEvents.Count > 0);
         CopyFilteredForAiCommand = new RelayCommand(CopyFilteredForAi, () => FilteredEvents.Count > 0);
         CopySelectionForAiCommand = new RelayCommand(CopySelectionForAi, () => HasTimeRange && FilteredEvents.Count > 0);
+        AiActions =
+        [
+            new AiCopyMenuAction("Export TSV & Copy Path", DevIconKind.Download, () => ExportFilteredFile(DiagnosticExportFormat.Tsv, useFilePicker: false), () => FilteredEvents.Count > 0, Hint: "TSV"),
+            new AiCopyMenuAction("Save As...", DevIconKind.FileCode, () => ExportFilteredFile(DiagnosticExportFormat.Jsonl, useFilePicker: true), () => FilteredEvents.Count > 0, Hint: "File"),
+            new AiCopyMenuAction("Copy Summary (Markdown)", DevIconKind.Copy, CopyFilteredForAi, () => FilteredEvents.Count > 0, IsSeparatorBefore: true, Hint: "MD"),
+            new AiCopyMenuAction("Copy Selected Event", DevIconKind.Target, CopyRowForAi, () => SelectedEvent is not null, Hint: "MD"),
+        ];
         ClearTimeRangeCommand = new RelayCommand(() => SelectedTimeRange = null);
         ClearPinnedTargetCommand = new RelayCommand(() => PinnedTargetFilter = null);
         ResetZoomCommand = new RelayCommand(() => ViewportRange = null, () => IsZoomed);
@@ -522,7 +534,17 @@ internal sealed class EventsViewModel : ActivatableViewModel
         private set => SetProperty(ref field, value);
     } = string.Empty;
 
-    public CopyFeedbackState CopyFeedback { get; } = new("Copy for AI");
+    public CopyFeedbackState CopyFeedback { get; } = new("Export", defaultIconKind: DevIconKind.Download);
+
+    public RelayCommand ExportFilteredJsonlCommand { get; }
+
+    public RelayCommand ExportFilteredTsvCommand { get; }
+
+    public RelayCommand SaveFilteredEventsAsCommand { get; }
+
+    public DevToolsSettingsService Settings => _session.Settings;
+
+    public IReadOnlyList<AiCopyMenuAction> AiActions { get; }
 
     public EventsSortColumn SortColumn
     {
@@ -893,8 +915,8 @@ internal sealed class EventsViewModel : ActivatableViewModel
             return;
         }
 
-        var markdown = EventTraceExporter.ExportSingleEventForAi(entry, _session.SourceLocator);
-        clipboard.SetTextAsync(markdown).Detach("Failed to copy event trace.");
+        var result = _session.AiExportService.ExportSingleEvent(entry);
+        CopyFeedback.CopyAiResultAsync(clipboard, result, "Failed to copy event trace.").Detach();
     }
 
     public void ResetFilters()
@@ -1053,6 +1075,9 @@ internal sealed class EventsViewModel : ActivatableViewModel
         RaisePropertyChanged(nameof(TimeRangeLabel));
         RaisePropertyChanged(nameof(EmptyStateTitle));
         RaisePropertyChanged(nameof(EmptyStateDescription));
+        ExportFilteredJsonlCommand.RaiseCanExecuteChanged();
+        ExportFilteredTsvCommand.RaiseCanExecuteChanged();
+        SaveFilteredEventsAsCommand.RaiseCanExecuteChanged();
         CopyFilteredForAiCommand.RaiseCanExecuteChanged();
         CopySelectionForAiCommand.RaiseCanExecuteChanged();
         RaiseRowCommandStates();
@@ -1093,6 +1118,9 @@ internal sealed class EventsViewModel : ActivatableViewModel
         RaisePropertyChanged(nameof(TimeRangeLabel));
         RaisePropertyChanged(nameof(EmptyStateTitle));
         RaisePropertyChanged(nameof(EmptyStateDescription));
+        ExportFilteredJsonlCommand.RaiseCanExecuteChanged();
+        ExportFilteredTsvCommand.RaiseCanExecuteChanged();
+        SaveFilteredEventsAsCommand.RaiseCanExecuteChanged();
         CopyFilteredForAiCommand.RaiseCanExecuteChanged();
         CopySelectionForAiCommand.RaiseCanExecuteChanged();
         RaiseRowCommandStates();
@@ -1891,6 +1919,31 @@ internal sealed class EventsViewModel : ActivatableViewModel
         CopyFilteredForAi();
     }
 
+    private void ExportFilteredFile(DiagnosticExportFormat format, bool useFilePicker)
+    {
+        if (FilteredEvents.Count == 0)
+        {
+            return;
+        }
+
+        var entries = FilteredEvents.Select(static r => r.Entry).ToArray();
+        ExportFilteredFileAsync(entries, format, useFilePicker).Detach("Failed to export routed events file.");
+    }
+
+    private async Task ExportFilteredFileAsync(
+        RecordedEventEntry[] entries,
+        DiagnosticExportFormat format,
+        bool useFilePicker)
+    {
+        var result = await _session.AiExportService.ExportEventsFileAsync(entries, format, useFilePicker);
+        if (result is null || IsDisposed)
+        {
+            return;
+        }
+
+        await CopyFeedback.CopyFileExportPathAsync(_clipboardProvider(), result, "Failed to copy exported events file path.");
+    }
+
     private void CopyFilteredForAi()
     {
         if (FilteredEvents.Count == 0 || _clipboardProvider() is not { } clipboard)
@@ -1899,9 +1952,60 @@ internal sealed class EventsViewModel : ActivatableViewModel
         }
 
         var entries = FilteredEvents.Select(static r => r.Entry).ToArray();
-        var scope = HasPinnedTarget ? PinnedTargetLabel : HasTimeRange ? TimeRangeLabel : "Global";
-        var markdown = EventTraceExporter.ExportTraceForAi(entries, _session.SourceLocator, scope);
-        CopyFeedback.CopyAsync(clipboard, markdown, "Failed to copy filtered event trace.").Detach();
+        var result = _session.AiExportService.ExportEventTrace(entries, BuildExportScopeDescription());
+        CopyFeedback.CopyAiResultAsync(clipboard, result, "Failed to copy filtered event trace.").Detach();
+    }
+
+    private string BuildExportScopeDescription()
+    {
+        var parts = new List<string>(6);
+        if (HasPinnedTarget)
+        {
+            parts.Add($"Target: {PinnedTargetLabel}");
+        }
+
+        if (HasTimeRange)
+        {
+            parts.Add($"Range: {TimeRangeLabel}");
+        }
+
+        var disabledCategories = new List<string>(6);
+        if (!ShowInput) disabledCategories.Add("Input");
+        if (!ShowFocus) disabledCategories.Add("Focus");
+        if (!ShowControl) disabledCategories.Add("Control");
+        if (!ShowLayout) disabledCategories.Add("Layout");
+        if (!ShowLifecycle) disabledCategories.Add("Lifecycle");
+        if (!ShowOther) disabledCategories.Add("Other");
+        if (disabledCategories.Count > 0)
+        {
+            parts.Add($"Hidden: {string.Join(", ", disabledCategories)}");
+        }
+
+        if (HandledOnly)
+        {
+            parts.Add("Handled only");
+        }
+        else if (UnhandledOnly)
+        {
+            parts.Add("Unhandled only");
+        }
+
+        if (SlowOnly)
+        {
+            parts.Add("Slow only");
+        }
+
+        if (HideCoalescedHighFrequency)
+        {
+            parts.Add("Hide coalesced");
+        }
+
+        if (Filter.HasActiveFilter)
+        {
+            parts.Add($"Filter: {Filter.FilterText}");
+        }
+
+        return parts.Count > 0 ? string.Join("; ", parts) : "Global";
     }
 
     private static string FormatRangeMs(double ms)

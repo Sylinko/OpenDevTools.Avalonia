@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using System.Text;
 using Avalonia.Input.Platform;
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.AiExport;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
@@ -644,7 +646,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
     private readonly Func<IClipboard?> _clipboardProvider;
     private readonly Action<object> _navigateToElement;
     private readonly HashSet<string> _collapsedGroupKeys = new(StringComparer.Ordinal);
-    private readonly DebounceExecutor<DispatcherDebounceTimer> _feedbackResetDebouncer;
+    private readonly DebounceExecutor<DispatcherDebounceTimer> _promptNoteDebouncer;
     private ChangesGroupMode _groupMode = ChangesGroupMode.ByElement;
     private ChangesPreviewTab _previewTab = ChangesPreviewTab.AiPrompt;
     private bool _showPending = true;
@@ -654,6 +656,9 @@ internal sealed class ChangesViewModel : ActivatableViewModel
     private string _promptUserNote = string.Empty;
     private bool _includeTreePath = true;
     private bool _includeSourceSnippet = true;
+    private bool _includeOriginDetails = true;
+    private bool _hasPendingPromptNoteRefresh;
+    private AiExportResult? _lastAiExportResult;
     private Guid? _focusedEntryId;
     private ChangeItemViewModel? _focusedItem;
     private bool _isRefreshPending;
@@ -673,10 +678,19 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
         _session.ChangeLedger.EntriesChanged += OnLedgerEntriesChanged;
         LifetimeDisposables.Add(Disposable.Create(() => _session.ChangeLedger.EntriesChanged -= OnLedgerEntriesChanged));
+        LifetimeDisposables.SubscribePropertyChanged(_session.Settings, OnSettingsPropertyChanged);
 
-        _feedbackResetDebouncer = new DebounceExecutor<DispatcherDebounceTimer>(
-            () => CopyFeedbackText = null,
-            TimeSpan.FromMilliseconds(1800));
+        _promptNoteDebouncer = new DebounceExecutor<DispatcherDebounceTimer>(
+            RefreshExportPreviews,
+            TimeSpan.FromMilliseconds(150));
+
+        LifetimeDisposables.Add(AiCopyFeedback);
+        LifetimeDisposables.Add(XamlCopyFeedback);
+
+        AiActions =
+        [
+            new AiCopyMenuAction("Copy XAML Snippets", DevIconKind.FileCode, CopyXaml, () => SelectedExportCount > 0, Hint: "XAML"),
+        ];
 
         CopyAiPromptCommand = new RelayCommand(CopyAiPrompt, () => SelectedExportCount > 0);
         CopyXamlCommand = new RelayCommand(CopyXaml, () => SelectedExportCount > 0);
@@ -791,7 +805,8 @@ internal sealed class ChangesViewModel : ActivatableViewModel
         {
             if (SetProperty(ref _promptUserNote, value))
             {
-                RefreshExportPreviews();
+                _hasPendingPromptNoteRefresh = true;
+                _promptNoteDebouncer.Trigger();
             }
         }
     }
@@ -818,6 +833,46 @@ internal sealed class ChangesViewModel : ActivatableViewModel
                 RefreshExportPreviews();
             }
         }
+    }
+
+    public bool IncludeOriginDetails
+    {
+        get => _includeOriginDetails;
+        set
+        {
+            if (SetProperty(ref _includeOriginDetails, value))
+            {
+                RefreshExportPreviews();
+            }
+        }
+    }
+
+    public DevToolsSettingsService Settings => _session.Settings;
+
+    public CopyFeedbackState AiCopyFeedback { get; } = new("Copy Prompt");
+
+    public CopyFeedbackState XamlCopyFeedback { get; } = new("Copy");
+
+    public IReadOnlyList<AiCopyMenuAction> AiActions { get; }
+
+    public string AiBudgetSummaryText
+    {
+        get;
+        private set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(HasAiBudgetSummary));
+            }
+        }
+    } = string.Empty;
+
+    public bool HasAiBudgetSummary => !string.IsNullOrEmpty(AiBudgetSummaryText);
+
+    public bool IsAiPreviewTruncated
+    {
+        get;
+        private set => SetProperty(ref field, value);
     }
 
     public bool HasAnyChanges
@@ -970,20 +1025,6 @@ internal sealed class ChangesViewModel : ActivatableViewModel
         private set => SetProperty(ref field, value);
     }
 
-    public string? CopyFeedbackText
-    {
-        get;
-        private set
-        {
-            if (SetProperty(ref field, value))
-            {
-                RaisePropertyChanged(nameof(HasCopyFeedback));
-            }
-        }
-    }
-
-    public bool HasCopyFeedback => !string.IsNullOrEmpty(CopyFeedbackText);
-
     public RelayCommand CopyAiPromptCommand { get; }
 
     public RelayCommand CopyXamlCommand { get; }
@@ -1048,7 +1089,17 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
     protected override void OnDisposing()
     {
-        _feedbackResetDebouncer.Dispose();
+        _promptNoteDebouncer.Dispose();
+    }
+
+    internal void FlushPendingPreviewRefresh()
+    {
+        if (_hasPendingPromptNoteRefresh)
+        {
+            _hasPendingPromptNoteRefresh = false;
+            _promptNoteDebouncer.Cancel();
+            RefreshExportPreviews();
+        }
     }
 
     private List<ChangeGroupViewModel> BuildGroups(
@@ -1277,6 +1328,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
     private void RefreshExportPreviews()
     {
+        _hasPendingPromptNoteRefresh = false;
         var selectedEntries = _session.ChangeLedger.Entries
             .Where(static e => e.IsSelectedForExport)
             .ToList();
@@ -1286,17 +1338,39 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
         if (selectedEntries.Count == 0)
         {
+            _lastAiExportResult = null;
             AiPromptText = string.Empty;
             XamlSnippetsText = string.Empty;
+            AiBudgetSummaryText = string.Empty;
+            IsAiPreviewTruncated = false;
         }
         else
         {
             var options = new ChangePromptOptions(
                 UserNote: _promptUserNote,
                 IncludeTreePath: _includeTreePath,
-                IncludeSourceSnippet: _includeSourceSnippet);
-            AiPromptText = _session.ChangeExportService.ExportAiPrompt(selectedEntries, options);
+                IncludeSourceSnippet: _includeSourceSnippet,
+                IncludeOriginDetails: _includeOriginDetails);
+            var result = _session.AiExportService.ExportChangesPrompt(selectedEntries, options);
+            _lastAiExportResult = result;
+            AiPromptText = result.Markdown;
             XamlSnippetsText = _session.ChangeExportService.ExportXamlSnippets(selectedEntries);
+            IsAiPreviewTruncated = result.WasTruncated;
+            var parts = new List<string>(3)
+            {
+                $"~{Humanizer.HumanizeNumber(result.EstimatedTokens)} / {Humanizer.HumanizeNumber(result.BudgetTokens)} tok",
+            };
+            if (result.WasTruncated)
+            {
+                parts.Add(result.OmittedItemCount > 0 ? $"{Humanizer.HumanizeNumber(result.OmittedItemCount)} omitted" : "trimmed");
+            }
+
+            if (result.RedactedCount > 0)
+            {
+                parts.Add($"{result.RedactedCount.ToString(CultureInfo.InvariantCulture)} redacted");
+            }
+
+            AiBudgetSummaryText = string.Join(" · ", parts);
         }
 
         CopyAiPromptCommand.RaiseCanExecuteChanged();
@@ -1449,32 +1523,38 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
     private void CopyAiPrompt()
     {
-        if (!string.IsNullOrEmpty(AiPromptText))
+        FlushPendingPreviewRefresh();
+        if (_lastAiExportResult is not { } result || string.IsNullOrEmpty(result.Markdown))
         {
-            CopyTextWithFeedback(AiPromptText, "Copied prompt");
+            return;
         }
+
+        AiCopyFeedback.CopyAiResultAsync(_clipboardProvider(), result, "Failed to copy AI prompt.")
+            .Detach("Failed to copy AI prompt.");
     }
 
     private void CopyXaml()
     {
         if (!string.IsNullOrEmpty(XamlSnippetsText))
         {
-            CopyTextWithFeedback(XamlSnippetsText, "Copied XAML");
+            XamlCopyFeedback.CopyAsync(_clipboardProvider(), XamlSnippetsText, "Failed to copy XAML snippets.")
+                .Detach("Failed to copy XAML snippets.");
         }
     }
 
     private void CopyActivePreview()
     {
-        var text = GetActivePreviewText();
-        if (!string.IsNullOrEmpty(text))
+        switch (_previewTab)
         {
-            var label = _previewTab switch
-            {
-                ChangesPreviewTab.AiPrompt => "Copied prompt",
-                ChangesPreviewTab.Xaml => "Copied XAML",
-                _ => "Copied path",
-            };
-            CopyTextWithFeedback(text, label);
+            case ChangesPreviewTab.AiPrompt:
+                CopyAiPrompt();
+                break;
+            case ChangesPreviewTab.Xaml:
+                CopyXaml();
+                break;
+            default:
+                CopyActiveSourcePath();
+                break;
         }
     }
 
@@ -1514,10 +1594,11 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 
     private void CopyTextWithFeedback(string text, string feedbackLabel)
     {
-        CopyTextWithFeedbackAsync(text, feedbackLabel).Detach("Failed to copy changes output to clipboard.");
+        XamlCopyFeedback.TriggerCustom(feedbackLabel);
+        CopyTextWithFeedbackAsync(text).Detach("Failed to copy changes output to clipboard.");
     }
 
-    private async Task CopyTextWithFeedbackAsync(string text, string feedbackLabel)
+    private async Task CopyTextWithFeedbackAsync(string text)
     {
         if (string.IsNullOrEmpty(text) || _clipboardProvider() is not { } clipboard)
         {
@@ -1525,13 +1606,21 @@ internal sealed class ChangesViewModel : ActivatableViewModel
         }
 
         await clipboard.SetTextAsync(text);
+    }
+
+    private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
         if (IsDisposed)
         {
             return;
         }
 
-        CopyFeedbackText = feedbackLabel;
-        _feedbackResetDebouncer.Trigger();
+        if (e.PropertyName is nameof(DevToolsSettingsService.AiExportPreset)
+            or nameof(DevToolsSettingsService.AiExportRedactionMode)
+            or nameof(DevToolsSettingsService.AiExportIncludeSourceContext))
+        {
+            RefreshExportPreviews();
+        }
     }
 
     private void RaiseCommandStates()

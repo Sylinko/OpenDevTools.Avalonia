@@ -434,6 +434,35 @@
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
   </Style>
 
+  <Style Selector="Button.dev-flyout-action">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Margin" Value="-6,0"/>
+    <Setter Property="Padding" Value="6,5"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="FontSize" Value="11.5"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.dev-flyout-action:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-flyout-action:disabled">
+    <Setter Property="Opacity" Value="0.45"/>
+  </Style>
+
+  <Style Selector="Button.dev-split-part:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="Button.dev-split-dropdown:pointerover">
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+  </Style>
+
   <!--  ControlGroup: keep hovered/focused/active borders above merged -1px neighbors  -->
   <Style Selector=":is(Panel).dev-control-group > Control:pointerover">
     <Setter Property="ZIndex" Value="1"/>

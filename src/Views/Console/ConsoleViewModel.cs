@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using Avalonia.Input.Platform;
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.AiExport;
 using OpenDevTools.Avalonia.Services.Console;
 
 namespace OpenDevTools.Avalonia.Views.Console;
@@ -112,7 +114,18 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         ClearCommand = new RelayCommand(() => _session.LogCollector.Clear());
         CollapseAllCommand = new RelayCommand(CollapseAll, () => _expandedSequenceIds.Count > 0);
         ToggleAutoScrollCommand = new RelayCommand(() => IsAutoScrollEnabled = !IsAutoScrollEnabled);
+        ExportFilteredJsonlCommand = new RelayCommand(() => ExportFilteredFile(DiagnosticExportFormat.Jsonl, useFilePicker: false), () => Rows.Count > 0);
+        ExportFilteredTsvCommand = new RelayCommand(() => ExportFilteredFile(DiagnosticExportFormat.Tsv, useFilePicker: false), () => Rows.Count > 0);
+        SaveFilteredLogsAsCommand = new RelayCommand(() => ExportFilteredFile(DiagnosticExportFormat.Jsonl, useFilePicker: true), () => Rows.Count > 0);
         CopyFilteredCommand = new RelayCommand(CopyFiltered, () => Rows.Count > 0);
+        CopyErrorsAndWarningsCommand = new RelayCommand(CopyErrorsAndWarnings, () => Rows.Count > 0);
+        AiActions =
+        [
+            new AiCopyMenuAction("Export TSV & Copy Path", DevIconKind.Download, () => ExportFilteredFile(DiagnosticExportFormat.Tsv, useFilePicker: false), () => Rows.Count > 0, Hint: "TSV"),
+            new AiCopyMenuAction("Save As...", DevIconKind.FileCode, () => ExportFilteredFile(DiagnosticExportFormat.Jsonl, useFilePicker: true), () => Rows.Count > 0, Hint: "File"),
+            new AiCopyMenuAction("Copy Errors & Warnings", DevIconKind.AlertTriangle, CopyErrorsAndWarnings, () => Rows.Count > 0, IsSeparatorBefore: true, Hint: "MD"),
+            new AiCopyMenuAction("Copy Filtered Summary", DevIconKind.Copy, CopyFiltered, () => Rows.Count > 0, Hint: "MD"),
+        ];
         ResetFiltersCommand = new RelayCommand(ResetFilters);
         ClearChipsCommand = new RelayCommand(ClearChips, () => FilterChips.Count > 0);
         CloseFindCommand = new RelayCommand(() => IsFindBarOpen = false);
@@ -148,7 +161,19 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
 
     public FilterMatcher Filter { get; }
 
-    public CopyFeedbackState CopyFeedback { get; } = new("Copy");
+    public CopyFeedbackState CopyFeedback { get; } = new("Export", defaultIconKind: DevIconKind.Download);
+
+    public RelayCommand ExportFilteredJsonlCommand { get; }
+
+    public RelayCommand ExportFilteredTsvCommand { get; }
+
+    public RelayCommand SaveFilteredLogsAsCommand { get; }
+
+    public DevToolsSettingsService Settings => _session.Settings;
+
+    public IReadOnlyList<AiCopyMenuAction> AiActions { get; }
+
+    public RelayCommand CopyErrorsAndWarningsCommand { get; }
 
     public BulkObservableCollection<ConsoleLogRowViewModel> Rows { get; } = [];
 
@@ -1011,18 +1036,102 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
         }
     }
 
-    private void CopyFiltered()
+    private void ExportFilteredFile(DiagnosticExportFormat format, bool useFilePicker)
     {
+        if (Rows.Count == 0)
+        {
+            return;
+        }
+
         var records = new DevToolsLogRecord[Rows.Count];
         for (var i = 0; i < Rows.Count; i++)
         {
             records[i] = Rows[i].Record;
         }
 
-        var scope = HasActiveFilters ? "Filtered Console view" : "All captured Console logs";
-        var markdown = ConsoleLogExporter.ExportFilteredAsMarkdown(records, scope);
-        CopyFeedback.CopyAsync(_clipboardProvider(), markdown, "Failed to copy filtered console logs.")
+        ExportFilteredFileAsync(records, format, useFilePicker).Detach("Failed to export console logs file.");
+    }
+
+    private async Task ExportFilteredFileAsync(
+        DevToolsLogRecord[] records,
+        DiagnosticExportFormat format,
+        bool useFilePicker)
+    {
+        var result = await _session.AiExportService.ExportConsoleFileAsync(records, format, useFilePicker);
+        if (result is null || IsDisposed)
+        {
+            return;
+        }
+
+        await CopyFeedback.CopyFileExportPathAsync(_clipboardProvider(), result, "Failed to copy exported console logs file path.");
+    }
+
+    private void CopyFiltered()
+    {
+        CopyConsoleLogs(errorsAndWarningsOnly: false);
+    }
+
+    private void CopyErrorsAndWarnings()
+    {
+        CopyConsoleLogs(errorsAndWarningsOnly: true);
+    }
+
+    private void CopyConsoleLogs(bool errorsAndWarningsOnly)
+    {
+        if (Rows.Count == 0)
+        {
+            return;
+        }
+
+        var records = new DevToolsLogRecord[Rows.Count];
+        for (var i = 0; i < Rows.Count; i++)
+        {
+            records[i] = Rows[i].Record;
+        }
+
+        var result = _session.AiExportService.ExportConsoleLogs(
+            records,
+            BuildExportScopeDescription(),
+            errorsAndWarningsOnly);
+        CopyFeedback.CopyAiResultAsync(_clipboardProvider(), result, "Failed to copy filtered console logs.")
             .Detach("Failed to copy filtered console logs.");
+    }
+
+    private string BuildExportScopeDescription()
+    {
+        var parts = new List<string>(5);
+        var disabledLevels = new List<string>();
+        string[] levelNames = ["Verbose", "Debug", "Info", "Warning", "Error", "Fatal"];
+        for (var i = 0; i < _levelEnabled.Length; i++)
+        {
+            if (!_levelEnabled[i])
+            {
+                disabledLevels.Add(levelNames[i]);
+            }
+        }
+
+        if (disabledLevels.Count > 0)
+        {
+            parts.Add($"Hidden levels: {string.Join(", ", disabledLevels)}");
+        }
+
+        var disabledSources = SourceItems.Where(static s => !s.IsEnabled).Select(static s => s.DisplayName).ToList();
+        if (disabledSources.Count > 0)
+        {
+            parts.Add($"Hidden sources: {string.Join(", ", disabledSources)}");
+        }
+
+        if (FilterChips.Count > 0)
+        {
+            parts.Add($"Chips: {string.Join(", ", FilterChips.Select(static c => c.DisplayText))}");
+        }
+
+        if (Filter.HasActiveFilter)
+        {
+            parts.Add($"Filter: {Filter.FilterText}");
+        }
+
+        return parts.Count > 0 ? string.Join("; ", parts) : "All captured Console logs";
     }
 
     private void SetLevelEnabled(DevToolsLogLevel level, bool enabled)
@@ -1103,7 +1212,11 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
     {
         RaisePropertyChanged(nameof(IsEmpty));
         RaisePropertyChanged(nameof(EmptyStateText));
+        ExportFilteredJsonlCommand.RaiseCanExecuteChanged();
+        ExportFilteredTsvCommand.RaiseCanExecuteChanged();
+        SaveFilteredLogsAsCommand.RaiseCanExecuteChanged();
         CopyFilteredCommand.RaiseCanExecuteChanged();
+        CopyErrorsAndWarningsCommand.RaiseCanExecuteChanged();
     }
 
     private void UpdateTelemetrySummary()

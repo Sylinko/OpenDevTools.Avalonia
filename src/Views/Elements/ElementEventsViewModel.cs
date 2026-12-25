@@ -1,5 +1,7 @@
 using Avalonia.Input.Platform;
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.AiExport;
 using OpenDevTools.Avalonia.Services.Events;
 using OpenDevTools.Avalonia.Views.Events;
 
@@ -55,7 +57,8 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
             _session.SourceLocator,
             _session.SourceNavigationService,
             _clipboardProvider,
-            locateElementAction);
+            locateElementAction,
+            _session.AiExportService);
 
         _refreshScheduler = new LiveRefreshScheduler(
             RefreshNow,
@@ -70,7 +73,14 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         OpenInGlobalEventsCommand = new RelayCommand(
             () => openInGlobalEventsAction?.Invoke(_target),
             () => openInGlobalEventsAction is not null);
+        ExportFilteredJsonlCommand = new RelayCommand(() => ExportFilteredFile(DiagnosticExportFormat.Jsonl), () => Events.Count > 0);
+        ExportFilteredTsvCommand = new RelayCommand(() => ExportFilteredFile(DiagnosticExportFormat.Tsv), () => Events.Count > 0);
         CopyFilteredForAiCommand = new RelayCommand(CopyFilteredForAi, () => Events.Count > 0);
+        AiActions =
+        [
+            new AiCopyMenuAction("Export TSV & Copy Path", DevIconKind.Download, () => ExportFilteredFile(DiagnosticExportFormat.Tsv), () => Events.Count > 0, Hint: "TSV"),
+            new AiCopyMenuAction("Copy Summary (Markdown)", DevIconKind.Copy, CopyFilteredForAi, () => Events.Count > 0, IsSeparatorBefore: true, Hint: "MD"),
+        ];
         ToggleAutoScrollCommand = new RelayCommand(() => IsAutoScrollEnabled = !IsAutoScrollEnabled);
 
         _session.EventRecorder.RecordingChanged += OnRecordingChanged;
@@ -145,7 +155,15 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
             _ => "No recorded events have routed through this element yet.",
         };
 
-    public CopyFeedbackState CopyFeedback { get; } = new("Copy");
+    public CopyFeedbackState CopyFeedback { get; } = new("Export", defaultIconKind: DevIconKind.Download);
+
+    public RelayCommand ExportFilteredJsonlCommand { get; }
+
+    public RelayCommand ExportFilteredTsvCommand { get; }
+
+    public DevToolsSettingsService Settings => _session.Settings;
+
+    public IReadOnlyList<AiCopyMenuAction> AiActions { get; }
 
     public RelayCommand OpenInGlobalEventsCommand { get; }
 
@@ -208,6 +226,8 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
 
         RaisePropertyChanged(nameof(HasEvents));
         RaisePropertyChanged(nameof(EmptyHintText));
+        ExportFilteredJsonlCommand.RaiseCanExecuteChanged();
+        ExportFilteredTsvCommand.RaiseCanExecuteChanged();
         CopyFilteredForAiCommand.RaiseCanExecuteChanged();
     }
 
@@ -383,6 +403,28 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
         _refreshScheduler.Request();
     }
 
+    private void ExportFilteredFile(DiagnosticExportFormat format)
+    {
+        if (Events.Count == 0)
+        {
+            return;
+        }
+
+        var entries = Events.Select(static r => r.Entry).ToArray();
+        ExportFilteredFileAsync(entries, format).Detach("Failed to export element events file.");
+    }
+
+    private async Task ExportFilteredFileAsync(RecordedEventEntry[] entries, DiagnosticExportFormat format)
+    {
+        var result = await _session.AiExportService.ExportEventsFileAsync(entries, format);
+        if (result is null || IsDisposed)
+        {
+            return;
+        }
+
+        await CopyFeedback.CopyFileExportPathAsync(_clipboardProvider(), result, "Failed to copy exported element events path.");
+    }
+
     private void CopyFilteredForAi()
     {
         if (Events.Count == 0 || _clipboardProvider() is not { } clipboard)
@@ -392,10 +434,10 @@ internal sealed class ElementEventsViewModel : ActivatableViewModel
 
         var tracked = TrackedElementRef.GetOrCreate(_target);
         var entries = Events.Select(static r => r.Entry).ToArray();
-        var markdown = EventTraceExporter.ExportTraceForAi(
-            entries,
-            _session.SourceLocator,
-            $"{tracked.DisplayNameWithLiveness} ({Scope})");
-        CopyFeedback.CopyAsync(clipboard, markdown, "Failed to copy element events trace.").Detach();
+        var scope = Filter.HasActiveFilter
+            ? $"{tracked.DisplayNameWithLiveness} ({Scope}; Filter: {Filter.FilterText})"
+            : $"{tracked.DisplayNameWithLiveness} ({Scope})";
+        var result = _session.AiExportService.ExportEventTrace(entries, scope);
+        CopyFeedback.CopyAiResultAsync(clipboard, result, "Failed to copy element events trace.").Detach();
     }
 }

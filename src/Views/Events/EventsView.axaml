@@ -245,20 +245,14 @@
             FontSize="11"
             Text="{Binding TelemetrySummaryText}"
             TextTrimming="CharacterEllipsis"/>
-          <Button
-            Classes="dev-small-btn"
-            Command="{Binding CopyFilteredForAiCommand}"
-            ToolTip.Tip="Copy filtered events as neutral Markdown for AI or notes">
-            <StackPanel
-              Orientation="Horizontal" Spacing="4">
-              <controls:DevIcon
-                Kind="{Binding CopyFeedback.IconKind}"
-                Size="12"/>
-              <TextBlock
-                VerticalAlignment="Center"
-                Text="{Binding CopyFeedback.Label}"/>
-            </StackPanel>
-          </Button>
+          <controls:AiCopySplitButton
+            Actions="{Binding AiActions}"
+            DefaultToolTip="Export filtered events as JSONL and copy file path for AI"
+            DropdownToolTip="Export format and redaction options"
+            Feedback="{Binding CopyFeedback}"
+            PrimaryCommand="{Binding ExportFilteredJsonlCommand}"
+            Settings="{Binding Settings}"
+            ShowBudgetSelector="False"/>
         </StackPanel>
       </Grid>
     </Border>

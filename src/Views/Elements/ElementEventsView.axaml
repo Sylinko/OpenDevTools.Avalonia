@@ -37,20 +37,14 @@
                   VerticalAlignment="Center" Text="Global"/>
               </StackPanel>
             </Button>
-            <Button
-              Classes="dev-small-btn"
-              Command="{Binding CopyFilteredForAiCommand}"
-              ToolTip.Tip="Copy element event trace as Markdown">
-              <StackPanel
-                Orientation="Horizontal" Spacing="3">
-                <controls:DevIcon
-                  Kind="{Binding CopyFeedback.IconKind}"
-                  Size="11"/>
-                <TextBlock
-                  VerticalAlignment="Center"
-                  Text="{Binding CopyFeedback.Label}"/>
-              </StackPanel>
-            </Button>
+            <controls:AiCopySplitButton
+              Actions="{Binding AiActions}"
+              DefaultToolTip="Export element events as JSONL and copy file path for AI"
+              DropdownToolTip="Export format and redaction options"
+              Feedback="{Binding CopyFeedback}"
+              PrimaryCommand="{Binding ExportFilteredJsonlCommand}"
+              Settings="{Binding Settings}"
+              ShowBudgetSelector="False"/>
           </StackPanel>
 
           <controls:SegmentedControl

@@ -1,6 +1,7 @@
 using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Controls.Timeline;
+using OpenDevTools.Avalonia.Services.AiExport;
 using OpenDevTools.Avalonia.Services.Events;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
@@ -320,6 +321,7 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
     private readonly ISourceNavigationService _sourceNavigation;
     private readonly Func<IClipboard?> _clipboardProvider;
     private readonly Action<object>? _locateTargetAction;
+    private readonly AiExportService? _aiExportService;
     private RecordedEventEntry? _entry;
     private SourceLocation? _sourceLocation;
     private SourceLocation? _handledByLocation;
@@ -329,12 +331,14 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
         ISourceLocator sourceLocator,
         ISourceNavigationService sourceNavigation,
         Func<IClipboard?> clipboardProvider,
-        Action<object>? locateTargetAction)
+        Action<object>? locateTargetAction,
+        AiExportService? aiExportService = null)
     {
         _sourceLocator = sourceLocator ?? throw new ArgumentNullException(nameof(sourceLocator));
         _sourceNavigation = sourceNavigation ?? throw new ArgumentNullException(nameof(sourceNavigation));
         _clipboardProvider = clipboardProvider ?? throw new ArgumentNullException(nameof(clipboardProvider));
         _locateTargetAction = locateTargetAction;
+        _aiExportService = aiExportService;
 
         LocateSourceCommand = new RelayCommand(LocateSource, () => CanLocateSource);
         GoToSourceCommand = new RelayCommand(GoToSource, () => CanGoToSource);
@@ -608,6 +612,13 @@ internal sealed class EventWaterfallViewModel : ObservableObject, IDisposable
     {
         if (_entry is null || _clipboardProvider() is not { } clipboard)
         {
+            return;
+        }
+
+        if (_aiExportService is not null)
+        {
+            var result = _aiExportService.ExportSingleEvent(_entry);
+            CopyFeedback.CopyAiResultAsync(clipboard, result, "Failed to copy event trace.").Detach();
             return;
         }
 

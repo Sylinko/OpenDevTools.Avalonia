@@ -24,7 +24,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
         _selectedViewKind = session.Options.LaunchView;
 
-        Elements = new ElementsViewModel(session, OpenTargetInGlobalEvents);
+        Elements = new ElementsViewModel(session, OpenTargetInGlobalEvents, () => window.Clipboard);
         Changes = new ChangesViewModel(session, () => window.Clipboard, NavigateToElement);
         Events = new EventsViewModel(session, () => window.Clipboard, NavigateToElement);
         Console = new ConsoleViewModel(session, () => window.Clipboard, NavigateToElement);

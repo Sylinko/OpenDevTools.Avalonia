@@ -514,24 +514,39 @@
                 DockPanel.Dock="Right" VerticalAlignment="Center"
                 Orientation="Horizontal" Spacing="6">
                 <TextBlock
-                  VerticalAlignment="Center" FontSize="11"
-                  FontWeight="SemiBold"
-                  Foreground="{DynamicResource DevSuccessBrush}"
-                  IsVisible="{Binding HasCopyFeedback}"
-                  Text="{Binding CopyFeedbackText}"/>
+                  VerticalAlignment="Center" FontSize="10.5"
+                  Foreground="{DynamicResource DevWarnBrush}"
+                  IsVisible="{Binding IsAiPreviewTruncated}"
+                  Text="{Binding AiBudgetSummaryText}"/>
+                <TextBlock
+                  Classes="muted" VerticalAlignment="Center"
+                  FontSize="10.5"
+                  IsVisible="{Binding !IsAiPreviewTruncated}"
+                  Text="{Binding AiBudgetSummaryText}"/>
+
+                <controls:AiCopySplitButton
+                  Actions="{Binding AiActions}"
+                  DefaultToolTip="Copy selected runtime changes as budgeted Markdown prompt for AI"
+                  Feedback="{Binding AiCopyFeedback}"
+                  IsVisible="{Binding IsAiPromptTab}"
+                  PrimaryCommand="{Binding CopyAiPromptCommand}"
+                  Settings="{Binding Settings}"
+                  ShowBudgetSelector="True"/>
 
                 <Button
                   Classes="dev-primary-btn" Height="22"
                   MinHeight="22" Padding="8,0"
-                  Command="{Binding CopyActivePreviewCommand}"
-                  IsVisible="{Binding !IsSourceTab}"
-                  ToolTip.Tip="Copy preview text">
+                  Command="{Binding CopyXamlCommand}"
+                  IsVisible="{Binding IsXamlTab}"
+                  ToolTip.Tip="Copy XAML snippets">
                   <StackPanel
                     Orientation="Horizontal" Spacing="4">
                     <controls:DevIcon
-                      Kind="Copy" Size="11"/>
+                      Kind="{Binding XamlCopyFeedback.IconKind}"
+                      Size="11"/>
                     <TextBlock
-                      VerticalAlignment="Center" Text="Copy"/>
+                      VerticalAlignment="Center"
+                      Text="{Binding XamlCopyFeedback.Label}"/>
                   </StackPanel>
                 </Button>
 
@@ -590,6 +605,10 @@
                   MinHeight="0" Padding="4,0,0,0"
                   Content="Include source tag" FontSize="11"
                   IsChecked="{Binding IncludeSourceSnippet, Mode=TwoWay}"/>
+                <CheckBox
+                  MinHeight="0" Padding="4,0,0,0"
+                  Content="Include origin details" FontSize="11"
+                  IsChecked="{Binding IncludeOriginDetails, Mode=TwoWay}"/>
               </StackPanel>
 
               <TextBox

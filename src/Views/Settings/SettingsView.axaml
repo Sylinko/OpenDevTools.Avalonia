@@ -635,6 +635,107 @@
         </StackPanel>
       </Border>
 
+      <!--  AI Export  -->
+      <Border
+        Background="{DynamicResource DevHeaderBrush}"
+        BorderBrush="{DynamicResource DevBorderBrush}"
+        BorderThickness="1" CornerRadius="6">
+        <StackPanel Spacing="0">
+          <Border
+            Classes="dev-section-header" Background="Transparent">
+            <TextBlock
+              Classes="dev-label" Text="AI Export"/>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Default budget preset"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Target token budget for AI Markdown exports"/>
+              </StackPanel>
+              <controls:SegmentedControl
+                Grid.Column="1" VerticalAlignment="Center"
+                SelectedOption="{Binding AiExportPreset, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  Content="Compact"
+                  ToolTip.Tip="~1.5K tokens (6,000 chars)"
+                  Value="{x:Static root:AiExportPreset.Compact}"/>
+                <controls:SegmentedControlItem
+                  Content="Standard"
+                  ToolTip.Tip="~4K tokens (16,000 chars)"
+                  Value="{x:Static root:AiExportPreset.Standard}"/>
+                <controls:SegmentedControlItem
+                  Content="Deep"
+                  ToolTip.Tip="~12K tokens (48,000 chars)"
+                  Value="{x:Static root:AiExportPreset.Deep}"/>
+                <controls:SegmentedControlItem
+                  Content="Full"
+                  ToolTip.Tip="~30K tokens (120,000 chars)"
+                  Value="{x:Static root:AiExportPreset.Full}"/>
+              </controls:SegmentedControl>
+            </Grid>
+          </Border>
+
+          <Border Classes="dev-section">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Redaction mode"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Correlation-preserving sensitive data scrubbing"/>
+              </StackPanel>
+              <controls:SegmentedControl
+                Grid.Column="1" VerticalAlignment="Center"
+                SelectedOption="{Binding AiExportRedactionMode, Mode=TwoWay}">
+                <controls:SegmentedControlItem
+                  Content="Secrets"
+                  ToolTip.Tip="Redact passwords, tokens, keys, connection strings, and auth URLs"
+                  Value="{x:Static root:AiRedactionMode.Secrets}"/>
+                <controls:SegmentedControlItem
+                  Content="Strict"
+                  ToolTip.Tip="Also redact PII (email/phone/card) and replace free text with length placeholders"
+                  Value="{x:Static root:AiRedactionMode.Strict}"/>
+                <controls:SegmentedControlItem
+                  Content="Off"
+                  ToolTip.Tip="Disable automatic redaction"
+                  Value="{x:Static root:AiRedactionMode.Off}"/>
+              </controls:SegmentedControl>
+            </Grid>
+          </Border>
+
+          <Border
+            Classes="dev-section" BorderThickness="0">
+            <Grid
+              ColumnDefinitions="200,*" ColumnSpacing="12">
+              <StackPanel
+                Grid.Column="0" VerticalAlignment="Center"
+                Spacing="1">
+                <TextBlock
+                  FontWeight="SemiBold" Text="Source context"/>
+                <TextBlock
+                  Classes="muted" FontSize="11"
+                  Text="Include surrounding XAML lines in exports (off by default; file:line pointers let AI read project files directly)"
+                  TextWrapping="Wrap"/>
+              </StackPanel>
+              <CheckBox
+                Grid.Column="1" VerticalAlignment="Center"
+                Content="Include XAML source context"
+                IsChecked="{Binding AiExportIncludeSourceContext, Mode=TwoWay}"/>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+
       <!--  Storage  -->
       <Border
         Background="{DynamicResource DevHeaderBrush}"

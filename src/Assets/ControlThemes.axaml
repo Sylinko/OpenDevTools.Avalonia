@@ -968,4 +968,89 @@
       <Setter Property="BorderBrush" Value="{DynamicResource DevAccentBrush}"/>
     </Style>
   </ControlTheme>
+
+  <!--  Unified AI Export / Copy Split Button  -->
+  <ControlTheme
+    x:Key="{x:Type controls:AiCopySplitButton}"
+    TargetType="controls:AiCopySplitButton">
+    <Setter Property="Height" Value="22"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Foreground" Value="{DynamicResource DevTextBrush}"/>
+    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border
+          Name="PART_Root"
+          Height="{TemplateBinding Height}"
+          Background="{DynamicResource DevHeaderBrush}"
+          BorderBrush="{DynamicResource DevBorderBrush}"
+          BorderThickness="1" ClipToBounds="True"
+          CornerRadius="3">
+          <Grid ColumnDefinitions="Auto,1,Auto">
+            <Button
+              Name="PART_PrimaryButton" Classes="dev-split-part"
+              Grid.Column="0" MinHeight="0"
+              Padding="7,0"
+              HorizontalContentAlignment="Center"
+              VerticalAlignment="Stretch"
+              VerticalContentAlignment="Center"
+              Background="Transparent" BorderThickness="0"
+              Command="{TemplateBinding PrimaryCommand}"
+              CornerRadius="0" Cursor="Hand"
+              FontSize="{TemplateBinding FontSize}"
+              Foreground="{TemplateBinding Foreground}"
+              ToolTip.Tip="{TemplateBinding DefaultToolTip}">
+              <StackPanel
+                Orientation="Horizontal" Spacing="4">
+                <controls:DevIcon
+                  Kind="{Binding Feedback.IconKind, RelativeSource={RelativeSource TemplatedParent}}"
+                  Size="11.5"/>
+                <TextBlock
+                  VerticalAlignment="Center"
+                  Text="{Binding Feedback.Label, RelativeSource={RelativeSource TemplatedParent}}"/>
+              </StackPanel>
+            </Button>
+            <Border
+              Name="PART_Separator" Grid.Column="1"
+              Width="1"
+              Background="{DynamicResource DevBorderBrush}"/>
+            <Button
+              Name="PART_DropdownButton"
+              Classes="dev-split-part dev-split-dropdown" Grid.Column="2"
+              Width="20" MinWidth="20"
+              MinHeight="0" Margin="0"
+              Padding="0"
+              HorizontalContentAlignment="Center"
+              VerticalAlignment="Stretch"
+              VerticalContentAlignment="Center"
+              Background="Transparent" BorderThickness="0"
+              CornerRadius="0" Cursor="Hand"
+              Foreground="{DynamicResource DevMutedTextBrush}"
+              ToolTip.Tip="{TemplateBinding DropdownToolTip}">
+              <controls:DevIcon
+                Name="PART_ChevronIcon" HorizontalAlignment="Center"
+                VerticalAlignment="Center" Kind="ChevronDown"
+                Size="10"/>
+            </Button>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+
+    <Style Selector="^:pointerover /template/ Border#PART_Root">
+      <Setter Property="BorderBrush" Value="{DynamicResource DevBorderHoverBrush}"/>
+    </Style>
+    <Style Selector="^.done-active /template/ Border#PART_Root">
+      <Setter Property="BorderBrush" Value="{DynamicResource DevSuccessBrush}"/>
+    </Style>
+    <Style Selector="^.done-active /template/ Button#PART_PrimaryButton">
+      <Setter Property="Foreground" Value="{DynamicResource DevSuccessBrush}"/>
+    </Style>
+    <Style Selector="^.warn-active /template/ Border#PART_Root">
+      <Setter Property="BorderBrush" Value="{DynamicResource DevWarnBrush}"/>
+    </Style>
+    <Style Selector="^.warn-active /template/ Button#PART_PrimaryButton">
+      <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+    </Style>
+  </ControlTheme>
 </ResourceDictionary>

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using Avalonia.Input.Platform;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.AiExport;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
@@ -49,7 +50,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         ISourceNavigationService? sourceNavigator = null,
         SourceSnippetReader? snippetReader = null,
         Action<object, AvaloniaProperty?>? navigateToElement = null,
-        Action<object, object>? revealResource = null)
+        Action<object, object>? revealResource = null,
+        AiExportService? aiExportService = null)
     {
         RootTarget = rootTarget ?? throw new ArgumentNullException(nameof(rootTarget));
         RootLabel = string.IsNullOrWhiteSpace(rootLabel) ? rootTarget.GetType().Name : rootLabel;
@@ -59,6 +61,7 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         _showImplementedInterfacesProvider = showImplementedInterfacesProvider;
         _navigateToElement = navigateToElement;
         _revealResource = revealResource;
+        AiExportService = aiExportService;
         _mode = initialMode;
         ClipboardProvider = clipboardProvider;
         RefreshHold = refreshHold;
@@ -105,6 +108,8 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public ISourceNavigationService? SourceNavigator { get; }
 
     public SourceSnippetReader? SnippetReader { get; }
+
+    public AiExportService? AiExportService { get; }
 
     public bool CanNavigateToElement => _navigateToElement is not null;
 

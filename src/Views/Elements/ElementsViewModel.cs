@@ -9,6 +9,7 @@ using OpenDevTools.Avalonia.Inspection.Resources;
 using OpenDevTools.Avalonia.Inspection.Styles;
 using OpenDevTools.Avalonia.Inspection.Trees;
 using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Screenshots;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
@@ -30,6 +31,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
     private readonly DevToolsSession _session;
     private readonly Action<object>? _openInGlobalEventsAction;
+    private readonly Func<IClipboard?>? _clipboardProvider;
     private readonly BoxModelAdorner _treeHoverAdorner = new();
     private readonly List<object> _searchMatches = [];
     private int _searchMatchIndex = -1;
@@ -49,10 +51,14 @@ internal sealed class ElementsViewModel : ActivatableViewModel
     private ElementResourcesFilterState _savedResourcesFilterState = ElementResourcesFilterState.Default;
     private ElementEventsFilterState _savedElementEventsFilterState = ElementEventsFilterState.Default;
 
-    public ElementsViewModel(DevToolsSession session, Action<object>? openInGlobalEvents = null)
+    public ElementsViewModel(
+        DevToolsSession session,
+        Action<object>? openInGlobalEvents = null,
+        Func<IClipboard?>? clipboardProvider = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _openInGlobalEventsAction = openInGlobalEvents;
+        _clipboardProvider = clipboardProvider;
 
         _treeMode = _session.Settings.PreferredTreeMode;
         _preferredPropertiesMode = _session.Settings.PreferredPropertiesMode;
@@ -67,6 +73,12 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         FindNextCommand = new RelayCommand(() => StepSearchMatch(1), () => _searchMatches.Count > 0);
         FindPreviousCommand = new RelayCommand(() => StepSearchMatch(-1), () => _searchMatches.Count > 0);
         CopySelectorCommand = new RelayCommand(CopySelector, () => SelectedNode is not null);
+        CopyIssueBundleForAiCommand = new RelayCommand(CopyIssueBundleForAi, () => SelectedNode is not null);
+        CopyElementSnapshotForAiCommand = new RelayCommand(CopyElementSnapshotForAi, () => SelectedNode is not null);
+        CopySubtreeForAiCommand = new RelayCommand(CopySubtreeForAi, () => SelectedNode is not null);
+        CopyBindingErrorsForAiCommand = new RelayCommand(CopyBindingErrorsForAi, () => SelectedNode is not null);
+        CopyScreenshotPngCommand = new RelayCommand(CopyScreenshotPng, () => SelectedNode?.Target is Control);
+        CopyBundleAndSaveScreenshotCommand = new RelayCommand(CopyBundleAndSaveScreenshot, () => SelectedNode?.Target is Control);
         ExpandRecursivelyCommand = new RelayCommand(() => SelectedNode?.ExpandRecursively(), () => SelectedNode is not null);
         CollapseChildrenCommand = new RelayCommand(() => SelectedNode?.CollapseChildren(), () => SelectedNode is not null);
         CaptureNodeScreenshotCommand = new RelayCommand(CaptureScreenshot, () => SelectedNode?.Target is Control);
@@ -74,6 +86,15 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         FocusNodeCommand = new RelayCommand(() => (SelectedNode?.Target as IInputElement)?.Focus(), () => SelectedNode?.Target is IInputElement);
         GoToSourceCommand = new RelayCommand(GoToSource, () => CanGoToSource);
         CopySourcePathCommand = new RelayCommand(CopySourcePath, () => _selectedSourceLocation is not null);
+
+        AiCopyFeedback = new CopyFeedbackState("Copy");
+        LifetimeDisposables.Add(AiCopyFeedback);
+        DetailsAiActions =
+        [
+            new AiCopyMenuAction("Copy Screenshot", DevIconKind.Camera, CopyScreenshotPng, () => SelectedNode?.Target is Control, Hint: "PNG"),
+            new AiCopyMenuAction("Copy Diagnosis + Save PNG", DevIconKind.Camera, CopyBundleAndSaveScreenshot, () => SelectedNode?.Target is Control, Hint: "MD+PNG"),
+            new AiCopyMenuAction("Copy Runtime Subtree", DevIconKind.HybridTree, CopySubtreeForAi, () => SelectedNode is not null, IsSeparatorBefore: true, Hint: "Tree"),
+        ];
 
         _session.PickerService.VisualSelected += OnPickerVisualSelected;
         _session.PickerService.ValueFramesFreezeRequested += OnValueFramesFreezeRequested;
@@ -260,6 +281,24 @@ internal sealed class ElementsViewModel : ActivatableViewModel
     public RelayCommand FindPreviousCommand { get; }
 
     public RelayCommand CopySelectorCommand { get; }
+
+    public DevToolsSettingsService Settings => _session.Settings;
+
+    public CopyFeedbackState AiCopyFeedback { get; }
+
+    public IReadOnlyList<AiCopyMenuAction> DetailsAiActions { get; }
+
+    public RelayCommand CopyIssueBundleForAiCommand { get; }
+
+    public RelayCommand CopyElementSnapshotForAiCommand { get; }
+
+    public RelayCommand CopySubtreeForAiCommand { get; }
+
+    public RelayCommand CopyBindingErrorsForAiCommand { get; }
+
+    public RelayCommand CopyScreenshotPngCommand { get; }
+
+    public RelayCommand CopyBundleAndSaveScreenshotCommand { get; }
 
     public RelayCommand ExpandRecursivelyCommand { get; }
 
@@ -451,6 +490,12 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         RaisePropertyChanged(nameof(GoToSourceHeader));
 
         CopySelectorCommand.RaiseCanExecuteChanged();
+        CopyIssueBundleForAiCommand.RaiseCanExecuteChanged();
+        CopyElementSnapshotForAiCommand.RaiseCanExecuteChanged();
+        CopySubtreeForAiCommand.RaiseCanExecuteChanged();
+        CopyBindingErrorsForAiCommand.RaiseCanExecuteChanged();
+        CopyScreenshotPngCommand.RaiseCanExecuteChanged();
+        CopyBundleAndSaveScreenshotCommand.RaiseCanExecuteChanged();
         ExpandRecursivelyCommand.RaiseCanExecuteChanged();
         CollapseChildrenCommand.RaiseCanExecuteChanged();
         CaptureNodeScreenshotCommand.RaiseCanExecuteChanged();
@@ -486,7 +531,8 @@ internal sealed class ElementsViewModel : ActivatableViewModel
                 _session.SourceNavigationService,
                 _session.SourceSnippetReader,
                 NavigateToElementAndProperty,
-                RevealResource);
+                RevealResource,
+                _session.AiExportService);
             properties.ModeChanged += OnPropertiesModeChanged;
             properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
             properties.ValueColumnWidthChanged += OnPropertiesValueColumnWidthChanged;
@@ -1015,6 +1061,96 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         }
     }
 
+    private void CopyIssueBundleForAi()
+    {
+        if (SelectedNode?.Target is not { } target)
+        {
+            return;
+        }
+
+        var result = _session.AiExportService.ExportIssueBundle(target);
+        AiCopyFeedback.CopyAiResultAsync(GetClipboard(target as AvaloniaObject), result, "Failed to copy Issue Bundle for AI.")
+            .Detach("Failed to copy Issue Bundle for AI.");
+    }
+
+    private void CopyElementSnapshotForAi()
+    {
+        if (SelectedNode?.Target is not { } target)
+        {
+            return;
+        }
+
+        var result = _session.AiExportService.ExportElementSnapshot(target, includeLayoutAndStyles: true, includeSubtree: true);
+        AiCopyFeedback.CopyAiResultAsync(GetClipboard(target as AvaloniaObject), result, "Failed to copy element snapshot for AI.")
+            .Detach("Failed to copy element snapshot for AI.");
+    }
+
+    private void CopySubtreeForAi()
+    {
+        if (SelectedNode?.Target is not { } target)
+        {
+            return;
+        }
+
+        var result = _session.AiExportService.ExportElementSnapshot(target, includeLayoutAndStyles: false, includeSubtree: true);
+        AiCopyFeedback.CopyAiResultAsync(GetClipboard(target as AvaloniaObject), result, "Failed to copy subtree summary for AI.")
+            .Detach("Failed to copy subtree summary for AI.");
+    }
+
+    private void CopyBindingErrorsForAi()
+    {
+        if (SelectedNode?.Target is not { } target)
+        {
+            return;
+        }
+
+        var result = _session.AiExportService.ExportBindingErrors(target);
+        AiCopyFeedback.CopyAiResultAsync(GetClipboard(target as AvaloniaObject), result, "Failed to copy binding errors for AI.")
+            .Detach("Failed to copy binding errors for AI.");
+    }
+
+    private void CopyScreenshotPng()
+    {
+        if (SelectedNode?.Target is not Control control)
+        {
+            return;
+        }
+
+        CopyScreenshotPngAsync(control).Detach("Failed to copy control screenshot.");
+    }
+
+    private async Task CopyScreenshotPngAsync(Control control)
+    {
+        var clipboard = GetClipboard(control);
+        var ok = await ScreenshotClipboardHelper.CopyControlScreenshotAsync(control, clipboard);
+        if (ok && !IsDisposed)
+        {
+            AiCopyFeedback.TriggerCustom("Copied PNG", "Control screenshot copied to clipboard as PNG.");
+        }
+    }
+
+    private void CopyBundleAndSaveScreenshot()
+    {
+        if (SelectedNode?.Target is not Control control)
+        {
+            return;
+        }
+
+        CopyBundleAndSaveScreenshotAsync(control).Detach("Failed to copy Issue Bundle with screenshot.");
+    }
+
+    private async Task CopyBundleAndSaveScreenshotAsync(Control control)
+    {
+        var screenshotPath = await ScreenshotClipboardHelper.SaveScreenshotToTempFileAsync(control);
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        var result = _session.AiExportService.ExportIssueBundle(control, screenshotPath);
+        await AiCopyFeedback.CopyAiResultAsync(GetClipboard(control), result, "Failed to copy Issue Bundle with screenshot.");
+    }
+
     private void CaptureScreenshot()
     {
         if (SelectedNode?.Target is Control control)
@@ -1064,6 +1200,11 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
     private IClipboard? GetClipboard(AvaloniaObject? target)
     {
+        if (_clipboardProvider is not null)
+        {
+            return _clipboardProvider();
+        }
+
         var clipboard = target is Visual visual ? TopLevel.GetTopLevel(visual)?.Clipboard : null;
         return clipboard ?? _session.RootRegistry.HostTopLevels.FirstOrDefault()?.Clipboard;
     }
