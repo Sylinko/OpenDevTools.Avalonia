@@ -223,6 +223,102 @@ public class MorphingToolTipTests
     }
 
     [Test]
+    public void ColdOpen_UsesDefault650MsDelay_WhenShowDelayNotExplicitlySet()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            var button = CreateButton("Save", 40, 100, 60, 24, "Save file");
+            panel.Children.Add(button);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(60, 112));
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
+
+            clock.Advance(649);
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
+            Assert.That(service.IsPopupOpen, Is.False);
+
+            clock.Advance(1);
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Opening));
+            Assert.That(service.IsPopupOpen, Is.True);
+        });
+    }
+
+    [Test]
+    public void ColdOpen_ResetsDeadline_WhenPointerMovesBeyondThreshold()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            var button = CreateButton("Wide", 40, 100, 120, 24, "Wide control");
+            panel.Children.Add(button);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(50, 112));
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
+
+            // Small <= 4 DIP jitter must not reset the pending deadline.
+            clock.Advance(400);
+            service.ProcessPointerMove(window, new Point(53, 112));
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
+
+            // Large > 4 DIP move resets the full 650ms countdown from now.
+            service.ProcessPointerMove(window, new Point(90, 112));
+            clock.Advance(250);
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
+
+            clock.Advance(399);
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
+
+            clock.Advance(1);
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Opening));
+            Assert.That(service.IsPopupOpen, Is.True);
+        });
+    }
+
+    [Test]
+    public void WarmSwitch_DebouncesFastSweep_UntilWarmDelayElapses()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            var btnA = CreateButton("A", 30, 40, 50, 24, "Alpha");
+            var btnB = CreateButton("B", 120, 40, 50, 24, "Beta");
+            var btnC = CreateButton("C", 210, 40, 50, 24, "Gamma");
+            ToolTip.SetShowDelay(btnA, 0);
+            panel.Children.Add(btnA);
+            panel.Children.Add(btnB);
+            panel.Children.Add(btnC);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(55, 52));
+            clock.Advance(150);
+            service.AdvanceFrame();
+            Assert.That(service.ActiveTarget, Is.SameAs(btnA));
+
+            // Sweep onto btnB and hold for 129ms -> must remain on btnA.
+            service.ProcessPointerMove(window, new Point(145, 52));
+            clock.Advance(129);
+            service.AdvanceFrame();
+            Assert.That(service.ActiveTarget, Is.SameAs(btnA));
+
+            // Quickly sweep to btnC before 130ms -> btnB is skipped, timer restarts for btnC.
+            service.ProcessPointerMove(window, new Point(235, 52));
+            clock.Advance(129);
+            service.AdvanceFrame();
+            Assert.That(service.ActiveTarget, Is.SameAs(btnA));
+
+            clock.Advance(1);
+            service.AdvanceFrame();
+            Assert.That(service.ActiveTarget, Is.SameAs(btnC));
+        });
+    }
+
+    [Test]
     public void WarmSwitch_GlidesSmoothly_WithEnvelopeMorphing_AndZeroPerFrameResizes()
     {
         WithTestHarness((window, panel, service, clock) =>
@@ -231,6 +327,8 @@ public class MorphingToolTipTests
             var btnB = CreateButton("B", 200, 40, 60, 24, "Much longer tooltip label with extra details");
             var btnC = CreateButton("C", 380, 40, 50, 24, "Ok");
             ToolTip.SetShowDelay(btnA, 0);
+            ToolTip.SetShowDelay(btnB, 0);
+            ToolTip.SetShowDelay(btnC, 0);
             panel.Children.Add(btnA);
             panel.Children.Add(btnB);
             panel.Children.Add(btnC);
@@ -297,6 +395,8 @@ public class MorphingToolTipTests
             var btnB = CreateButton("B", 220, 40, 50, 24, "Beta");
             var btnC = CreateButton("C", 400, 40, 50, 24, "Gamma");
             ToolTip.SetShowDelay(btnA, 0);
+            ToolTip.SetShowDelay(btnB, 0);
+            ToolTip.SetShowDelay(btnC, 0);
             panel.Children.Add(btnA);
             panel.Children.Add(btnB);
             panel.Children.Add(btnC);
@@ -329,6 +429,7 @@ public class MorphingToolTipTests
             var btnA = CreateButton("A", 30, 40, 50, 24, "First");
             var btnB = CreateButton("B", 110, 40, 50, 24, "Second");
             ToolTip.SetShowDelay(btnA, 0);
+            ToolTip.SetShowDelay(btnB, 0);
             ToolTip.SetBetweenShowDelay(btnA, 200);
             panel.Children.Add(btnA);
             panel.Children.Add(btnB);
@@ -640,6 +741,7 @@ public class MorphingToolTipTests
                 var leftBtn = CreateButton("Left", 20, 40, 50, 24, "A");
                 var farRightBtn = CreateButton("Far", 780, 40, 80, 24, "Much wider tooltip after a far jump across the window");
                 ToolTip.SetShowDelay(leftBtn, 0);
+                ToolTip.SetShowDelay(farRightBtn, 0);
                 canvas.Children.Add(leftBtn);
                 canvas.Children.Add(farRightBtn);
                 FlushLayout(devWindow);
@@ -755,6 +857,7 @@ public class MorphingToolTipTests
             var btnA = CreateButton("A", 30, 40, 50, 24, "Hi");
             var btnB = CreateButton("B", 200, 40, 60, 24, "Much longer tooltip label with extra details");
             ToolTip.SetShowDelay(btnA, 0);
+            ToolTip.SetShowDelay(btnB, 0);
             panel.Children.Add(btnA);
             panel.Children.Add(btnB);
             FlushLayout(window);
@@ -1164,6 +1267,55 @@ public class MorphingToolTipTests
 
             window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.A });
             Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closed));
+        });
+    }
+
+    [Test]
+    public void WarmSwitch_DuringClosingFade_StillOpensNewTargetAfterWarmDelay()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            var btnA = CreateButton("A", 30, 120, 50, 24, "Tip A");
+            var btnB = CreateButton("B", 160, 120, 50, 24, "Tip B");
+            ToolTip.SetShowDelay(btnA, 0);
+            // Leave btnB with default ShowDelay so warm switch uses DefaultWarmSwitchDelayMs (130ms).
+            panel.Children.Add(btnA);
+            panel.Children.Add(btnB);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(55, 132));
+            clock.Advance(150);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            Assert.That(service.IsPopupOpen, Is.True);
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Open));
+
+            // Move to empty space and advance past WarmGrace (220ms) into Closing fade (95ms).
+            service.ProcessPointerMove(window, new Point(500, 350));
+            clock.Advance(230);
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closing));
+
+            clock.Advance(40);
+            service.AdvanceFrame();
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closing));
+
+            // Hover btnB mid-close fade; old fade must not cancel the 130ms warm-switch delay.
+            service.ProcessPointerMove(window, new Point(185, 132));
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
+
+            clock.Advance(100);
+            service.AdvanceFrame();
+            Assert.That(service.IsPopupOpen, Is.False);
+            Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
+
+            clock.Advance(50);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            Assert.That(service.IsPopupOpen, Is.True);
+            Assert.That(
+                service.CurrentScope.GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text),
+                Does.Contain("Tip B"));
         });
     }
 }

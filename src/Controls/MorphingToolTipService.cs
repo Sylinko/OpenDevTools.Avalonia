@@ -32,6 +32,9 @@ internal sealed class MorphingToolTipService : IDisposable
     private const double MinCardWidth = 24.0;
     private const double MinCardHeight = 20.0;
     private const double DefaultWarmGraceMs = 220.0;
+    private const double DefaultColdShowDelayMs = 650.0;
+    private const double DefaultWarmSwitchDelayMs = 130.0;
+    private const double PendingPointerMoveResetThresholdDip = 4.0;
     private const double OpenAnimationDurationMs = 120.0;
     private const double CloseAnimationDurationMs = 95.0;
     private const double CrossFadeDurationMs = 95.0;
@@ -87,6 +90,12 @@ internal sealed class MorphingToolTipService : IDisposable
     private TopLevel? _pendingRoot;
     private object? _pendingContent;
     private Point _pendingPointerPos;
+    private Point _pendingAnchorPointerPos;
+    private Control? _pendingWarmTarget;
+    private TopLevel? _pendingWarmRoot;
+    private object? _pendingWarmContent;
+    private Point _pendingWarmPointerPos;
+    private Point _pendingWarmAnchorPos;
 
     private object? _currentContent;
     private IDataTemplate? _currentContentTemplate;
@@ -380,6 +389,7 @@ internal sealed class MorphingToolTipService : IDisposable
         _pendingTarget = null;
         _pendingRoot = null;
         _pendingContent = null;
+        ClearPendingWarmSwitch();
         _activeTarget = null;
         _currentContent = null;
         _currentContentTemplate = null;
@@ -550,7 +560,12 @@ internal sealed class MorphingToolTipService : IDisposable
 
         if (_state is MorphingToolTipState.Opening or MorphingToolTipState.Open)
         {
+            ClearPendingWarmSwitch();
             EnterWarmGrace(GetGraceDelayMs(_activeTarget));
+        }
+        else if (_pendingWarmTarget is not null)
+        {
+            ClearPendingWarmSwitch();
         }
     }
 
@@ -560,6 +575,7 @@ internal sealed class MorphingToolTipService : IDisposable
             && Equals(content, _currentContent)
             && ReferenceEquals(ResolveContentTemplate(target), _currentContentTemplate))
         {
+            ClearPendingWarmSwitch();
             CancelDeadline();
             if (_state is MorphingToolTipState.Opening or MorphingToolTipState.Open
                 && HasAnchorRectChanged(GetAnchorRectInRoot(target, root)))
@@ -587,6 +603,18 @@ internal sealed class MorphingToolTipService : IDisposable
             if (ReferenceEquals(target, _pendingTarget) && Equals(content, _pendingContent) && _state == MorphingToolTipState.PendingOpen)
             {
                 _pendingPointerPos = pointerPos;
+                var dx = pointerPos.X - _pendingAnchorPointerPos.X;
+                var dy = pointerPos.Y - _pendingAnchorPointerPos.Y;
+                if (dx * dx + dy * dy > PendingPointerMoveResetThresholdDip * PendingPointerMoveResetThresholdDip)
+                {
+                    _pendingAnchorPointerPos = pointerPos;
+                    var movedDelay = GetShowDelayMs(target);
+                    if (movedDelay > 0)
+                    {
+                        ScheduleDeadline(_monotonicClock() + TimeSpan.FromMilliseconds(movedDelay));
+                    }
+                }
+
                 return;
             }
 
@@ -594,10 +622,11 @@ internal sealed class MorphingToolTipService : IDisposable
             _pendingRoot = root;
             _pendingContent = content;
             _pendingPointerPos = pointerPos;
+            _pendingAnchorPointerPos = pointerPos;
             _state = MorphingToolTipState.PendingOpen;
             AttachTrackedTarget(target);
 
-            var showDelay = ToolTip.GetShowDelay(target);
+            var showDelay = GetShowDelayMs(target);
             if (showDelay <= 0)
             {
                 CancelDeadline();
@@ -611,17 +640,68 @@ internal sealed class MorphingToolTipService : IDisposable
             return;
         }
 
-        // Opening, Open, WarmGrace, or Closing -> warm switch!
-        CancelDeadline();
-
+        // Opening, Open, WarmGrace, or Closing -> warm switch (debounced when target lacks ShowDelay <= 0).
         if (!ReferenceEquals(root, _currentAnchorRoot))
         {
+            ClearPendingWarmSwitch();
+            CancelDeadline();
             DismissImmediately();
             OpenCold(root, target, content, pointerPos);
             return;
         }
 
-        PerformWarmSwitch(root, target, content, pointerPos);
+        var warmDelay = GetWarmSwitchDelayMs(target);
+        if (warmDelay <= 0)
+        {
+            ClearPendingWarmSwitch();
+            CancelDeadline();
+            PerformWarmSwitch(root, target, content, pointerPos);
+            return;
+        }
+
+        if (_state == MorphingToolTipState.Closing)
+        {
+            // Abort the in-flight close fade so DismissImmediately() cannot clear the pending warm target before warmDelay elapses.
+            ClearPendingWarmSwitch();
+            CancelDeadline();
+            DismissImmediately();
+
+            _pendingTarget = target;
+            _pendingRoot = root;
+            _pendingContent = content;
+            _pendingPointerPos = pointerPos;
+            _pendingAnchorPointerPos = pointerPos;
+            _state = MorphingToolTipState.PendingOpen;
+            AttachTrackedTarget(target);
+            ScheduleDeadline(_monotonicClock() + TimeSpan.FromMilliseconds(warmDelay));
+            return;
+        }
+
+        if (ReferenceEquals(target, _pendingWarmTarget) && Equals(content, _pendingWarmContent))
+        {
+            _pendingWarmPointerPos = pointerPos;
+            var dx = pointerPos.X - _pendingWarmAnchorPos.X;
+            var dy = pointerPos.Y - _pendingWarmAnchorPos.Y;
+            if (dx * dx + dy * dy > PendingPointerMoveResetThresholdDip * PendingPointerMoveResetThresholdDip)
+            {
+                _pendingWarmAnchorPos = pointerPos;
+                ScheduleDeadline(_monotonicClock() + TimeSpan.FromMilliseconds(warmDelay));
+            }
+
+            return;
+        }
+
+        _pendingWarmTarget = target;
+        _pendingWarmRoot = root;
+        _pendingWarmContent = content;
+        _pendingWarmPointerPos = pointerPos;
+        _pendingWarmAnchorPos = pointerPos;
+        if (_state == MorphingToolTipState.WarmGrace)
+        {
+            _state = MorphingToolTipState.Open;
+        }
+
+        ScheduleDeadline(_monotonicClock() + TimeSpan.FromMilliseconds(warmDelay));
     }
 
     private void OpenCold(TopLevel root, Control target, object content, Point pointerPos)
@@ -629,6 +709,7 @@ internal sealed class MorphingToolTipService : IDisposable
         _pendingTarget = null;
         _pendingRoot = null;
         _pendingContent = null;
+        ClearPendingWarmSwitch();
 
         var contentTemplate = ResolveContentTemplate(target);
         AttachTrackedTarget(target);
@@ -673,6 +754,7 @@ internal sealed class MorphingToolTipService : IDisposable
 
     private void PerformWarmSwitch(TopLevel root, Control target, object content, Point pointerPos)
     {
+        ClearPendingWarmSwitch();
         var oldContent = _currentContent;
         var oldContentTemplate = _currentContentTemplate;
         var oldDataContext = _currentDataContext;
@@ -781,6 +863,7 @@ internal sealed class MorphingToolTipService : IDisposable
 
     private void BeginClosing()
     {
+        ClearPendingWarmSwitch();
         CancelDeadline();
         _shadowHost.RenderTransformOrigin = GetTransformOrigin(_currentEdge);
         var now = _monotonicClock();
@@ -830,6 +913,24 @@ internal sealed class MorphingToolTipService : IDisposable
         }
 
         CancelDeadline();
+
+        if (_pendingWarmTarget is { } warmTarget && _pendingWarmRoot is { } warmRoot)
+        {
+            var warmPointerPos = _pendingWarmPointerPos;
+            ClearPendingWarmSwitch();
+
+            if (warmTarget.IsAttachedToVisualTree()
+                && UnwrapTip(ToolTip.GetTip(warmTarget)) is { } liveWarmTip)
+            {
+                PerformWarmSwitch(warmRoot, warmTarget, liveWarmTip, warmPointerPos);
+            }
+            else if (_state is MorphingToolTipState.Opening or MorphingToolTipState.Open)
+            {
+                EnterWarmGrace(GetGraceDelayMs(_activeTarget));
+            }
+
+            return;
+        }
 
         if (_state == MorphingToolTipState.PendingOpen)
         {
@@ -1461,6 +1562,29 @@ internal sealed class MorphingToolTipService : IDisposable
     }
 
     private static Thickness ResolvePadding(Control target) => ToolTipAssist.GetPadding(target) ?? ContentPadding;
+
+    private void ClearPendingWarmSwitch()
+    {
+        _pendingWarmTarget = null;
+        _pendingWarmRoot = null;
+        _pendingWarmContent = null;
+        _pendingWarmPointerPos = default;
+        _pendingWarmAnchorPos = default;
+    }
+
+    private static double GetWarmSwitchDelayMs(Control target)
+    {
+        return target.IsSet(ToolTip.ShowDelayProperty) && ToolTip.GetShowDelay(target) <= 0
+            ? 0.0
+            : DefaultWarmSwitchDelayMs;
+    }
+
+    private static double GetShowDelayMs(Control target)
+    {
+        return target.IsSet(ToolTip.ShowDelayProperty)
+            ? Math.Max(0, ToolTip.GetShowDelay(target))
+            : DefaultColdShowDelayMs;
+    }
 
     private static double GetGraceDelayMs(Control? target)
     {
