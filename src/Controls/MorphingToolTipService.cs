@@ -4,7 +4,6 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Controls.Templates;
-using Avalonia.Input.Raw;
 using Avalonia.Layout;
 using OpenDevTools.Avalonia.Internals;
 
@@ -29,9 +28,9 @@ internal enum MorphingToolTipState
 internal sealed class MorphingToolTipService : IDisposable
 {
     private const double DefaultMaxWidth = 360.0;
+    private const double DefaultMaxCardHeight = 600.0;
     private const double MinCardWidth = 24.0;
     private const double MinCardHeight = 20.0;
-    private const double MaxCardHeight = 600.0;
     private const double DefaultWarmGraceMs = 220.0;
     private const double OpenAnimationDurationMs = 120.0;
     private const double CloseAnimationDurationMs = 95.0;
@@ -40,24 +39,40 @@ internal sealed class MorphingToolTipService : IDisposable
     private const double OpenScaleFrom = 0.95;
     private const double CloseScaleTo = 0.97;
     private const double SizeEpsilon = 0.1;
+    private const double AnchorChangeEpsilon = 0.5;
+    private const int OwnershipWalkLimit = 16;
+
+    private static readonly AttachedProperty<MorphingToolTipService?> OwnerServiceProperty =
+        AvaloniaProperty.RegisterAttached<Window, MorphingToolTipService?>("OwnerService", typeof(MorphingToolTipService));
 
     private static readonly Thickness ShadowMargin = new(12, 8, 12, 16);
     private static readonly Thickness ContentPadding = new(8, 5);
-    private const RawInputModifiers AnyMouseButtonMask =
-        RawInputModifiers.LeftMouseButton | RawInputModifiers.RightMouseButton | RawInputModifiers.MiddleMouseButton;
+
+    static MorphingToolTipService()
+    {
+        InputElement.PointerMovedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.PointerPressedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.PointerWheelChangedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerWheelChanged, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InputElement.PointerExitedEvent.AddClassHandler<TopLevel>(OnTopLevelPointerExited, RoutingStrategies.Direct, handledEventsToo: true);
+    }
 
     private readonly Window _ownerWindow;
     private readonly Panel _popupHostPanel;
     private readonly IClock? _realClock;
     private readonly Func<TimeSpan> _monotonicClock;
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
-    private readonly CompositeDisposable _subscriptions = new();
     private readonly DispatcherTimer _stateTimer;
+    private readonly MorphingToolTipService? _previousOwnerService;
+    private readonly bool _hadLocalServiceEnabled;
+    private readonly bool _previousServiceEnabled;
 
     private readonly Popup _popup;
     private readonly Panel _envelopeRoot;
     private readonly Border _shadowHost;
     private readonly DevToolTipSurface _chromeBorder;
+    private readonly MorphContentPanel _contentLayer;
+    private readonly Decorator _outgoingScope;
+    private readonly Decorator _currentScope;
     private readonly ContentPresenter _outgoingPresenter;
     private readonly ContentPresenter _currentPresenter;
     private readonly ScaleTransform _cardScale;
@@ -73,6 +88,12 @@ internal sealed class MorphingToolTipService : IDisposable
     private Point _pendingPointerPos;
 
     private object? _currentContent;
+    private IDataTemplate? _currentContentTemplate;
+    private object? _currentDataContext;
+    private Thickness _currentPadding = ContentPadding;
+    private double _currentMaxWidth = DefaultMaxWidth;
+    private double _currentMaxHeight = DefaultMaxCardHeight;
+    private Rect _activeAnchorRect;
     private Point _lastPointerPos;
     private MorphingToolTipEdge _currentEdge = MorphingToolTipEdge.Bottom;
 
@@ -85,6 +106,9 @@ internal sealed class MorphingToolTipService : IDisposable
     private bool _isAnimatingGeometry;
     private bool _isAnimatingFade;
     private bool _isAnimatingCrossFade;
+    private bool _isMeasuringCard;
+    private bool _isDynamicResizePending;
+    private bool _isTrackedTargetRefreshPending;
     private TimeSpan _geometryAnimStart;
     private double _geometryAnimDurationMs;
     private Point _fromVisualTopLeft;
@@ -104,7 +128,7 @@ internal sealed class MorphingToolTipService : IDisposable
     private TimeSpan _crossFadeStart;
     private bool _hasScheduledDeadline;
     private TimeSpan _scheduledDeadline;
-    private bool _rafPending;
+    private bool _isRafPending;
     private bool _isDisposed;
 
     public MorphingToolTipService(
@@ -113,10 +137,18 @@ internal sealed class MorphingToolTipService : IDisposable
         IClock? realClock = null,
         Func<TimeSpan>? monotonicClock = null)
     {
-        _ownerWindow = ownerWindow ?? throw new ArgumentNullException(nameof(ownerWindow));
-        _popupHostPanel = popupHostPanel ?? throw new ArgumentNullException(nameof(popupHostPanel));
+        ArgumentNullException.ThrowIfNull(ownerWindow);
+        ArgumentNullException.ThrowIfNull(popupHostPanel);
+
+        _ownerWindow = ownerWindow;
+        _popupHostPanel = popupHostPanel;
         _realClock = realClock;
         _monotonicClock = monotonicClock ?? (() => _stopwatch.Elapsed);
+
+        _previousOwnerService = _ownerWindow.GetValue(OwnerServiceProperty);
+        _hadLocalServiceEnabled = _ownerWindow.IsSet(ToolTip.ServiceEnabledProperty);
+        _previousServiceEnabled = ToolTip.GetServiceEnabled(_ownerWindow);
+        ToolTip.SetServiceEnabled(_ownerWindow, false);
 
         _cardScale = new ScaleTransform(1.0, 1.0);
         _cardMicroOffset = new TranslateTransform(0.0, 0.0);
@@ -125,7 +157,6 @@ internal sealed class MorphingToolTipService : IDisposable
         {
             Padding = ContentPadding,
             IsHitTestVisible = false,
-            IsVisible = false,
             Focusable = false,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -141,10 +172,29 @@ internal sealed class MorphingToolTipService : IDisposable
         };
         TextBlock.SetTextWrapping(_currentPresenter, TextWrapping.Wrap);
 
-        var contentLayer = new MorphContentPanel
+        // ContentPresenter clears its own local DataContext when presenting a Control, so wrapping each
+        // presenter in a Decorator preserves the hovered target's DataContext via normal inheritance.
+        _outgoingScope = new Decorator
+        {
+            IsHitTestVisible = false,
+            IsVisible = false,
+            Focusable = false,
+            Child = _outgoingPresenter,
+        };
+
+        _currentScope = new Decorator
+        {
+            IsHitTestVisible = false,
+            Focusable = false,
+            Child = _currentPresenter,
+        };
+
+        _contentLayer = new MorphContentPanel
         {
             Focusable = false,
-            Children = { _outgoingPresenter, _currentPresenter },
+            LiveChild = _currentScope,
+            ChildMeasured = OnContentChildMeasured,
+            Children = { _outgoingScope, _currentScope },
         };
 
         foreach (var resourceKey in new[]
@@ -155,7 +205,7 @@ internal sealed class MorphingToolTipService : IDisposable
         {
             if (_ownerWindow.TryFindResource(resourceKey, out var resource) && resource is IDataTemplate template)
             {
-                contentLayer.DataTemplates.Add(template);
+                _contentLayer.DataTemplates.Add(template);
             }
         }
 
@@ -166,7 +216,7 @@ internal sealed class MorphingToolTipService : IDisposable
             IsHitTestVisible = false,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            Child = contentLayer,
+            Child = _contentLayer,
         };
 
         var transformGroup = new TransformGroup();
@@ -211,8 +261,8 @@ internal sealed class MorphingToolTipService : IDisposable
             Focusable = false,
             Child = _envelopeRoot,
         };
-        _currentAnchorRoot = _ownerWindow;
 
+        _currentAnchorRoot = _ownerWindow;
         _popupHostPanel.Children.Add(_popup);
 
         _stateTimer = new DispatcherTimer(DispatcherPriority.Input);
@@ -221,11 +271,8 @@ internal sealed class MorphingToolTipService : IDisposable
         _popup.Opened += OnPopupOpened;
         _ownerWindow.Deactivated += OnOwnerWindowDeactivated;
         _ownerWindow.PositionChanged += OnOwnerWindowPositionChanged;
-
-        if (AvaloniaInternals.GetInputManager() is { } inputManager)
-        {
-            _subscriptions.Add(inputManager.Process.Subscribe(OnInputProcess));
-        }
+        _ownerWindow.PropertyChanged += OnOwnerWindowPropertyChanged;
+        _ownerWindow.SetValue(OwnerServiceProperty, this);
     }
 
     internal MorphingToolTipState State => _state;
@@ -244,22 +291,22 @@ internal sealed class MorphingToolTipService : IDisposable
 
     internal Popup Popup => _popup;
 
-    internal Control OutgoingPresenter => _outgoingPresenter;
+    internal Control OutgoingScope => _outgoingScope;
 
-    internal Control CurrentPresenter => _currentPresenter;
+    internal Control CurrentScope => _currentScope;
 
     internal Size CurrentContentInnerSize => _currentContentInnerSize;
 
     internal double CurrentOpacity => _shadowHost.Opacity;
 
-    internal void ProcessPointerMove(TopLevel root, Point position, RawInputModifiers modifiers = RawInputModifiers.None)
+    internal void ProcessPointerMove(TopLevel root, Point position, bool isMouseButtonPressed = false)
     {
         if (_isDisposed)
         {
             return;
         }
 
-        if ((modifiers & AnyMouseButtonMask) != 0)
+        if (isMouseButtonPressed)
         {
             DismissImmediately();
             return;
@@ -278,7 +325,7 @@ internal sealed class MorphingToolTipService : IDisposable
         HandleResolvedTarget(root, target, content, position);
     }
 
-    internal void ProcessPointerLeave(TopLevel root, Point position)
+    internal void ProcessPointerLeave()
     {
         if (_isDisposed)
         {
@@ -288,7 +335,7 @@ internal sealed class MorphingToolTipService : IDisposable
         HandleNoTarget();
     }
 
-    internal void ProcessPointerPress(TopLevel root, Point position)
+    internal void ProcessPointerPress()
     {
         if (_isDisposed)
         {
@@ -326,18 +373,22 @@ internal sealed class MorphingToolTipService : IDisposable
         StopAllAnimations();
         DetachTrackedTarget();
 
+        _isDynamicResizePending = false;
+        _isTrackedTargetRefreshPending = false;
+        _contentLayer.UnconstrainedMaxSize = null;
         _pendingTarget = null;
         _pendingRoot = null;
         _pendingContent = null;
         _activeTarget = null;
         _currentContent = null;
+        _currentContentTemplate = null;
+        _currentDataContext = null;
+        _activeAnchorRect = default;
         _state = MorphingToolTipState.Closed;
 
-        _outgoingPresenter.IsVisible = false;
-        _outgoingPresenter.Content = null;
-        MorphContentPanel.SetLockedArrangeSize(_outgoingPresenter, null);
-        _currentPresenter.Content = null;
-        MorphContentPanel.SetLockedArrangeSize(_currentPresenter, null);
+        _outgoingScope.IsVisible = false;
+        ClearPresenter(_outgoingPresenter, _outgoingScope);
+        ClearPresenter(_currentPresenter, _currentScope);
         _currentContentInnerSize = default;
 
         if (_popup.IsOpen)
@@ -362,60 +413,105 @@ internal sealed class MorphingToolTipService : IDisposable
         _popup.Opened -= OnPopupOpened;
         _ownerWindow.Deactivated -= OnOwnerWindowDeactivated;
         _ownerWindow.PositionChanged -= OnOwnerWindowPositionChanged;
-        _subscriptions.Dispose();
+        _ownerWindow.PropertyChanged -= OnOwnerWindowPropertyChanged;
+        if (ReferenceEquals(_ownerWindow.GetValue(OwnerServiceProperty), this))
+        {
+            if (_previousOwnerService is not null)
+            {
+                _ownerWindow.SetValue(OwnerServiceProperty, _previousOwnerService);
+            }
+            else
+            {
+                _ownerWindow.ClearValue(OwnerServiceProperty);
+            }
+        }
 
         DismissImmediately();
         _popupHostPanel.Children.Remove(_popup);
+
+        if (_hadLocalServiceEnabled)
+        {
+            ToolTip.SetServiceEnabled(_ownerWindow, _previousServiceEnabled);
+        }
+        else
+        {
+            _ownerWindow.ClearValue(ToolTip.ServiceEnabledProperty);
+        }
     }
 
-    private void OnInputProcess(RawInputEventArgs e)
+    private static void OnTopLevelPointerMoved(TopLevel topLevel, PointerEventArgs e)
     {
-        if (_isDisposed || e is not RawPointerEventArgs pointerArgs)
+        var service = ResolveOwnerService(topLevel);
+        if (service is null || service._isDisposed || service.IsOwnPopupRoot(topLevel))
         {
             return;
         }
 
-        var root = AvaloniaInternals.TryGetTopLevel(pointerArgs.Root);
-        if (root is null)
+        var currentPoint = e.GetCurrentPoint(topLevel);
+        var isMouseButtonPressed = currentPoint.Properties.IsLeftButtonPressed
+            || currentPoint.Properties.IsRightButtonPressed
+            || currentPoint.Properties.IsMiddleButtonPressed;
+        service.ProcessPointerMove(topLevel, currentPoint.Position, isMouseButtonPressed);
+    }
+
+    private static void OnTopLevelPointerPressed(TopLevel topLevel, PointerPressedEventArgs e)
+    {
+        var service = ResolveOwnerService(topLevel);
+        if (service is null || service._isDisposed)
         {
             return;
         }
 
-        if (AvaloniaInternals.GetPopupHost(_popup) is PopupRoot ownPopupRoot && ReferenceEquals(root, ownPopupRoot))
+        service.ProcessPointerPress();
+    }
+
+    private static void OnTopLevelPointerWheelChanged(TopLevel topLevel, PointerWheelEventArgs e)
+    {
+        var service = ResolveOwnerService(topLevel);
+        if (service is null || service._isDisposed)
         {
-            if (pointerArgs.Type is RawPointerEventType.Wheel
-                or RawPointerEventType.LeftButtonDown
-                or RawPointerEventType.RightButtonDown
-                or RawPointerEventType.MiddleButtonDown)
+            return;
+        }
+
+        service.ProcessPointerWheel();
+    }
+
+    private static void OnTopLevelPointerExited(TopLevel topLevel, PointerEventArgs e)
+    {
+        var service = ResolveOwnerService(topLevel);
+        if (service is null || service._isDisposed || service.IsOwnPopupRoot(topLevel))
+        {
+            return;
+        }
+
+        service.ProcessPointerLeave();
+    }
+
+    private bool IsOwnPopupRoot(TopLevel topLevel)
+    {
+        return TopLevel.GetTopLevel(_envelopeRoot) is PopupRoot ownPopupRoot
+            && ReferenceEquals(topLevel, ownPopupRoot);
+    }
+
+    private static MorphingToolTipService? ResolveOwnerService(TopLevel topLevel)
+    {
+        var current = topLevel;
+        for (var i = 0; i < OwnershipWalkLimit; i++)
+        {
+            if (current is Window window)
             {
-                DismissImmediately();
+                return window.GetValue(OwnerServiceProperty);
             }
 
-            return;
+            if (current is not PopupRoot { ParentTopLevel: { } parentTopLevel })
+            {
+                return null;
+            }
+
+            current = parentTopLevel;
         }
 
-        if (!AvaloniaInternals.IsOwnedByTopLevel(root, _ownerWindow))
-        {
-            return;
-        }
-
-        switch (pointerArgs.Type)
-        {
-            case RawPointerEventType.Move:
-                ProcessPointerMove(root, pointerArgs.Position, pointerArgs.InputModifiers);
-                break;
-            case RawPointerEventType.LeaveWindow:
-                ProcessPointerLeave(root, pointerArgs.Position);
-                break;
-            case RawPointerEventType.Wheel:
-                ProcessPointerWheel();
-                break;
-            case RawPointerEventType.LeftButtonDown:
-            case RawPointerEventType.RightButtonDown:
-            case RawPointerEventType.MiddleButtonDown:
-                ProcessPointerPress(root, pointerArgs.Position);
-                break;
-        }
+        return null;
     }
 
     private void HandleNoTarget()
@@ -439,9 +535,18 @@ internal sealed class MorphingToolTipService : IDisposable
 
     private void HandleResolvedTarget(TopLevel root, Control target, object content, Point pointerPos)
     {
-        if (ReferenceEquals(target, _activeTarget) && Equals(content, _currentContent))
+        if (ReferenceEquals(target, _activeTarget)
+            && Equals(content, _currentContent)
+            && ReferenceEquals(ResolveContentTemplate(target), _currentContentTemplate))
         {
             CancelDeadline();
+            if (_state is MorphingToolTipState.Opening or MorphingToolTipState.Open
+                && HasAnchorRectChanged(GetAnchorRectInRoot(target, root)))
+            {
+                PerformWarmSwitch(root, target, content, pointerPos);
+                return;
+            }
+
             if (_state == MorphingToolTipState.WarmGrace)
             {
                 _state = MorphingToolTipState.Open;
@@ -504,15 +609,18 @@ internal sealed class MorphingToolTipService : IDisposable
         _pendingRoot = null;
         _pendingContent = null;
 
+        var contentTemplate = ResolveContentTemplate(target);
         AttachTrackedTarget(target);
         _activeTarget = target;
         _currentContent = content;
+        _currentContentTemplate = contentTemplate;
+        _currentDataContext = target.DataContext;
         _currentAnchorRoot = root;
         _lastPointerPos = pointerPos;
 
-        _outgoingPresenter.IsVisible = false;
-        _outgoingPresenter.Content = null;
-        MorphContentPanel.SetLockedArrangeSize(_outgoingPresenter, null);
+        _outgoingScope.IsVisible = false;
+        ClearPresenter(_outgoingPresenter, _outgoingScope);
+        _currentScope.Opacity = 1.0;
         _shadowHost.Opacity = 0.0;
 
         _popup.PlacementTarget = root;
@@ -522,22 +630,20 @@ internal sealed class MorphingToolTipService : IDisposable
         }
 
         var maxWidth = ResolveMaxWidth(target);
-        var (cardSize, innerSize) = MeasureCardSize(content, maxWidth);
-        var placement = ComputePlacement(root, target, pointerPos, cardSize);
+        var maxHeight = ResolveMaxHeight(target);
+        var padding = ResolvePadding(target);
+        var (cardSize, innerSize) = MeasureCardSize(content, contentTemplate, _currentDataContext, maxWidth, maxHeight, padding);
+        var anchorRect = GetAnchorRectInRoot(target, root);
+        var placement = ComputePlacement(root, target, anchorRect, pointerPos, cardSize);
 
+        _currentPadding = padding;
+        _activeAnchorRect = anchorRect;
         _currentEdge = placement.Edge;
-        _currentVisualTopLeft = placement.VisualTopLeft;
-        _currentCardSize = cardSize;
         _currentContentInnerSize = innerSize;
 
-        ResizeEnvelopeOnce(cardSize);
-        _shadowHost.Width = cardSize.Width;
-        _shadowHost.Height = cardSize.Height;
-        MorphContentPanel.SetLockedArrangeSize(_currentPresenter, null);
-        ApplyPopupVisualTopLeft(placement.VisualTopLeft);
+        SnapGeometry(placement.VisualTopLeft, cardSize);
 
         StartFadeToOpen(isColdOpen: true);
-        _isAnimatingGeometry = false;
         _isAnimatingCrossFade = false;
         _state = MorphingToolTipState.Opening;
         _hasActiveAnimation = true;
@@ -547,85 +653,89 @@ internal sealed class MorphingToolTipService : IDisposable
     private void PerformWarmSwitch(TopLevel root, Control target, object content, Point pointerPos)
     {
         var oldContent = _currentContent;
+        var oldContentTemplate = _currentContentTemplate;
+        var oldDataContext = _currentDataContext;
+        var oldPadding = _currentPadding;
         var oldVisualTopLeft = _currentVisualTopLeft;
         var oldCardSize = _currentCardSize;
         var oldContentInnerSize = _currentContentInnerSize;
-        var contentChanged = !Equals(oldContent, content);
+        var contentTemplate = ResolveContentTemplate(target);
+        var hasContentChanged = !Equals(oldContent, content) || !ReferenceEquals(oldContentTemplate, contentTemplate);
 
         AttachTrackedTarget(target);
         _activeTarget = target;
         _currentContent = content;
+        _currentContentTemplate = contentTemplate;
+        _currentDataContext = target.DataContext;
         _lastPointerPos = pointerPos;
 
         var maxWidth = ResolveMaxWidth(target);
-        var (targetCardSize, targetInnerSize) = MeasureCardSize(content, maxWidth);
+        var maxHeight = ResolveMaxHeight(target);
+        var targetPadding = ResolvePadding(target);
+        var (targetCardSize, targetInnerSize) = MeasureCardSize(content, contentTemplate, _currentDataContext, maxWidth, maxHeight, targetPadding);
+        _currentPadding = targetPadding;
         _currentContentInnerSize = targetInnerSize;
-        var placement = ComputePlacement(root, target, pointerPos, targetCardSize);
+
+        var anchorRect = GetAnchorRectInRoot(target, root);
+        _activeAnchorRect = anchorRect;
+        var placement = ComputePlacement(root, target, anchorRect, pointerPos, targetCardSize);
         _currentEdge = placement.Edge;
 
         var now = _monotonicClock();
-        var shouldGlide = MorphingToolTipGeometry.ShouldGlide(oldVisualTopLeft, placement.VisualTopLeft);
+        var oldCenter = new Rect(oldVisualTopLeft, oldCardSize).Center;
+        var targetCenter = new Rect(placement.VisualTopLeft, targetCardSize).Center;
+        var shouldGlide = MorphingToolTipGeometry.ShouldGlide(oldCenter, targetCenter);
         if (shouldGlide)
         {
-            // Grow envelope once up front if target expands in either axis so neither old nor new card clips.
-            var targetEnvelope = ToEnvelopeSize(targetCardSize);
-            var neededEnvelopeW = Math.Max(_envelopeSize.Width, targetEnvelope.Width);
-            var neededEnvelopeH = Math.Max(_envelopeSize.Height, targetEnvelope.Height);
-            if (neededEnvelopeW > _envelopeSize.Width + SizeEpsilon || neededEnvelopeH > _envelopeSize.Height + SizeEpsilon)
-            {
-                SetEnvelopeSize(new Size(neededEnvelopeW, neededEnvelopeH));
-            }
-
             // Cross-fade non-Visual outgoing content only; never re-parent an active Visual.
-            if (contentChanged && oldContent is not null && oldContent is not Visual)
+            if (hasContentChanged && oldContent is not null && oldContent is not Visual)
             {
-                MorphContentPanel.SetLockedArrangeSize(_outgoingPresenter, oldContentInnerSize);
+                _outgoingScope.DataContext = oldDataContext;
+                _outgoingPresenter.Padding = oldPadding;
+                MorphContentPanel.SetLockedArrangeSize(_outgoingScope, oldContentInnerSize);
+                _outgoingPresenter.ContentTemplate = oldContentTemplate;
                 _outgoingPresenter.Content = oldContent;
                 FlushStylingAndTemplates(_outgoingPresenter);
-                _outgoingPresenter.Opacity = 1.0;
-                _outgoingPresenter.IsVisible = true;
-                _currentPresenter.Opacity = 0.0;
+                _outgoingScope.Opacity = 1.0;
+                _outgoingScope.IsVisible = true;
+                _currentScope.Opacity = 0.0;
+                _isAnimatingCrossFade = true;
+                _crossFadeStart = now;
+            }
+            else if (hasContentChanged && oldContent is Visual)
+            {
+                // Still fade the incoming presenter so Visual-backed tooltips do not pop abruptly.
+                _outgoingScope.IsVisible = false;
+                ClearPresenter(_outgoingPresenter, _outgoingScope);
+                _currentScope.Opacity = 0.0;
                 _isAnimatingCrossFade = true;
                 _crossFadeStart = now;
             }
             else
             {
-                _outgoingPresenter.IsVisible = false;
-                _outgoingPresenter.Content = null;
-                MorphContentPanel.SetLockedArrangeSize(_outgoingPresenter, null);
-                _currentPresenter.Opacity = 1.0;
+                _outgoingScope.IsVisible = false;
+                ClearPresenter(_outgoingPresenter, _outgoingScope);
+                _currentScope.Opacity = 1.0;
                 _isAnimatingCrossFade = false;
             }
 
-            _fromVisualTopLeft = oldVisualTopLeft;
-            _toVisualTopLeft = placement.VisualTopLeft;
-            _fromCardSize = oldCardSize;
-            _toCardSize = targetCardSize;
-            _geometryAnimStart = now;
-            _geometryAnimDurationMs = MorphingToolTipGeometry.ComputeGlideDurationMs(oldVisualTopLeft, placement.VisualTopLeft);
-            _isAnimatingGeometry = true;
-
-            // Lock incoming presenter to its exact natural layout size so it never reflows during morph.
-            MorphContentPanel.SetLockedArrangeSize(_currentPresenter, targetInnerSize);
+            StartGeometryAnimation(
+                placement.VisualTopLeft,
+                targetCardSize,
+                targetInnerSize,
+                MorphingToolTipGeometry.ComputeGlideDurationMs(oldCenter, targetCenter));
             StartFadeToOpen(isColdOpen: false);
             _state = MorphingToolTipState.Open;
         }
         else
         {
             // Far jump: snap position & size cleanly and resize envelope once, playing a crisp pop-in.
-            _outgoingPresenter.IsVisible = false;
-            _outgoingPresenter.Content = null;
-            MorphContentPanel.SetLockedArrangeSize(_outgoingPresenter, null);
+            _outgoingScope.IsVisible = false;
+            ClearPresenter(_outgoingPresenter, _outgoingScope);
+            _currentScope.Opacity = 1.0;
             _isAnimatingCrossFade = false;
-            _isAnimatingGeometry = false;
 
-            _currentVisualTopLeft = placement.VisualTopLeft;
-            _currentCardSize = targetCardSize;
-            _shadowHost.Width = targetCardSize.Width;
-            _shadowHost.Height = targetCardSize.Height;
-            MorphContentPanel.SetLockedArrangeSize(_currentPresenter, null);
-            ApplyPopupVisualTopLeft(placement.VisualTopLeft);
-            ResizeEnvelopeOnce(targetCardSize);
+            SnapGeometry(placement.VisualTopLeft, targetCardSize);
 
             _shadowHost.Opacity = 0.0;
             StartFadeToOpen(isColdOpen: true);
@@ -651,6 +761,7 @@ internal sealed class MorphingToolTipService : IDisposable
     private void BeginClosing()
     {
         CancelDeadline();
+        _shadowHost.RenderTransformOrigin = GetTransformOrigin(_currentEdge);
         var now = _monotonicClock();
         _fadeAnimStart = now;
         _fadeAnimDurationMs = CloseAnimationDurationMs;
@@ -662,11 +773,10 @@ internal sealed class MorphingToolTipService : IDisposable
         _toMicroOffset = default;
         _isAnimatingFade = true;
         _isAnimatingCrossFade = false;
-        _outgoingPresenter.Opacity = 0.0;
-        _outgoingPresenter.IsVisible = false;
-        _outgoingPresenter.Content = null;
-        MorphContentPanel.SetLockedArrangeSize(_outgoingPresenter, null);
-        _currentPresenter.Opacity = 1.0;
+        _outgoingScope.Opacity = 0.0;
+        _outgoingScope.IsVisible = false;
+        ClearPresenter(_outgoingPresenter, _outgoingScope);
+        _currentScope.Opacity = 1.0;
         _state = MorphingToolTipState.Closing;
         _hasActiveAnimation = true;
         ScheduleAnimationFrame();
@@ -674,6 +784,11 @@ internal sealed class MorphingToolTipService : IDisposable
 
     private void StartFadeToOpen(bool isColdOpen)
     {
+        if (isColdOpen)
+        {
+            _shadowHost.RenderTransformOrigin = GetTransformOrigin(_currentEdge);
+        }
+
         var now = _monotonicClock();
         _fadeAnimStart = now;
         _fadeAnimDurationMs = OpenAnimationDurationMs;
@@ -733,7 +848,7 @@ internal sealed class MorphingToolTipService : IDisposable
 
     private void OnAnimationFrame()
     {
-        _rafPending = false;
+        _isRafPending = false;
         if (_isDisposed)
         {
             return;
@@ -774,14 +889,7 @@ internal sealed class MorphingToolTipService : IDisposable
 
             if (rawT >= 1.0)
             {
-                _isAnimatingGeometry = false;
-                _currentVisualTopLeft = _toVisualTopLeft;
-                _currentCardSize = _toCardSize;
-                _shadowHost.Width = _toCardSize.Width;
-                _shadowHost.Height = _toCardSize.Height;
-                MorphContentPanel.SetLockedArrangeSize(_currentPresenter, null);
-                ApplyPopupVisualTopLeft(_toVisualTopLeft);
-                ResizeEnvelopeOnce(_toCardSize);
+                SnapGeometry(_toVisualTopLeft, _toCardSize);
             }
         }
 
@@ -822,17 +930,20 @@ internal sealed class MorphingToolTipService : IDisposable
         {
             var rawT = (now - _crossFadeStart).TotalMilliseconds / CrossFadeDurationMs;
             var t = MorphingToolTipGeometry.EaseOutCubic(rawT);
-            _outgoingPresenter.Opacity = 1.0 - t;
-            _currentPresenter.Opacity = t;
+            if (_outgoingScope.IsVisible)
+            {
+                _outgoingScope.Opacity = 1.0 - t;
+            }
+
+            _currentScope.Opacity = t;
 
             if (rawT >= 1.0)
             {
                 _isAnimatingCrossFade = false;
-                _outgoingPresenter.Opacity = 0.0;
-                _outgoingPresenter.IsVisible = false;
-                _outgoingPresenter.Content = null;
-                MorphContentPanel.SetLockedArrangeSize(_outgoingPresenter, null);
-                _currentPresenter.Opacity = 1.0;
+                _outgoingScope.Opacity = 0.0;
+                _outgoingScope.IsVisible = false;
+                ClearPresenter(_outgoingPresenter, _outgoingScope);
+                _currentScope.Opacity = 1.0;
             }
         }
 
@@ -841,12 +952,12 @@ internal sealed class MorphingToolTipService : IDisposable
 
     private void ScheduleAnimationFrame()
     {
-        if (_rafPending || !_hasActiveAnimation || _isDisposed)
+        if (_isRafPending || !_hasActiveAnimation || _isDisposed)
         {
             return;
         }
 
-        _rafPending = true;
+        _isRafPending = true;
         (_currentAnchorRoot ?? _ownerWindow).RequestAnimationFrame(_ => OnAnimationFrame());
     }
 
@@ -877,8 +988,49 @@ internal sealed class MorphingToolTipService : IDisposable
         _cardScale.ScaleY = 1.0;
         _cardMicroOffset.X = 0.0;
         _cardMicroOffset.Y = 0.0;
-        _currentPresenter.Opacity = 1.0;
-        _outgoingPresenter.Opacity = 0.0;
+        _currentScope.Opacity = 1.0;
+        _outgoingScope.Opacity = 0.0;
+    }
+
+    private void StartGeometryAnimation(
+        Point targetVisualTopLeft,
+        Size targetCardSize,
+        Size targetInnerSize,
+        double durationMs)
+    {
+        // Grow envelope once up front if target expands in either axis so neither old nor new card clips.
+        var targetEnvelope = ToEnvelopeSize(targetCardSize);
+        var neededEnvelopeW = Math.Max(_envelopeSize.Width, targetEnvelope.Width);
+        var neededEnvelopeH = Math.Max(_envelopeSize.Height, targetEnvelope.Height);
+        if (neededEnvelopeW > _envelopeSize.Width + SizeEpsilon || neededEnvelopeH > _envelopeSize.Height + SizeEpsilon)
+        {
+            SetEnvelopeSize(new Size(neededEnvelopeW, neededEnvelopeH));
+        }
+
+        _fromVisualTopLeft = _currentVisualTopLeft;
+        _toVisualTopLeft = targetVisualTopLeft;
+        _fromCardSize = _currentCardSize;
+        _toCardSize = targetCardSize;
+        _geometryAnimStart = _monotonicClock();
+        _geometryAnimDurationMs = durationMs;
+        _isAnimatingGeometry = true;
+
+        // Lock incoming scope arrange size so it never reflows per frame while morphing.
+        MorphContentPanel.SetLockedArrangeSize(_currentScope, targetInnerSize);
+        _hasActiveAnimation = true;
+        ScheduleAnimationFrame();
+    }
+
+    private void SnapGeometry(Point targetVisualTopLeft, Size targetCardSize)
+    {
+        _isAnimatingGeometry = false;
+        _currentVisualTopLeft = _toVisualTopLeft = targetVisualTopLeft;
+        _currentCardSize = _toCardSize = targetCardSize;
+        _shadowHost.Width = targetCardSize.Width;
+        _shadowHost.Height = targetCardSize.Height;
+        MorphContentPanel.SetLockedArrangeSize(_currentScope, null);
+        ApplyPopupVisualTopLeft(targetVisualTopLeft);
+        ResizeEnvelopeOnce(targetCardSize);
     }
 
     private void ApplyPopupVisualTopLeft(Point visualTopLeft)
@@ -912,7 +1064,55 @@ internal sealed class MorphingToolTipService : IDisposable
             cardSize.Height + ShadowMargin.Top + ShadowMargin.Bottom);
     }
 
-    private (Size CardSize, Size InnerSize) MeasureCardSize(object content, double maxWidth)
+    private (Size CardSize, Size InnerSize) MeasureCardSize(
+        object content,
+        IDataTemplate? contentTemplate,
+        object? dataContext,
+        double maxWidth,
+        double maxHeight,
+        Thickness padding)
+    {
+        var (scaling, borderH, borderV) = GetChromeLayoutMetrics();
+        var clampedMaxWidth = Math.Max(MinCardWidth, maxWidth);
+        var clampedMaxHeight = Math.Max(MinCardHeight, maxHeight);
+        var maxInnerW = Math.Max(16.0, clampedMaxWidth - borderH);
+        var maxInnerH = Math.Max(16.0, clampedMaxHeight - borderV);
+
+        _currentMaxWidth = clampedMaxWidth;
+        _currentMaxHeight = clampedMaxHeight;
+        _contentLayer.UnconstrainedMaxSize = new Size(maxInnerW, maxInnerH);
+
+        _isMeasuringCard = true;
+        try
+        {
+            _currentScope.DataContext = dataContext;
+            _currentPresenter.Padding = padding;
+            MorphContentPanel.SetLockedArrangeSize(_currentScope, null);
+            _currentPresenter.ContentTemplate = contentTemplate;
+            _currentPresenter.Content = content;
+            FlushStylingAndTemplates(_currentPresenter);
+            _currentScope.InvalidateMeasure();
+            _currentScope.Measure(new Size(maxInnerW, maxInnerH));
+        }
+        finally
+        {
+            _isMeasuringCard = false;
+        }
+
+        return ComputeCardSizes(_currentScope.DesiredSize, clampedMaxWidth, clampedMaxHeight, borderH, borderV, scaling);
+    }
+
+    private static void ClearPresenter(ContentPresenter presenter, Decorator scope)
+    {
+        scope.DataContext = null;
+        presenter.Content = null;
+        presenter.ContentTemplate = null;
+        // Hidden scopes are skipped by layout, so explicitly materialize removal to detach template views immediately.
+        presenter.UpdateChild();
+        MorphContentPanel.SetLockedArrangeSize(scope, null);
+    }
+
+    private (double Scaling, double BorderH, double BorderV) GetChromeLayoutMetrics()
     {
         var scaling = (_currentAnchorRoot ?? _ownerWindow).RenderScaling;
         if (!double.IsFinite(scaling) || scaling <= 0.0)
@@ -922,26 +1122,118 @@ internal sealed class MorphingToolTipService : IDisposable
 
         _chromeBorder.ApplyStyling();
         var roundedBorder = LayoutHelper.RoundLayoutThickness(_chromeBorder.BorderThickness, scaling);
-        var borderH = roundedBorder.Left + roundedBorder.Right;
-        var borderV = roundedBorder.Top + roundedBorder.Bottom;
+        return (scaling, roundedBorder.Left + roundedBorder.Right, roundedBorder.Top + roundedBorder.Bottom);
+    }
 
-        MorphContentPanel.SetLockedArrangeSize(_currentPresenter, null);
-        _currentPresenter.Content = content;
-        FlushStylingAndTemplates(_currentPresenter);
-        _currentPresenter.InvalidateMeasure();
-
-        var maxInnerW = Math.Max(16.0, maxWidth - borderH);
-        var maxInnerH = Math.Max(16.0, MaxCardHeight - borderV);
-        _currentPresenter.Measure(new Size(maxInnerW, maxInnerH));
-
-        var roundedDesired = LayoutHelper.RoundLayoutSizeUp(_currentPresenter.DesiredSize, scaling);
+    private static (Size CardSize, Size InnerSize) ComputeCardSizes(
+        Size desiredSize,
+        double clampedMaxWidth,
+        double clampedMaxHeight,
+        double borderH,
+        double borderV,
+        double scaling)
+    {
+        var maxInnerW = Math.Max(16.0, clampedMaxWidth - borderH);
+        var maxInnerH = Math.Max(16.0, clampedMaxHeight - borderV);
+        var roundedDesired = LayoutHelper.RoundLayoutSizeUp(desiredSize, scaling);
         // Add a 1 DIP horizontal cushion so sub-pixel TextLayout float drift cannot trigger a stray last-char wrap.
         var innerWidth = Math.Min(maxInnerW, roundedDesired.Width + 1.0);
         var innerHeight = Math.Min(maxInnerH, roundedDesired.Height);
-        var cardWidth = Math.Clamp(LayoutHelper.RoundLayoutValueUp(innerWidth + borderH, scaling), MinCardWidth, maxWidth);
-        var cardHeight = Math.Clamp(LayoutHelper.RoundLayoutValueUp(innerHeight + borderV, scaling), MinCardHeight, MaxCardHeight);
+        var cardWidth = Math.Clamp(LayoutHelper.RoundLayoutValueUp(innerWidth + borderH, scaling), MinCardWidth, clampedMaxWidth);
+        var cardHeight = Math.Clamp(LayoutHelper.RoundLayoutValueUp(innerHeight + borderV, scaling), MinCardHeight, clampedMaxHeight);
         var finalInner = new Size(Math.Max(0.0, cardWidth - borderH), Math.Max(0.0, cardHeight - borderV));
         return (new Size(cardWidth, cardHeight), finalInner);
+    }
+
+    private void OnContentChildMeasured(Control child, Size desiredSize)
+    {
+        if (_isMeasuringCard
+            || _isDisposed
+            || !ReferenceEquals(child, _currentScope)
+            || !_popup.IsOpen
+            || _state is not (MorphingToolTipState.Opening or MorphingToolTipState.Open)
+            || _activeTarget is null)
+        {
+            return;
+        }
+
+        var (scaling, borderH, borderV) = GetChromeLayoutMetrics();
+        var (candidateSize, _) = ComputeCardSizes(desiredSize, _currentMaxWidth, _currentMaxHeight, borderH, borderV, scaling);
+        var intendedSize = _isAnimatingGeometry ? _toCardSize : _currentCardSize;
+        if (Math.Abs(candidateSize.Width - intendedSize.Width) > 1.0
+            || Math.Abs(candidateSize.Height - intendedSize.Height) > 1.0)
+        {
+            ScheduleDynamicContentResize();
+        }
+    }
+
+    private void ScheduleDynamicContentResize()
+    {
+        if (_isDynamicResizePending || _isDisposed)
+        {
+            return;
+        }
+
+        _isDynamicResizePending = true;
+        Dispatcher.UIThread.Post(ApplyDynamicContentResize, DispatcherPriority.Normal);
+    }
+
+    private void ApplyDynamicContentResize()
+    {
+        _isDynamicResizePending = false;
+        if (_isDisposed
+            || !_popup.IsOpen
+            || _state is not (MorphingToolTipState.Opening or MorphingToolTipState.Open)
+            || _activeTarget is not { } target
+            || _currentAnchorRoot is not { } root)
+        {
+            return;
+        }
+
+        var (scaling, borderH, borderV) = GetChromeLayoutMetrics();
+        var maxInnerW = Math.Max(16.0, _currentMaxWidth - borderH);
+        var maxInnerH = Math.Max(16.0, _currentMaxHeight - borderV);
+        _contentLayer.UnconstrainedMaxSize = new Size(maxInnerW, maxInnerH);
+
+        _isMeasuringCard = true;
+        try
+        {
+            _currentScope.InvalidateMeasure();
+            _currentScope.Measure(new Size(maxInnerW, maxInnerH));
+        }
+        finally
+        {
+            _isMeasuringCard = false;
+        }
+
+        var (cardSize, innerSize) = ComputeCardSizes(_currentScope.DesiredSize, _currentMaxWidth, _currentMaxHeight, borderH, borderV, scaling);
+        var intendedSize = _isAnimatingGeometry ? _toCardSize : _currentCardSize;
+        if (Math.Abs(cardSize.Width - intendedSize.Width) <= SizeEpsilon
+            && Math.Abs(cardSize.Height - intendedSize.Height) <= SizeEpsilon)
+        {
+            return;
+        }
+
+        var anchorRect = GetAnchorRectInRoot(target, root);
+        _activeAnchorRect = anchorRect;
+        var placement = ComputePlacement(root, target, anchorRect, _lastPointerPos, cardSize);
+        _currentEdge = placement.Edge;
+        _currentContentInnerSize = innerSize;
+
+        var currentCenter = new Rect(_currentVisualTopLeft, _currentCardSize).Center;
+        var targetCenter = new Rect(placement.VisualTopLeft, cardSize).Center;
+        if (MorphingToolTipGeometry.ShouldGlide(currentCenter, targetCenter))
+        {
+            StartGeometryAnimation(
+                placement.VisualTopLeft,
+                cardSize,
+                innerSize,
+                MorphingToolTipGeometry.ComputeGlideDurationMs(currentCenter, targetCenter));
+        }
+        else
+        {
+            SnapGeometry(placement.VisualTopLeft, cardSize);
+        }
     }
 
     private static void FlushStylingAndTemplates(Visual root)
@@ -981,9 +1273,13 @@ internal sealed class MorphingToolTipService : IDisposable
         }
     }
 
-    private MorphingToolTipPlacementResult ComputePlacement(TopLevel root, Control target, Point pointerPos, Size cardSize)
+    private MorphingToolTipPlacementResult ComputePlacement(
+        TopLevel root,
+        Control target,
+        Rect anchorRect,
+        Point pointerPos,
+        Size cardSize)
     {
-        var anchorRect = GetAnchorRectInRoot(target, root);
         var workArea = GetWorkAreaInRoot(root, pointerPos);
         var explicitPlacement = target.IsSet(ToolTip.PlacementProperty)
             ? ToolTip.GetPlacement(target)
@@ -1005,6 +1301,14 @@ internal sealed class MorphingToolTipService : IDisposable
             workArea);
     }
 
+    private bool HasAnchorRectChanged(Rect currentRect)
+    {
+        return Math.Abs(currentRect.X - _activeAnchorRect.X) > AnchorChangeEpsilon
+            || Math.Abs(currentRect.Y - _activeAnchorRect.Y) > AnchorChangeEpsilon
+            || Math.Abs(currentRect.Width - _activeAnchorRect.Width) > AnchorChangeEpsilon
+            || Math.Abs(currentRect.Height - _activeAnchorRect.Height) > AnchorChangeEpsilon;
+    }
+
     private static Rect GetAnchorRectInRoot(Control target, TopLevel root)
     {
         var topLeft = target.TranslatePoint(default, root);
@@ -1018,10 +1322,10 @@ internal sealed class MorphingToolTipService : IDisposable
 
     private Rect GetWorkAreaInRoot(TopLevel anchorRoot, Point samplePointInRoot)
     {
-        if (AvaloniaInternals.TryPointToScreen(anchorRoot, samplePointInRoot, out var screenPoint)
+        if (TryPointToScreen(anchorRoot, samplePointInRoot, out var screenPoint)
             && _ownerWindow.Screens.ScreenFromPoint(screenPoint) is { WorkingArea: { Width: > 0, Height: > 0 } workingArea }
-            && AvaloniaInternals.TryPointToClient(anchorRoot, workingArea.TopLeft, out var clientTopLeft)
-            && AvaloniaInternals.TryPointToClient(anchorRoot, workingArea.BottomRight, out var clientBottomRight))
+            && TryPointToClient(anchorRoot, workingArea.TopLeft, out var clientTopLeft)
+            && TryPointToClient(anchorRoot, workingArea.BottomRight, out var clientBottomRight))
         {
             return new Rect(clientTopLeft, clientBottomRight);
         }
@@ -1072,6 +1376,30 @@ internal sealed class MorphingToolTipService : IDisposable
         return null;
     }
 
+    private static bool TryPointToScreen(Visual visual, Point clientPoint, out PixelPoint screenPoint)
+    {
+        if (!visual.IsAttachedToVisualTree())
+        {
+            screenPoint = default;
+            return false;
+        }
+
+        screenPoint = visual.PointToScreen(clientPoint);
+        return true;
+    }
+
+    private static bool TryPointToClient(Visual visual, PixelPoint screenPoint, out Point clientPoint)
+    {
+        if (!visual.IsAttachedToVisualTree())
+        {
+            clientPoint = default;
+            return false;
+        }
+
+        clientPoint = visual.PointToClient(screenPoint);
+        return true;
+    }
+
     private static object? UnwrapTip(object? rawTip)
     {
         var value = rawTip is ToolTip toolTip ? toolTip.Content : rawTip;
@@ -1094,6 +1422,25 @@ internal sealed class MorphingToolTipService : IDisposable
         return DefaultMaxWidth;
     }
 
+    private static double ResolveMaxHeight(Control target)
+    {
+        var maxHeight = ToolTipAssist.GetMaxHeight(target);
+        if (double.IsFinite(maxHeight) && maxHeight > 0.0)
+        {
+            return Math.Max(MinCardHeight, maxHeight);
+        }
+
+        return DefaultMaxCardHeight;
+    }
+
+    private static IDataTemplate? ResolveContentTemplate(Control target)
+    {
+        return ToolTipAssist.GetContentTemplate(target)
+            ?? (ToolTip.GetTip(target) is ToolTip toolTip ? toolTip.ContentTemplate : null);
+    }
+
+    private static Thickness ResolvePadding(Control target) => ToolTipAssist.GetPadding(target) ?? ContentPadding;
+
     private static double GetGraceDelayMs(Control? target)
     {
         if (target is null)
@@ -1104,6 +1451,18 @@ internal sealed class MorphingToolTipService : IDisposable
         return target.IsSet(ToolTip.BetweenShowDelayProperty)
             ? Math.Max(0, ToolTip.GetBetweenShowDelay(target))
             : DefaultWarmGraceMs;
+    }
+
+    private static RelativePoint GetTransformOrigin(MorphingToolTipEdge edge)
+    {
+        return edge switch
+        {
+            MorphingToolTipEdge.Top => new RelativePoint(0.5, 1.0, RelativeUnit.Relative),
+            MorphingToolTipEdge.Bottom => new RelativePoint(0.5, 0.0, RelativeUnit.Relative),
+            MorphingToolTipEdge.Left => new RelativePoint(1.0, 0.5, RelativeUnit.Relative),
+            MorphingToolTipEdge.Right => new RelativePoint(0.0, 0.5, RelativeUnit.Relative),
+            _ => RelativePoint.Center,
+        };
     }
 
     private static Point GetMicroSlideOffset(MorphingToolTipEdge edge)
@@ -1156,12 +1515,38 @@ internal sealed class MorphingToolTipService : IDisposable
             return;
         }
 
-        if (e.Property != ToolTip.TipProperty)
+        if (e.Property == ToolTip.TipProperty
+            || e.Property == ToolTipAssist.ContentTemplateProperty
+            || e.Property == StyledElement.DataContextProperty
+            || e.Property == ToolTipAssist.PaddingProperty
+            || e.Property == ToolTipAssist.MaxWidthProperty
+            || e.Property == ToolTipAssist.MaxHeightProperty)
+        {
+            ScheduleTrackedTargetRefresh();
+        }
+    }
+
+    private void ScheduleTrackedTargetRefresh()
+    {
+        if (_isTrackedTargetRefreshPending || _isDisposed)
         {
             return;
         }
 
-        var updated = UnwrapTip(e.NewValue);
+        _isTrackedTargetRefreshPending = true;
+        // Coalesce non-atomic Tip/ContentTemplate/DataContext/sizing updates within one frame before rebuilding content.
+        Dispatcher.UIThread.Post(ApplyTrackedTargetRefresh, DispatcherPriority.Normal);
+    }
+
+    private void ApplyTrackedTargetRefresh()
+    {
+        _isTrackedTargetRefreshPending = false;
+        if (_isDisposed || _trackedTarget is not { } target || !target.IsAttachedToVisualTree())
+        {
+            return;
+        }
+
+        var updated = UnwrapTip(ToolTip.GetTip(target));
         if (updated is null)
         {
             if (_state == MorphingToolTipState.PendingOpen)
@@ -1182,12 +1567,27 @@ internal sealed class MorphingToolTipService : IDisposable
             return;
         }
 
-        if (_state is MorphingToolTipState.Opening or MorphingToolTipState.Open
-            && !Equals(updated, _currentContent)
-            && _currentAnchorRoot is { } root)
+        if (_state is not (MorphingToolTipState.Opening or MorphingToolTipState.Open)
+            || !ReferenceEquals(target, _activeTarget)
+            || _currentAnchorRoot is not { } root)
+        {
+            return;
+        }
+
+        var updatedTemplate = ResolveContentTemplate(target);
+        if (!Equals(updated, _currentContent) || !ReferenceEquals(updatedTemplate, _currentContentTemplate))
         {
             PerformWarmSwitch(root, target, updated, _lastPointerPos);
+            return;
         }
+
+        _currentDataContext = target.DataContext;
+        _currentScope.DataContext = target.DataContext;
+        _currentMaxWidth = ResolveMaxWidth(target);
+        _currentMaxHeight = ResolveMaxHeight(target);
+        _currentPadding = ResolvePadding(target);
+        _currentPresenter.Padding = _currentPadding;
+        ApplyDynamicContentResize();
     }
 
     private void OnTrackedTargetDetached(object? sender, VisualTreeAttachmentEventArgs e)
@@ -1213,8 +1613,23 @@ internal sealed class MorphingToolTipService : IDisposable
         DismissImmediately();
     }
 
+    private void OnOwnerWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if ((e.Property == Visual.IsVisibleProperty && e.NewValue is false)
+            || (e.Property == Window.WindowStateProperty && e.NewValue is WindowState.Minimized))
+        {
+            DismissImmediately();
+        }
+    }
+
     private sealed class MorphContentPanel : Panel
     {
+        public Size? UnconstrainedMaxSize { get; set; }
+
+        public Control? LiveChild { get; set; }
+
+        public Action<Control, Size>? ChildMeasured { get; set; }
+
         public static readonly AttachedProperty<Size?> LockedArrangeSizeProperty =
             AvaloniaProperty.RegisterAttached<Control, Size?>("LockedArrangeSize", typeof(MorphContentPanel));
 
@@ -1239,8 +1654,12 @@ internal sealed class MorphingToolTipService : IDisposable
                     continue;
                 }
 
-                var measureSize = GetLockedArrangeSize(child) ?? availableSize;
+                // Measure the live scope unconstrained so async content changes are detected even mid-morph.
+                var measureSize = ReferenceEquals(child, LiveChild)
+                    ? (UnconstrainedMaxSize ?? availableSize)
+                    : (GetLockedArrangeSize(child) ?? UnconstrainedMaxSize ?? availableSize);
                 child.Measure(measureSize);
+                ChildMeasured?.Invoke(child, child.DesiredSize);
                 maxWidth = Math.Max(maxWidth, child.DesiredSize.Width);
                 maxHeight = Math.Max(maxHeight, child.DesiredSize.Height);
             }

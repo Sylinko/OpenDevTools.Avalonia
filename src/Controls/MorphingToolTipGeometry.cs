@@ -23,7 +23,7 @@ internal static class MorphingToolTipGeometry
     public const double CompactControlMaxWidth = 280.0;
     public const double CompactControlMaxHeight = 80.0;
     public const double WideRowMaxHeight = 44.0;
-    public const double MaxGlideDistance = 520.0;
+    public const double MaxGlideDistance = 260.0;
     public const double MinGlideDurationMs = 135.0;
     public const double MaxGlideDurationMs = 175.0;
     public const double PointerOffsetX = 14.0;
@@ -68,18 +68,18 @@ internal static class MorphingToolTipGeometry
             {
                 case PlacementMode.Top:
                     x = anchorRect.Center.X - w / 2.0 + horizontalOffset;
-                    (y, edge) = PlaceAboveWithBottomFlip(anchorRect, h, 0.0, verticalOffset, workArea);
+                    (y, edge) = PlaceAboveWithBottomFlip(anchorRect, h, DefaultGap, verticalOffset, workArea);
                     break;
                 case PlacementMode.Bottom:
                     x = anchorRect.Center.X - w / 2.0 + horizontalOffset;
-                    (y, edge) = PlaceBelowWithTopFlip(anchorRect, h, 0.0, verticalOffset, workArea);
+                    (y, edge) = PlaceBelowWithTopFlip(anchorRect, h, DefaultGap, verticalOffset, workArea);
                     break;
                 case PlacementMode.Left:
-                    (x, edge) = PlaceLeftWithRightFlip(anchorRect, w, horizontalOffset, workArea);
+                    (x, edge) = PlaceLeftWithRightFlip(anchorRect, w, DefaultGap, horizontalOffset, workArea);
                     y = anchorRect.Center.Y - h / 2.0 + verticalOffset;
                     break;
                 case PlacementMode.Right:
-                    (x, edge) = PlaceRightWithLeftFlip(anchorRect, w, horizontalOffset, workArea);
+                    (x, edge) = PlaceRightWithLeftFlip(anchorRect, w, DefaultGap, horizontalOffset, workArea);
                     y = anchorRect.Center.Y - h / 2.0 + verticalOffset;
                     break;
                 case PlacementMode.Center:
@@ -92,34 +92,34 @@ internal static class MorphingToolTipGeometry
                     break;
                 case PlacementMode.TopEdgeAlignedLeft:
                     x = anchorRect.Left + horizontalOffset;
-                    (y, edge) = PlaceAboveWithBottomFlip(anchorRect, h, 0.0, verticalOffset, workArea);
+                    (y, edge) = PlaceAboveWithBottomFlip(anchorRect, h, DefaultGap, verticalOffset, workArea);
                     break;
                 case PlacementMode.TopEdgeAlignedRight:
                     x = anchorRect.Right - w + horizontalOffset;
-                    (y, edge) = PlaceAboveWithBottomFlip(anchorRect, h, 0.0, verticalOffset, workArea);
+                    (y, edge) = PlaceAboveWithBottomFlip(anchorRect, h, DefaultGap, verticalOffset, workArea);
                     break;
                 case PlacementMode.BottomEdgeAlignedLeft:
                     x = anchorRect.Left + horizontalOffset;
-                    (y, edge) = PlaceBelowWithTopFlip(anchorRect, h, 0.0, verticalOffset, workArea);
+                    (y, edge) = PlaceBelowWithTopFlip(anchorRect, h, DefaultGap, verticalOffset, workArea);
                     break;
                 case PlacementMode.BottomEdgeAlignedRight:
                     x = anchorRect.Right - w + horizontalOffset;
-                    (y, edge) = PlaceBelowWithTopFlip(anchorRect, h, 0.0, verticalOffset, workArea);
+                    (y, edge) = PlaceBelowWithTopFlip(anchorRect, h, DefaultGap, verticalOffset, workArea);
                     break;
                 case PlacementMode.LeftEdgeAlignedTop:
-                    (x, edge) = PlaceLeftWithRightFlip(anchorRect, w, horizontalOffset, workArea);
+                    (x, edge) = PlaceLeftWithRightFlip(anchorRect, w, DefaultGap, horizontalOffset, workArea);
                     y = anchorRect.Top + verticalOffset;
                     break;
                 case PlacementMode.LeftEdgeAlignedBottom:
-                    (x, edge) = PlaceLeftWithRightFlip(anchorRect, w, horizontalOffset, workArea);
+                    (x, edge) = PlaceLeftWithRightFlip(anchorRect, w, DefaultGap, horizontalOffset, workArea);
                     y = anchorRect.Bottom - h + verticalOffset;
                     break;
                 case PlacementMode.RightEdgeAlignedTop:
-                    (x, edge) = PlaceRightWithLeftFlip(anchorRect, w, horizontalOffset, workArea);
+                    (x, edge) = PlaceRightWithLeftFlip(anchorRect, w, DefaultGap, horizontalOffset, workArea);
                     y = anchorRect.Top + verticalOffset;
                     break;
                 case PlacementMode.RightEdgeAlignedBottom:
-                    (x, edge) = PlaceRightWithLeftFlip(anchorRect, w, horizontalOffset, workArea);
+                    (x, edge) = PlaceRightWithLeftFlip(anchorRect, w, DefaultGap, horizontalOffset, workArea);
                     y = anchorRect.Bottom - h + verticalOffset;
                     break;
                 default:
@@ -135,14 +135,11 @@ internal static class MorphingToolTipGeometry
         return new MorphingToolTipPlacementResult(new Point(clampedX, clampedY), edge);
     }
 
-    public static bool ShouldGlide(Point from, Point to)
-    {
-        return Distance(from, to) <= MaxGlideDistance;
-    }
+    public static bool ShouldGlide(Point fromCenter, Point toCenter) => Distance(fromCenter, toCenter) <= MaxGlideDistance;
 
-    public static double ComputeGlideDurationMs(Point from, Point to)
+    public static double ComputeGlideDurationMs(Point fromCenter, Point toCenter)
     {
-        var t = Math.Clamp(Distance(from, to) / MaxGlideDistance, 0.0, 1.0);
+        var t = Math.Clamp(Distance(fromCenter, toCenter) / MaxGlideDistance, 0.0, 1.0);
         return MinGlideDurationMs + (MaxGlideDurationMs - MinGlideDurationMs) * t;
     }
 
@@ -196,13 +193,14 @@ internal static class MorphingToolTipGeometry
     private static (double X, MorphingToolTipEdge Edge) PlaceLeftWithRightFlip(
         Rect anchorRect,
         double cardWidth,
+        double gap,
         double horizontalOffset,
         Rect workArea)
     {
-        var leftX = anchorRect.Left - cardWidth + horizontalOffset;
+        var leftX = anchorRect.Left - gap - cardWidth + horizontalOffset;
         if (leftX < workArea.Left + WorkAreaPadding)
         {
-            var rightX = anchorRect.Right - horizontalOffset;
+            var rightX = anchorRect.Right + gap - horizontalOffset;
             if (rightX + cardWidth <= workArea.Right - WorkAreaPadding)
             {
                 return (rightX, MorphingToolTipEdge.Right);
@@ -215,13 +213,14 @@ internal static class MorphingToolTipGeometry
     private static (double X, MorphingToolTipEdge Edge) PlaceRightWithLeftFlip(
         Rect anchorRect,
         double cardWidth,
+        double gap,
         double horizontalOffset,
         Rect workArea)
     {
-        var rightX = anchorRect.Right + horizontalOffset;
+        var rightX = anchorRect.Right + gap + horizontalOffset;
         if (rightX + cardWidth > workArea.Right - WorkAreaPadding)
         {
-            var leftX = anchorRect.Left - cardWidth - horizontalOffset;
+            var leftX = anchorRect.Left - gap - cardWidth - horizontalOffset;
             if (leftX >= workArea.Left + WorkAreaPadding)
             {
                 return (leftX, MorphingToolTipEdge.Left);

@@ -351,7 +351,7 @@
                   <Border
                     Classes="dev-hop-row"
                     Classes.alt-row="{Binding IsAlternateRow}"
-                    ToolTip.HorizontalOffset="-6" ToolTip.Placement="Left"
+                    ToolTip.Placement="Left"
                     ToolTip.Tip="{Binding RowToolTip}">
                     <Grid
                       ColumnDefinitions="*,Auto" ColumnSpacing="6">

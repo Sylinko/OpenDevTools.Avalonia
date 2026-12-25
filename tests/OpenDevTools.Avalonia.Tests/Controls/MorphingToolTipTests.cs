@@ -1,8 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Headless;
-using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -21,6 +22,18 @@ public class MorphingToolTipTests
         public void Advance(double milliseconds)
         {
             Now += TimeSpan.FromMilliseconds(milliseconds);
+        }
+    }
+
+    private sealed class TipViewModel : AvaloniaObject
+    {
+        public static readonly StyledProperty<string> LabelProperty =
+            AvaloniaProperty.Register<TipViewModel, string>(nameof(Label), string.Empty);
+
+        public string Label
+        {
+            get => GetValue(LabelProperty);
+            set => SetValue(LabelProperty, value);
         }
     }
 
@@ -133,6 +146,19 @@ public class MorphingToolTipTests
     public void Geometry_ExplicitLeftWithNegativeOffset_HonorsPlacementAndOffset()
     {
         var workArea = new Rect(0, 0, 800, 600);
+        var noOffset = MorphingToolTipGeometry.ComputeTargetPlacement(
+            anchorRect: new Rect(300, 200, 100, 24),
+            pointerPos: new Point(350, 212),
+            cardSize: new Size(120, 40),
+            explicitPlacement: PlacementMode.Left,
+            horizontalOffset: 0,
+            verticalOffset: 0,
+            workArea: workArea);
+
+        Assert.That(noOffset.Edge, Is.EqualTo(MorphingToolTipEdge.Left));
+        Assert.That(noOffset.VisualTopLeft.X, Is.EqualTo(300 - MorphingToolTipGeometry.DefaultGap - 120).Within(0.01));
+        Assert.That(noOffset.VisualTopLeft.Y, Is.EqualTo(212 - 20).Within(0.01));
+
         var result = MorphingToolTipGeometry.ComputeTargetPlacement(
             anchorRect: new Rect(300, 200, 100, 24),
             pointerPos: new Point(350, 212),
@@ -143,15 +169,15 @@ public class MorphingToolTipTests
             workArea: workArea);
 
         Assert.That(result.Edge, Is.EqualTo(MorphingToolTipEdge.Left));
-        Assert.That(result.VisualTopLeft.X, Is.EqualTo(300 - 120 - 6).Within(0.01));
+        Assert.That(result.VisualTopLeft.X, Is.EqualTo(300 - MorphingToolTipGeometry.DefaultGap - 120 - 6).Within(0.01));
         Assert.That(result.VisualTopLeft.Y, Is.EqualTo(212 - 20).Within(0.01));
     }
 
     [Test]
     public void Geometry_GlideThreshold_AndDurationBounds()
     {
-        Assert.That(MorphingToolTipGeometry.ShouldGlide(new Point(0, 0), new Point(520, 0)), Is.True);
-        Assert.That(MorphingToolTipGeometry.ShouldGlide(new Point(0, 0), new Point(521, 0)), Is.False);
+        Assert.That(MorphingToolTipGeometry.ShouldGlide(new Point(0, 0), new Point(260, 0)), Is.True);
+        Assert.That(MorphingToolTipGeometry.ShouldGlide(new Point(0, 0), new Point(261, 0)), Is.False);
 
         Assert.That(MorphingToolTipGeometry.ComputeGlideDurationMs(new Point(0, 0), new Point(0, 0)), Is.EqualTo(135.0).Within(0.01));
         Assert.That(MorphingToolTipGeometry.ComputeGlideDurationMs(new Point(0, 0), new Point(1000, 0)), Is.EqualTo(175.0).Within(0.01));
@@ -410,14 +436,17 @@ public class MorphingToolTipTests
             Assert.That(service.CurrentContent, Is.EqualTo("Step 1"));
 
             ToolTip.SetTip(dynamicBtn, "Step 2 updated");
+            Dispatcher.UIThread.RunJobs();
             Assert.That(service.CurrentContent, Is.EqualTo("Step 2 updated"));
             Assert.That(service.IsPopupOpen, Is.True);
 
             // Clearing Tip transitions to WarmGrace; background Tip updates during WarmGrace/Closing must not revive it.
             ToolTip.SetTip(dynamicBtn, null);
+            Dispatcher.UIThread.RunJobs();
             Assert.That(service.State, Is.EqualTo(MorphingToolTipState.WarmGrace));
 
             ToolTip.SetTip(dynamicBtn, "Background update during grace");
+            Dispatcher.UIThread.RunJobs();
             Assert.That(service.State, Is.EqualTo(MorphingToolTipState.WarmGrace));
             Assert.That(service.CurrentContent, Is.EqualTo("Step 2 updated"));
 
@@ -426,6 +455,7 @@ public class MorphingToolTipTests
             Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closing));
 
             ToolTip.SetTip(dynamicBtn, "Background update during closing");
+            Dispatcher.UIThread.RunJobs();
             Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closing));
             Assert.That(service.CurrentContent, Is.EqualTo("Step 2 updated"));
 
@@ -458,7 +488,7 @@ public class MorphingToolTipTests
             FlushLayout(window);
 
             // Drag (left button pressed) must suppress opening.
-            service.ProcessPointerMove(window, new Point(70, 52), RawInputModifiers.LeftMouseButton);
+            service.ProcessPointerMove(window, new Point(70, 52), isMouseButtonPressed: true);
             Assert.That(service.IsPopupOpen, Is.False);
 
             // Normal hover opens.
@@ -466,7 +496,7 @@ public class MorphingToolTipTests
             Assert.That(service.IsPopupOpen, Is.True);
 
             // Press dismisses.
-            service.ProcessPointerPress(window, new Point(70, 52));
+            service.ProcessPointerPress();
             Assert.That(service.IsPopupOpen, Is.False);
 
             // Re-open, wheel dismisses.
@@ -555,6 +585,7 @@ public class MorphingToolTipTests
             service.ProcessPointerMove(window, new Point(70, 52));
             Assert.That(service.State, Is.EqualTo(MorphingToolTipState.PendingOpen));
             ToolTip.SetTip(btn, null);
+            Dispatcher.UIThread.RunJobs();
             Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closed));
 
             clock.Advance(400);
@@ -721,7 +752,7 @@ public class MorphingToolTipTests
                 service.AdvanceFrame();
                 FlushLayout(devWindow);
 
-                var detailTextBlock = service.CurrentPresenter
+                var detailTextBlock = service.CurrentScope
                     .GetVisualDescendants()
                     .OfType<TextBlock>()
                     .FirstOrDefault(static tb => tb.Text == "MainWindow.axaml.cs:7,5");
@@ -769,11 +800,297 @@ public class MorphingToolTipTests
             var newCardWidth = newInnerSize.Width + 2.0;
 
             Assert.That(midCardWidth, Is.GreaterThan(oldCardWidth).And.LessThan(newCardWidth));
-            Assert.That(service.OutgoingPresenter.IsVisible, Is.True);
-            Assert.That(service.OutgoingPresenter.Bounds.Width, Is.EqualTo(oldInnerSize.Width).Within(0.5));
-            Assert.That(service.OutgoingPresenter.Bounds.Height, Is.EqualTo(oldInnerSize.Height).Within(0.5));
-            Assert.That(service.CurrentPresenter.Bounds.Width, Is.EqualTo(newInnerSize.Width).Within(0.5));
-            Assert.That(service.CurrentPresenter.Bounds.Height, Is.EqualTo(newInnerSize.Height).Within(0.5));
+            Assert.That(service.OutgoingScope.IsVisible, Is.True);
+            Assert.That(service.OutgoingScope.Bounds.Width, Is.EqualTo(oldInnerSize.Width).Within(0.5));
+            Assert.That(service.OutgoingScope.Bounds.Height, Is.EqualTo(oldInnerSize.Height).Within(0.5));
+            Assert.That(service.CurrentScope.Bounds.Width, Is.EqualTo(newInnerSize.Width).Within(0.5));
+            Assert.That(service.CurrentScope.Bounds.Height, Is.EqualTo(newInnerSize.Height).Within(0.5));
+        });
+    }
+
+    [Test]
+    public void VisualTipSwitch_DoesNotThrowDuplicateParentError_AndFadesIncoming()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            var btnA = CreateButton("A", 30, 120, 50, 24, new TextBlock { Text = "First visual tip" });
+            var btnB = CreateButton("B", 160, 120, 50, 24, new TextBlock { Text = "Second visual tip" });
+            ToolTip.SetShowDelay(btnA, 0);
+            ToolTip.SetShowDelay(btnB, 0);
+            panel.Children.Add(btnA);
+            panel.Children.Add(btnB);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(55, 132));
+            clock.Advance(150);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            Assert.That(service.IsPopupOpen, Is.True);
+
+            service.ProcessPointerMove(window, new Point(185, 132));
+            Assert.That(service.IsPopupOpen, Is.True);
+            Assert.That(service.OutgoingScope.IsVisible, Is.False);
+            Assert.That(service.CurrentScope.Opacity, Is.EqualTo(0.0).Within(0.01));
+
+            clock.Advance(40);
+            service.AdvanceFrame();
+            Assert.That(service.CurrentScope.Opacity, Is.GreaterThan(0.0).And.LessThan(1.0));
+
+            clock.Advance(100);
+            service.AdvanceFrame();
+            Assert.That(service.CurrentScope.Opacity, Is.EqualTo(1.0).Within(0.001));
+
+            service.ProcessPointerMove(window, new Point(55, 132));
+            clock.Advance(200);
+            service.AdvanceFrame();
+            Assert.That(service.IsPopupOpen, Is.True);
+        });
+    }
+
+    [Test]
+    public void DataContextBindingAndDynamicResize_InheritsTargetDataContext_AndAnimatesCardSize()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            window.DataContext = new TipViewModel { Label = "Window scope" };
+            var targetVm = new TipViewModel { Label = "Hi" };
+
+            var tipTextBlock = new TextBlock();
+            tipTextBlock.Bind(TextBlock.TextProperty, new Binding(nameof(TipViewModel.Label)));
+
+            var button = CreateButton("Item", 120, 160, 60, 24, tipTextBlock);
+            button.DataContext = targetVm;
+            ToolTip.SetShowDelay(button, 0);
+            panel.Children.Add(button);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(150, 172));
+            clock.Advance(150);
+            service.AdvanceFrame();
+            FlushLayout(window);
+
+            Assert.That(service.IsPopupOpen, Is.True);
+            Assert.That(tipTextBlock.Text, Is.EqualTo("Hi"));
+            var initialWidth = service.CurrentVisualBounds.Width;
+
+            targetVm.Label = "Much longer dynamically updated tooltip text value";
+            FlushLayout(window);
+            clock.Advance(40);
+            service.AdvanceFrame();
+            var midWidth = service.CurrentVisualBounds.Width;
+            Assert.That(midWidth, Is.GreaterThan(initialWidth));
+
+            clock.Advance(220);
+            service.AdvanceFrame();
+            FlushLayout(window);
+
+            Assert.That(tipTextBlock.Text, Is.EqualTo(targetVm.Label));
+            Assert.That(service.CurrentVisualBounds.Width, Is.GreaterThan(initialWidth + 40));
+        });
+    }
+
+    [Test]
+    public void DynamicResize_DuringWarmMorph_RetargetsAndSettlesToUpdatedSize()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            var targetVm = new TipViewModel { Label = "B" };
+            var tipB = new TextBlock();
+            tipB.Bind(TextBlock.TextProperty, new Binding(nameof(TipViewModel.Label)));
+
+            var btnA = CreateButton("A", 80, 160, 50, 24, "A");
+            var btnB = CreateButton("B", 160, 160, 50, 24, tipB);
+            btnB.DataContext = targetVm;
+            ToolTip.SetShowDelay(btnA, 0);
+            ToolTip.SetShowDelay(btnB, 0);
+            panel.Children.Add(btnA);
+            panel.Children.Add(btnB);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(105, 172));
+            clock.Advance(150);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            var initialWidth = service.CurrentVisualBounds.Width;
+
+            service.ProcessPointerMove(window, new Point(185, 172));
+            FlushLayout(window);
+            targetVm.Label = "Expanded content arriving while morph animation is still running";
+            FlushLayout(window);
+            clock.Advance(260);
+            service.AdvanceFrame();
+            FlushLayout(window);
+
+            Assert.That(tipB.Text, Is.EqualTo(targetVm.Label));
+            Assert.That(service.CurrentVisualBounds.Width, Is.GreaterThan(initialWidth + 80));
+        });
+    }
+
+    [Test]
+    public void ToolTipAssist_ContentTemplate_Padding_MaxHeight_WorkAndCoalesceUpdates()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            var sharedTemplate = new FuncDataTemplate<TipViewModel?>((vm, _) => new TextBlock { Text = vm?.Label });
+            var vmA = new TipViewModel { Label = "Template A" };
+            var vmB = new TipViewModel { Label = "Template B" };
+
+            var btnA = CreateButton("A", 60, 160, 50, 24, vmA);
+            var btnB = CreateButton("B", 130, 160, 50, 24, vmB);
+            var btnC = CreateButton("C", 200, 160, 50, 24, "Plain C");
+            ToolTipAssist.SetContentTemplate(btnA, sharedTemplate);
+            ToolTipAssist.SetContentTemplate(btnB, sharedTemplate);
+            ToolTip.SetShowDelay(btnA, 0);
+            ToolTip.SetShowDelay(btnB, 0);
+            ToolTip.SetShowDelay(btnC, 0);
+
+            var tallText = string.Join('\n', Enumerable.Range(1, 20).Select(static i => $"Line {i}"));
+            var btnTall = CreateButton("Tall", 270, 160, 50, 24, tallText);
+            ToolTipAssist.SetMaxHeight(btnTall, 64);
+            ToolTip.SetShowDelay(btnTall, 0);
+
+            panel.Children.Add(btnA);
+            panel.Children.Add(btnB);
+            panel.Children.Add(btnC);
+            panel.Children.Add(btnTall);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(85, 172));
+            clock.Advance(150);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            Assert.That(service.IsPopupOpen, Is.True);
+            Assert.That(
+                service.CurrentScope.GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text),
+                Does.Contain("Template A"));
+
+            var baseWidth = service.CurrentVisualBounds.Width;
+            var baseHeight = service.CurrentVisualBounds.Height;
+            ToolTipAssist.SetPadding(btnA, new Thickness(20, 14));
+            Dispatcher.UIThread.RunJobs();
+            clock.Advance(220);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            Assert.That(service.CurrentVisualBounds.Width, Is.GreaterThan(baseWidth + 16));
+            Assert.That(service.CurrentVisualBounds.Height, Is.GreaterThan(baseHeight + 12));
+
+            service.ProcessPointerMove(window, new Point(155, 172));
+            clock.Advance(220);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            Assert.That(
+                service.CurrentScope.GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text),
+                Does.Contain("Template B"));
+
+            service.ProcessPointerMove(window, new Point(225, 172));
+            clock.Advance(220);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            var cTexts = service.CurrentScope.GetVisualDescendants().OfType<TextBlock>().Select(static t => t.Text).ToList();
+            Assert.That(cTexts, Does.Contain("Plain C"));
+            Assert.That(cTexts, Does.Not.Contain("Template B"));
+
+            service.ProcessPointerMove(window, new Point(295, 172));
+            clock.Advance(220);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            Assert.That(service.CurrentVisualBounds.Height, Is.LessThanOrEqualTo(64.0 + 0.1));
+        });
+    }
+
+    [Test]
+    public void AnchorRectMoved_RepositionsOpenToolTip()
+    {
+        WithTestHarness((window, panel, service, clock) =>
+        {
+            var btn = CreateButton("Move", 40, 120, 60, 24, "Follow me");
+            ToolTip.SetShowDelay(btn, 0);
+            panel.Children.Add(btn);
+            FlushLayout(window);
+
+            service.ProcessPointerMove(window, new Point(70, 132));
+            clock.Advance(150);
+            service.AdvanceFrame();
+            FlushLayout(window);
+            var initialX = service.CurrentVisualBounds.X;
+
+            Canvas.SetLeft(btn, 180);
+            FlushLayout(window);
+            service.ProcessPointerMove(window, new Point(210, 132));
+            clock.Advance(220);
+            service.AdvanceFrame();
+            FlushLayout(window);
+
+            Assert.That(service.CurrentVisualBounds.X, Is.GreaterThan(initialX + 100));
+        });
+    }
+
+    [Test]
+    public void OwnerWindowMinimizedOrHidden_Dismisses_AndDisposeRestoresServiceEnabled()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var canvas = new Canvas { Width = 600, Height = 400 };
+            var hostPanel = new Panel { IsHitTestVisible = false };
+            var window = new Window
+            {
+                Width = 600,
+                Height = 400,
+                Content = new Grid { Children = { canvas, hostPanel } },
+            };
+
+            var clock = new FakeMonotonicClock();
+            var btn = CreateButton("Tip", 40, 100, 60, 24, "Hello");
+            ToolTip.SetShowDelay(btn, 0);
+            canvas.Children.Add(btn);
+
+            window.Show();
+            try
+            {
+                Assert.That(window.IsSet(ToolTip.ServiceEnabledProperty), Is.False);
+                Assert.That(ToolTip.GetServiceEnabled(window), Is.True);
+
+                using (var service = new MorphingToolTipService(window, hostPanel, monotonicClock: () => clock.Now))
+                {
+                    Assert.That(ToolTip.GetServiceEnabled(window), Is.False);
+                    FlushLayout(window);
+
+                    service.ProcessPointerMove(window, new Point(70, 112));
+                    clock.Advance(150);
+                    service.AdvanceFrame();
+                    Assert.That(service.IsPopupOpen, Is.True);
+
+                    window.WindowState = WindowState.Minimized;
+                    Assert.That(service.IsPopupOpen, Is.False);
+                    Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closed));
+
+                    window.WindowState = WindowState.Normal;
+                    service.ProcessPointerMove(window, new Point(70, 112));
+                    clock.Advance(150);
+                    service.AdvanceFrame();
+                    Assert.That(service.IsPopupOpen, Is.True);
+
+                    window.IsVisible = false;
+                    Assert.That(service.IsPopupOpen, Is.False);
+                    Assert.That(service.State, Is.EqualTo(MorphingToolTipState.Closed));
+                }
+
+                Assert.That(window.IsSet(ToolTip.ServiceEnabledProperty), Is.False);
+                Assert.That(ToolTip.GetServiceEnabled(window), Is.True);
+
+                ToolTip.SetServiceEnabled(window, true);
+                using (new MorphingToolTipService(window, hostPanel, monotonicClock: () => clock.Now))
+                {
+                    Assert.That(ToolTip.GetServiceEnabled(window), Is.False);
+                }
+
+                Assert.That(window.IsSet(ToolTip.ServiceEnabledProperty), Is.True);
+                Assert.That(ToolTip.GetServiceEnabled(window), Is.True);
+            }
+            finally
+            {
+                window.Close();
+            }
         });
     }
 

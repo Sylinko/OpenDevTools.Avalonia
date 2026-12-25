@@ -1,4 +1,5 @@
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 
 namespace OpenDevTools.Avalonia.Controls;
 
@@ -20,6 +21,15 @@ internal static class ToolTipAssist
 
     public static readonly AttachedProperty<double> MaxWidthProperty =
         AvaloniaProperty.RegisterAttached<Control, double>("MaxWidth", typeof(ToolTipAssist), double.NaN);
+
+    public static readonly AttachedProperty<double> MaxHeightProperty =
+        AvaloniaProperty.RegisterAttached<Control, double>("MaxHeight", typeof(ToolTipAssist), double.NaN);
+
+    public static readonly AttachedProperty<Thickness?> PaddingProperty =
+        AvaloniaProperty.RegisterAttached<Control, Thickness?>("Padding", typeof(ToolTipAssist));
+
+    public static readonly AttachedProperty<IDataTemplate?> ContentTemplateProperty =
+        AvaloniaProperty.RegisterAttached<Control, IDataTemplate?>("ContentTemplate", typeof(ToolTipAssist));
 
     private static readonly AttachedProperty<PopupSubscription?> PopupSubscriptionProperty =
         AvaloniaProperty.RegisterAttached<ToolTip, PopupSubscription?>("PopupSubscription", typeof(ToolTipAssist));
@@ -49,6 +59,18 @@ internal static class ToolTipAssist
     public static double GetMaxWidth(Control control) => control.GetValue(MaxWidthProperty);
 
     public static void SetMaxWidth(Control control, double value) => control.SetValue(MaxWidthProperty, value);
+
+    public static double GetMaxHeight(Control control) => control.GetValue(MaxHeightProperty);
+
+    public static void SetMaxHeight(Control control, double value) => control.SetValue(MaxHeightProperty, value);
+
+    public static Thickness? GetPadding(Control control) => control.GetValue(PaddingProperty);
+
+    public static void SetPadding(Control control, Thickness? value) => control.SetValue(PaddingProperty, value);
+
+    public static IDataTemplate? GetContentTemplate(Control control) => control.GetValue(ContentTemplateProperty);
+
+    public static void SetContentTemplate(Control control, IDataTemplate? value) => control.SetValue(ContentTemplateProperty, value);
 
     internal static void UpdateTrimmedToolTip(TextBlock textBlock)
     {

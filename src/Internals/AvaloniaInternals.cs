@@ -129,33 +129,6 @@ internal static partial class AvaloniaInternals
         return popupRoot.ParentTopLevel;
     }
 
-    public static bool IsOwnedByTopLevel(TopLevel? candidate, TopLevel owner)
-    {
-        if (candidate is null)
-        {
-            return false;
-        }
-
-        var current = candidate;
-        for (var i = 0; i < DevToolsWalkFastPathLimit; i++)
-        {
-            if (ReferenceEquals(current, owner))
-            {
-                return true;
-            }
-
-            if (current is PopupRoot popupRoot)
-            {
-                current = GetPopupParentTopLevel(popupRoot);
-                continue;
-            }
-
-            return false;
-        }
-
-        return false;
-    }
-
     public static TopLevel? GetSingleViewTopLevel(ISingleViewApplicationLifetime lifetime)
     {
         return lifetime switch
