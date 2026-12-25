@@ -12,6 +12,7 @@ namespace OpenDevTools.Avalonia.Views;
 internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 {
     private readonly DevToolsSession _session;
+    private bool _isWindowOpened;
 
     public DevToolsWindow(DevToolsSession session)
     {
@@ -44,21 +45,61 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
         AddHandler(PointerPressedEvent, OnWindowPointerActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
         Deactivated += (_, _) => _session.RefreshHold.SetHeld(false);
 
-        if (session.Options.StartupScreenIndex is { } screenIndex)
+        EventHandler? handleOpened = null;
+        handleOpened = (_, _) =>
         {
-            EventHandler? handleOpened = null;
-            handleOpened = (_, _) =>
+            Opened -= handleOpened;
+            if (session.Options.StartupScreenIndex is { } screenIndex)
             {
-                Opened -= handleOpened;
                 var screens = Screens;
                 if (screenIndex >= 0 && screenIndex < screens.ScreenCount)
                 {
-                    Position = screens.All[screenIndex].Bounds.TopLeft;
-                    WindowState = WindowState.Maximized;
+                    var screen = screens.All[screenIndex];
+                    var workingArea = screen.WorkingArea.Width > 0 && screen.WorkingArea.Height > 0
+                        ? screen.WorkingArea
+                        : screen.Bounds;
+                    var scaling = screen.Scaling > 0 ? screen.Scaling : 1.0;
+                    var maxDipWidth = workingArea.Width / scaling;
+                    var maxDipHeight = workingArea.Height / scaling;
+                    if (Width > maxDipWidth)
+                    {
+                        Width = maxDipWidth;
+                    }
+
+                    if (Height > maxDipHeight)
+                    {
+                        Height = maxDipHeight;
+                    }
+
+                    Position = ComputeStartupPosition(workingArea, new Size(Width, Height), scaling);
                 }
-            };
-            Opened += handleOpened;
+            }
+
+            if (session.Settings.WindowMaximized)
+            {
+                WindowState = WindowState.Maximized;
+            }
+
+            _isWindowOpened = true;
+        };
+        Opened += handleOpened;
+        Resized += OnWindowResized;
+        PropertyChanged += OnWindowPropertyChanged;
+    }
+
+    internal static PixelPoint ComputeStartupPosition(PixelRect workingArea, Size windowDipSize, double scaling)
+    {
+        if (workingArea.Width <= 0 || workingArea.Height <= 0)
+        {
+            return workingArea.TopLeft;
         }
+
+        var effectiveScaling = scaling > 0 ? scaling : 1.0;
+        var pixelWidth = Math.Min(workingArea.Width, (int)Math.Round(windowDipSize.Width * effectiveScaling));
+        var pixelHeight = Math.Min(workingArea.Height, (int)Math.Round(windowDipSize.Height * effectiveScaling));
+        var x = workingArea.X + Math.Max(0, (workingArea.Width - pixelWidth) / 2);
+        var y = workingArea.Y + Math.Max(0, (workingArea.Height - pixelHeight) / 2);
+        return new PixelPoint(x, y);
     }
 
     public DevToolsShellViewModel ViewModel { get; }
@@ -167,11 +208,45 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
     protected override void OnClosed(EventArgs e)
     {
+        Resized -= OnWindowResized;
+        PropertyChanged -= OnWindowPropertyChanged;
         _session.RefreshHold.SetHeld(false);
         _session.DetachedInspectors.CloseAll();
         ToolTipService.Dispose();
+        _session.Settings.FlushPendingSave();
         base.OnClosed(e);
         ViewModel.Dispose();
+    }
+
+    private void OnWindowResized(object? sender, WindowResizedEventArgs e)
+    {
+        if (!_isWindowOpened || WindowState != WindowState.Normal)
+        {
+            return;
+        }
+
+        var size = ClientSize.Width > 0 && ClientSize.Height > 0 ? ClientSize : Bounds.Size;
+        if (size.Width >= DevToolsColumnDefaults.MinWindowWidth &&
+            size.Height >= DevToolsColumnDefaults.MinWindowHeight &&
+            double.IsFinite(size.Width) &&
+            double.IsFinite(size.Height))
+        {
+            _session.Settings.WindowWidth = size.Width;
+            _session.Settings.WindowHeight = size.Height;
+        }
+    }
+
+    private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (!_isWindowOpened || e.Property != WindowStateProperty)
+        {
+            return;
+        }
+
+        if (WindowState is WindowState.Normal or WindowState.Maximized)
+        {
+            _session.Settings.WindowMaximized = WindowState == WindowState.Maximized;
+        }
     }
 
     private static bool IsPureControlModifiers(KeyModifiers modifiers) =>

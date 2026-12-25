@@ -4,7 +4,7 @@
   xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements" xmlns:events="using:OpenDevTools.Avalonia.Views.Events"
   xmlns:eventsSvc="using:OpenDevTools.Avalonia.Services.Events" x:DataType="elements:ElementEventsViewModel">
 
-  <Grid>
+  <Grid x:Name="ElementEventsSplitGrid">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="*" MinHeight="100"/>
@@ -170,8 +170,8 @@
     </Panel>
 
     <GridSplitter
-      Classes="dev-splitter" Grid.Row="2"
-      ResizeDirection="Rows"/>
+      x:Name="ElementEventsSplitter" Classes="dev-splitter"
+      Grid.Row="2" ResizeDirection="Rows"/>
 
     <events:EventWaterfallView
       Grid.Row="3"

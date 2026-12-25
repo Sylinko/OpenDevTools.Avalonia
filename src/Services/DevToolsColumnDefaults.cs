@@ -29,4 +29,28 @@ internal static class DevToolsColumnDefaults
     public const double DefaultEventDurationWidth = 64.0;
     public const double MinEventDurationWidth = 50.0;
     public const double MaxEventDurationWidth = 140.0;
+
+    public const double DefaultWindowWidth = 1280.0;
+    public const double MinWindowWidth = 640.0;
+    public const double MaxWindowWidth = 4096.0;
+
+    public const double DefaultWindowHeight = 720.0;
+    public const double MinWindowHeight = 400.0;
+    public const double MaxWindowHeight = 2160.0;
+
+    public const double DefaultElementsTreePaneRatio = 0.5;
+    public const double MinElementsTreePaneRatio = 0.15;
+    public const double MaxElementsTreePaneRatio = 0.85;
+
+    public const double DefaultChangesPreviewPaneWidth = 430.0;
+    public const double MinChangesPreviewPaneWidth = 280.0;
+    public const double MaxChangesPreviewPaneWidth = 900.0;
+
+    public const double DefaultEventsWaterfallPaneWidth = 380.0;
+    public const double MinEventsWaterfallPaneWidth = 260.0;
+    public const double MaxEventsWaterfallPaneWidth = 900.0;
+
+    public const double DefaultElementEventsWaterfallHeight = 230.0;
+    public const double MinElementEventsWaterfallHeight = 120.0;
+    public const double MaxElementEventsWaterfallHeight = 600.0;
 }

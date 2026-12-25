@@ -1,6 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Styling;
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Trees;
 using OpenDevTools.Avalonia.Services;
@@ -435,6 +438,187 @@ public class DevToolsSettingsServiceTests
             finally
             {
                 window.Close();
+            }
+        });
+    }
+
+    [Test]
+    public void WindowAndSplitterSettings_InitializeFromOptions_Clamp_Persist_AndReset()
+    {
+        var customOptions = new DevToolsOptions
+        {
+            SettingsDirectory = _tempDir,
+            SettingsProfile = "WindowSplitters",
+            Size = new Size(1024, 680),
+            PersistSettings = true,
+        };
+
+        using (var first = new DevToolsSettingsService(customOptions))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(first.WindowWidth, Is.EqualTo(1024).Within(0.01));
+                Assert.That(first.WindowHeight, Is.EqualTo(680).Within(0.01));
+                Assert.That(first.WindowMaximized, Is.False);
+                Assert.That(first.ElementsTreePaneRatio, Is.EqualTo(DevToolsColumnDefaults.DefaultElementsTreePaneRatio).Within(0.001));
+                Assert.That(first.ChangesPreviewPaneWidth, Is.EqualTo(DevToolsColumnDefaults.DefaultChangesPreviewPaneWidth).Within(0.01));
+                Assert.That(first.EventsWaterfallPaneWidth, Is.EqualTo(DevToolsColumnDefaults.DefaultEventsWaterfallPaneWidth).Within(0.01));
+                Assert.That(first.ElementEventsWaterfallHeight, Is.EqualTo(DevToolsColumnDefaults.DefaultElementEventsWaterfallHeight).Within(0.01));
+            });
+
+            first.WindowWidth = 99999;
+            first.WindowHeight = 10;
+            first.WindowMaximized = true;
+            first.ElementsTreePaneRatio = 0.01;
+            first.ChangesPreviewPaneWidth = 512;
+            first.EventsWaterfallPaneWidth = 440;
+            first.ElementEventsWaterfallHeight = 290;
+            first.SaveNow();
+        }
+
+        using (var reloaded = new DevToolsSettingsService(
+                   new DevToolsOptions
+                   {
+                       SettingsDirectory = _tempDir,
+                       SettingsProfile = "WindowSplitters",
+                       Size = new Size(1280, 720),
+                       PersistSettings = true,
+                   }))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(reloaded.WindowWidth, Is.EqualTo(DevToolsColumnDefaults.MaxWindowWidth).Within(0.01));
+                Assert.That(reloaded.WindowHeight, Is.EqualTo(DevToolsColumnDefaults.MinWindowHeight).Within(0.01));
+                Assert.That(reloaded.WindowMaximized, Is.True);
+                Assert.That(reloaded.ElementsTreePaneRatio, Is.EqualTo(DevToolsColumnDefaults.MinElementsTreePaneRatio).Within(0.001));
+                Assert.That(reloaded.ChangesPreviewPaneWidth, Is.EqualTo(512).Within(0.01));
+                Assert.That(reloaded.EventsWaterfallPaneWidth, Is.EqualTo(440).Within(0.01));
+                Assert.That(reloaded.ElementEventsWaterfallHeight, Is.EqualTo(290).Within(0.01));
+            });
+
+            reloaded.ResetToDefaults();
+            Assert.Multiple(() =>
+            {
+                Assert.That(reloaded.WindowWidth, Is.EqualTo(1280).Within(0.01));
+                Assert.That(reloaded.WindowHeight, Is.EqualTo(720).Within(0.01));
+                Assert.That(reloaded.WindowMaximized, Is.False);
+                Assert.That(reloaded.ElementsTreePaneRatio, Is.EqualTo(DevToolsColumnDefaults.DefaultElementsTreePaneRatio).Within(0.001));
+                Assert.That(reloaded.ChangesPreviewPaneWidth, Is.EqualTo(DevToolsColumnDefaults.DefaultChangesPreviewPaneWidth).Within(0.01));
+                Assert.That(reloaded.EventsWaterfallPaneWidth, Is.EqualTo(DevToolsColumnDefaults.DefaultEventsWaterfallPaneWidth).Within(0.01));
+                Assert.That(reloaded.ElementEventsWaterfallHeight, Is.EqualTo(DevToolsColumnDefaults.DefaultElementEventsWaterfallHeight).Within(0.01));
+            });
+        }
+    }
+
+    [Test]
+    public void ComputeStartupPosition_CentersWindowInsideWorkingArea()
+    {
+        var workingArea = new PixelRect(1920, 40, 1920, 1040);
+        var centered = DevToolsWindow.ComputeStartupPosition(workingArea, new Size(1000, 600), scaling: 1.0);
+        var clamped = DevToolsWindow.ComputeStartupPosition(workingArea, new Size(2400, 1400), scaling: 1.0);
+        var scaled = DevToolsWindow.ComputeStartupPosition(workingArea, new Size(800, 400), scaling: 1.5);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(centered, Is.EqualTo(new PixelPoint(1920 + 460, 40 + 220)));
+            Assert.That(clamped, Is.EqualTo(new PixelPoint(1920, 40)));
+            Assert.That(scaled, Is.EqualTo(new PixelPoint(1920 + 360, 40 + 220)));
+        });
+    }
+
+    [Test]
+    public void SplitterPersistence_RestoresAndSavesOnDragCompleted()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var grid = new Grid
+            {
+                Width = 800,
+                Height = 400,
+                ColumnDefinitions =
+                [
+                    new ColumnDefinition(1, GridUnitType.Star),
+                    new ColumnDefinition(GridLength.Auto),
+                    new ColumnDefinition(1, GridUnitType.Star),
+                ],
+            };
+            var splitter = new GridSplitter { Width = 4, [Grid.ColumnProperty] = 1 };
+            grid.Children.Add(splitter);
+
+            double savedRatio = 0.35;
+            using var sub = SplitterPersistence.AttachColumnStarRatio(
+                grid,
+                0,
+                2,
+                splitter,
+                () => savedRatio,
+                r => savedRatio = r);
+
+            var window = new Window { Width = 800, Height = 400, Content = grid };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                Assert.That(grid.ColumnDefinitions[0].Width.Value, Is.EqualTo(0.35).Within(0.001));
+
+                grid.ColumnDefinitions[0].Width = new GridLength(600, GridUnitType.Pixel);
+                grid.ColumnDefinitions[2].Width = new GridLength(196, GridUnitType.Pixel);
+                window.UpdateLayout();
+
+                splitter.RaiseEvent(new VectorEventArgs
+                {
+                    RoutedEvent = Thumb.DragCompletedEvent,
+                    Vector = new Vector(100, 0),
+                });
+
+                Assert.That(savedRatio, Is.EqualTo(600.0 / 796.0).Within(0.01));
+            }
+            finally
+            {
+                window.Close();
+            }
+
+            var pixelGrid = new Grid
+            {
+                Width = 600,
+                Height = 400,
+                RowDefinitions =
+                [
+                    new RowDefinition(1, GridUnitType.Star),
+                    new RowDefinition(GridLength.Auto),
+                    new RowDefinition(200, GridUnitType.Pixel),
+                ],
+            };
+            var rowSplitter = new GridSplitter { Height = 4, [Grid.RowProperty] = 1 };
+            pixelGrid.Children.Add(rowSplitter);
+
+            double savedHeight = 260;
+            using var rowSub = SplitterPersistence.AttachRowPixelHeight(
+                pixelGrid,
+                2,
+                rowSplitter,
+                () => savedHeight,
+                h => savedHeight = h);
+
+            var rowWindow = new Window { Width = 600, Height = 400, Content = pixelGrid };
+            rowWindow.Show();
+            try
+            {
+                rowWindow.UpdateLayout();
+                Assert.That(pixelGrid.RowDefinitions[2].Height.Value, Is.EqualTo(260).Within(0.01));
+
+                pixelGrid.RowDefinitions[2].Height = new GridLength(180, GridUnitType.Pixel);
+                rowWindow.UpdateLayout();
+                rowSplitter.RaiseEvent(new VectorEventArgs
+                {
+                    RoutedEvent = Thumb.DragCompletedEvent,
+                    Vector = new Vector(0, 80),
+                });
+                Assert.That(savedHeight, Is.EqualTo(180).Within(0.01));
+            }
+            finally
+            {
+                rowWindow.Close();
             }
         });
     }

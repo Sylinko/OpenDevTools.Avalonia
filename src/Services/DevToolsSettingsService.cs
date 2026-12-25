@@ -315,6 +315,84 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetSetting(ref field, value);
     }
 
+    public double WindowWidth
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            _options.Size.Width.FiniteClamp(
+                DevToolsColumnDefaults.DefaultWindowWidth,
+                DevToolsColumnDefaults.MinWindowWidth,
+                DevToolsColumnDefaults.MaxWindowWidth),
+            DevToolsColumnDefaults.MinWindowWidth,
+            DevToolsColumnDefaults.MaxWindowWidth);
+    } = DevToolsColumnDefaults.DefaultWindowWidth;
+
+    public double WindowHeight
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            _options.Size.Height.FiniteClamp(
+                DevToolsColumnDefaults.DefaultWindowHeight,
+                DevToolsColumnDefaults.MinWindowHeight,
+                DevToolsColumnDefaults.MaxWindowHeight),
+            DevToolsColumnDefaults.MinWindowHeight,
+            DevToolsColumnDefaults.MaxWindowHeight);
+    } = DevToolsColumnDefaults.DefaultWindowHeight;
+
+    public bool WindowMaximized
+    {
+        get;
+        set => SetSetting(ref field, value);
+    }
+
+    public double ElementsTreePaneRatio
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            DevToolsColumnDefaults.DefaultElementsTreePaneRatio,
+            DevToolsColumnDefaults.MinElementsTreePaneRatio,
+            DevToolsColumnDefaults.MaxElementsTreePaneRatio);
+    } = DevToolsColumnDefaults.DefaultElementsTreePaneRatio;
+
+    public double ChangesPreviewPaneWidth
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            DevToolsColumnDefaults.DefaultChangesPreviewPaneWidth,
+            DevToolsColumnDefaults.MinChangesPreviewPaneWidth,
+            DevToolsColumnDefaults.MaxChangesPreviewPaneWidth);
+    } = DevToolsColumnDefaults.DefaultChangesPreviewPaneWidth;
+
+    public double EventsWaterfallPaneWidth
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            DevToolsColumnDefaults.DefaultEventsWaterfallPaneWidth,
+            DevToolsColumnDefaults.MinEventsWaterfallPaneWidth,
+            DevToolsColumnDefaults.MaxEventsWaterfallPaneWidth);
+    } = DevToolsColumnDefaults.DefaultEventsWaterfallPaneWidth;
+
+    public double ElementEventsWaterfallHeight
+    {
+        get;
+        set => SetClampedDouble(
+            ref field,
+            value,
+            DevToolsColumnDefaults.DefaultElementEventsWaterfallHeight,
+            DevToolsColumnDefaults.MinElementEventsWaterfallHeight,
+            DevToolsColumnDefaults.MaxElementEventsWaterfallHeight);
+    } = DevToolsColumnDefaults.DefaultElementEventsWaterfallHeight;
+
     public string? StorageWarning
     {
         get;
@@ -579,6 +657,19 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
             : AiRedactionMode.Secrets;
         AiExportIncludeSourceContext = _options.AiExport.IncludeSourceContext;
         IsAccelerateBannerDismissed = false;
+        WindowWidth = _options.Size.Width.FiniteClamp(
+            DevToolsColumnDefaults.DefaultWindowWidth,
+            DevToolsColumnDefaults.MinWindowWidth,
+            DevToolsColumnDefaults.MaxWindowWidth);
+        WindowHeight = _options.Size.Height.FiniteClamp(
+            DevToolsColumnDefaults.DefaultWindowHeight,
+            DevToolsColumnDefaults.MinWindowHeight,
+            DevToolsColumnDefaults.MaxWindowHeight);
+        WindowMaximized = false;
+        ElementsTreePaneRatio = DevToolsColumnDefaults.DefaultElementsTreePaneRatio;
+        ChangesPreviewPaneWidth = DevToolsColumnDefaults.DefaultChangesPreviewPaneWidth;
+        EventsWaterfallPaneWidth = DevToolsColumnDefaults.DefaultEventsWaterfallPaneWidth;
+        ElementEventsWaterfallHeight = DevToolsColumnDefaults.DefaultElementEventsWaterfallHeight;
     }
 
     private void ApplyPersistedData(DevToolsSettingsData data)
@@ -757,6 +848,41 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         {
             IsAccelerateBannerDismissed = dismissed;
         }
+
+        if (data.WindowWidth is { } windowWidth)
+        {
+            WindowWidth = windowWidth;
+        }
+
+        if (data.WindowHeight is { } windowHeight)
+        {
+            WindowHeight = windowHeight;
+        }
+
+        if (data.WindowMaximized is { } windowMaximized)
+        {
+            WindowMaximized = windowMaximized;
+        }
+
+        if (data.ElementsTreePaneRatio is { } elementsRatio)
+        {
+            ElementsTreePaneRatio = elementsRatio;
+        }
+
+        if (data.ChangesPreviewPaneWidth is { } changesWidth)
+        {
+            ChangesPreviewPaneWidth = changesWidth;
+        }
+
+        if (data.EventsWaterfallPaneWidth is { } eventsWaterfallWidth)
+        {
+            EventsWaterfallPaneWidth = eventsWaterfallWidth;
+        }
+
+        if (data.ElementEventsWaterfallHeight is { } elementEventsHeight)
+        {
+            ElementEventsWaterfallHeight = elementEventsHeight;
+        }
     }
 
     private void SetClampedInt(
@@ -917,6 +1043,13 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                         AiExportRedactionMode = AiExportRedactionMode,
                         AiExportIncludeSourceContext = AiExportIncludeSourceContext,
                         IsAccelerateBannerDismissed = IsAccelerateBannerDismissed,
+                        WindowWidth = WindowWidth,
+                        WindowHeight = WindowHeight,
+                        WindowMaximized = WindowMaximized,
+                        ElementsTreePaneRatio = ElementsTreePaneRatio,
+                        ChangesPreviewPaneWidth = ChangesPreviewPaneWidth,
+                        EventsWaterfallPaneWidth = EventsWaterfallPaneWidth,
+                        ElementEventsWaterfallHeight = ElementEventsWaterfallHeight,
                     };
                 }
 

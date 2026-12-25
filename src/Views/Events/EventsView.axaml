@@ -279,7 +279,7 @@
     </Border>
 
     <!--  Row 2: Virtualized Event List + Route Waterfall Inspector  -->
-    <Grid Grid.Row="2">
+    <Grid x:Name="EventsSplitGrid" Grid.Row="2">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" MinWidth="280"/>
         <ColumnDefinition Width="Auto"/>
@@ -700,8 +700,8 @@
       </Grid>
 
       <GridSplitter
-        Classes="dev-splitter" Grid.Column="1"
-        ResizeDirection="Columns"/>
+        x:Name="EventsSplitter" Classes="dev-splitter"
+        Grid.Column="1" ResizeDirection="Columns"/>
 
       <events:EventWaterfallView
         Grid.Column="2"

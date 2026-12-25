@@ -1,4 +1,5 @@
 using Avalonia.Controls.Primitives;
+using OpenDevTools.Avalonia.Controls;
 
 namespace OpenDevTools.Avalonia.Views.Changes;
 
@@ -7,6 +8,19 @@ internal partial class ChangesView : DevUserControl<ChangesViewModel>
     public ChangesView()
     {
         InitializeComponent();
+    }
+
+    protected override void OnViewModelAttached(ChangesViewModel viewModel, CompositeDisposable subscriptions)
+    {
+        if (ChangesSplitGrid is not null && ChangesSplitter is not null)
+        {
+            subscriptions.Add(SplitterPersistence.AttachColumnPixelWidth(
+                ChangesSplitGrid,
+                columnIndex: 2,
+                ChangesSplitter,
+                () => viewModel.Settings.ChangesPreviewPaneWidth,
+                width => viewModel.Settings.ChangesPreviewPaneWidth = width));
+        }
     }
 
     public void FocusFilterBox()

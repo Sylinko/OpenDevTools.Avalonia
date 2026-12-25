@@ -4,7 +4,7 @@
   xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements" xmlns:properties="using:OpenDevTools.Avalonia.Views.Elements.Properties"
   xmlns:trees="using:OpenDevTools.Avalonia.Inspection.Trees" x:DataType="elements:ElementsViewModel">
 
-  <Grid>
+  <Grid x:Name="ElementsSplitGrid">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="*" MinWidth="220"/>
       <ColumnDefinition Width="Auto"/>
@@ -246,8 +246,8 @@
 
     <!--  1px Vertical Splitter  -->
     <GridSplitter
-      Classes="dev-splitter" Grid.Column="1"
-      ResizeDirection="Columns"/>
+      x:Name="ElementsSplitter" Classes="dev-splitter"
+      Grid.Column="1" ResizeDirection="Columns"/>
 
     <!--  Right Pane: Underlined Sub-Tabs (Properties | Layout | Styles | Resources | Events)  -->
     <DockPanel Grid.Column="2">

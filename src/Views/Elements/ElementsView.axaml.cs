@@ -1,3 +1,4 @@
+using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Trees;
 
 namespace OpenDevTools.Avalonia.Views.Elements;
@@ -16,6 +17,16 @@ internal partial class ElementsView : DevUserControl<ElementsViewModel>
         viewModel.ScrollToNodeRequested += OnScrollToNodeRequested;
         subscriptions.Add(Disposable.Create(() => viewModel.ScrollToNodeRequested -= OnScrollToNodeRequested));
         subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
+        if (ElementsSplitGrid is not null && ElementsSplitter is not null)
+        {
+            subscriptions.Add(SplitterPersistence.AttachColumnStarRatio(
+                ElementsSplitGrid,
+                leftColumnIndex: 0,
+                rightColumnIndex: 2,
+                ElementsSplitter,
+                () => viewModel.Settings.ElementsTreePaneRatio,
+                ratio => viewModel.Settings.ElementsTreePaneRatio = ratio));
+        }
     }
 
     private void OnScrollToNodeRequested(object? sender, ElementTreeNode node)

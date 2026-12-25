@@ -164,8 +164,8 @@ internal sealed class DevToolsSession : IDisposable
 
         var window = new DevToolsWindow(this)
         {
-            Width = Options.Size.Width,
-            Height = Options.Size.Height,
+            Width = Settings.WindowWidth,
+            Height = Settings.WindowHeight,
         };
 
         window.Closed += OnWindowClosed;

@@ -27,6 +27,7 @@
 
     <!--  Full-Height Two-Pane Split Workspace  -->
     <Grid
+      x:Name="ChangesSplitGrid"
       IsVisible="{Binding HasAnyChanges}">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" MinWidth="300"/>
@@ -512,8 +513,8 @@
 
       <!--  Splitter (full height separating left and right panes)  -->
       <GridSplitter
-        Classes="dev-splitter" Grid.Column="1"
-        ResizeDirection="Columns"/>
+        x:Name="ChangesSplitter" Classes="dev-splitter"
+        Grid.Column="1" ResizeDirection="Columns"/>
 
       <!--  Right Pane: AI Prompt / XAML / Source Preview  -->
       <Border

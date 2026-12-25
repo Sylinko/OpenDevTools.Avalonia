@@ -25,6 +25,19 @@ internal partial class EventsView : DevUserControl<EventsViewModel>
         EventsFilterBox?.SelectAll();
     }
 
+    protected override void OnViewModelAttached(EventsViewModel viewModel, CompositeDisposable subscriptions)
+    {
+        if (EventsSplitGrid is not null && EventsSplitter is not null)
+        {
+            subscriptions.Add(SplitterPersistence.AttachColumnPixelWidth(
+                EventsSplitGrid,
+                columnIndex: 2,
+                EventsSplitter,
+                () => viewModel.Settings.EventsWaterfallPaneWidth,
+                width => viewModel.Settings.EventsWaterfallPaneWidth = width));
+        }
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);

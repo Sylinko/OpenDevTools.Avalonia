@@ -77,6 +77,20 @@ internal sealed class DevToolsSettingsData
     public bool? AiExportIncludeSourceContext { get; set; }
 
     public bool? IsAccelerateBannerDismissed { get; set; }
+
+    public double? WindowWidth { get; set; }
+
+    public double? WindowHeight { get; set; }
+
+    public bool? WindowMaximized { get; set; }
+
+    public double? ElementsTreePaneRatio { get; set; }
+
+    public double? ChangesPreviewPaneWidth { get; set; }
+
+    public double? EventsWaterfallPaneWidth { get; set; }
+
+    public double? ElementEventsWaterfallHeight { get; set; }
 }
 
 [JsonSourceGenerationOptions(
