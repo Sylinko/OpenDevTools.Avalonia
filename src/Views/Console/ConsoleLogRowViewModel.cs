@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using OpenDevTools.Avalonia.Services.Console;
+using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Views.Console;
 
@@ -56,8 +58,44 @@ internal sealed class ConsolePropertyItemViewModel
     public ICommand CopyValueCommand { get; }
 }
 
+internal sealed class ConsoleStackTraceLine
+{
+    public ConsoleStackTraceLine(
+        string prefixText,
+        string? sourceDisplayText = null,
+        string? sourceToolTip = null,
+        string? suffixText = null,
+        RelayCommand? openSourceCommand = null)
+    {
+        PrefixText = prefixText;
+        SourceDisplayText = sourceDisplayText;
+        SourceToolTip = sourceToolTip;
+        SuffixText = suffixText;
+        OpenSourceCommand = openSourceCommand;
+    }
+
+    public string PrefixText { get; }
+
+    public string? SourceDisplayText { get; }
+
+    public string? SourceToolTip { get; }
+
+    public string? SuffixText { get; }
+
+    public bool HasSourceLink => OpenSourceCommand is not null && !string.IsNullOrEmpty(SourceDisplayText);
+
+    public bool HasSuffix => !string.IsNullOrEmpty(SuffixText);
+
+    public RelayCommand? OpenSourceCommand { get; }
+}
+
 internal sealed class ConsoleLogDetailViewModel : ObservableObject, IDisposable
 {
+    private static readonly Regex StackTraceFileRegex = new(
+        @"^(?<prefix>.*?\s+(?:in|位置)\s+)(?<path>(?:[A-Za-z]:[\\/]|/)[^\r\n:]+?):(?:line|行号)\s+(?<line>\d+)(?<suffix>.*)$",
+        RegexOptions.Compiled,
+        TimeSpan.FromMilliseconds(200));
+
     private readonly List<ConsolePropertyItemViewModel> _allProperties;
     private string _propertySearchText = string.Empty;
     private bool _isDisposed;
@@ -66,7 +104,8 @@ internal sealed class ConsoleLogDetailViewModel : ObservableObject, IDisposable
         DevToolsLogRecord record,
         Action<string, string, bool> filterPropertyAction,
         Action<string, CopyFeedbackState?> copyTextAction,
-        Action<object>? locateElementAction)
+        Action<object>? locateElementAction,
+        ISourceNavigationService? sourceNavigation = null)
     {
         Record = record;
         FullMessage = record.Message;
@@ -74,6 +113,7 @@ internal sealed class ConsoleLogDetailViewModel : ObservableObject, IDisposable
         HasException = record.Exception is not null;
         ExceptionHeader = record.Exception is { } ex ? $"{ex.GetType().FullName ?? ex.GetType().Name}: {ex.Message}" : string.Empty;
         ExceptionDetails = record.Exception?.ToString() ?? string.Empty;
+        ExceptionLines = ParseExceptionLines(ExceptionDetails, sourceNavigation, ExceptionHeader);
         HasVisualSource = record.VisualSource is { } wr && wr.TryGetTarget(out _);
 
         _allProperties = BuildPropertyItems(record.Properties, filterPropertyAction, copyTextAction);
@@ -130,7 +170,69 @@ internal sealed class ConsoleLogDetailViewModel : ObservableObject, IDisposable
 
     public string ExceptionDetails { get; }
 
+    public IReadOnlyList<ConsoleStackTraceLine> ExceptionLines { get; }
+
     public bool HasVisualSource { get; }
+
+    internal static IReadOnlyList<ConsoleStackTraceLine> ParseExceptionLines(
+        string details,
+        ISourceNavigationService? sourceNavigation,
+        string? headerToSkip = null)
+    {
+        if (string.IsNullOrEmpty(details))
+        {
+            return [];
+        }
+
+        var rawLines = details.ReplaceLineEndings("\n").Split('\n');
+        var startIndex = !string.IsNullOrEmpty(headerToSkip) && rawLines.Length > 0 &&
+            string.Equals(rawLines[0].Trim(), headerToSkip.Trim(), StringComparison.Ordinal)
+                ? 1
+                : 0;
+        var result = new List<ConsoleStackTraceLine>(rawLines.Length - startIndex);
+        for (var i = startIndex; i < rawLines.Length; i++)
+        {
+            var rawLine = rawLines[i];
+            Match match;
+            try
+            {
+                match = StackTraceFileRegex.Match(rawLine);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                result.Add(new ConsoleStackTraceLine(rawLine));
+                continue;
+            }
+
+            if (!match.Success ||
+                !int.TryParse(match.Groups["line"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var lineNumber) ||
+                lineNumber <= 0)
+            {
+                result.Add(new ConsoleStackTraceLine(rawLine));
+                continue;
+            }
+
+            var path = match.Groups["path"].Value.Trim();
+            var prefix = match.Groups["prefix"].Value;
+            var suffix = match.Groups["suffix"].Value;
+            var display = $"{Path.GetFileName(path)}:{lineNumber.ToString(CultureInfo.InvariantCulture)}";
+            var toolTip = $"{path}:{lineNumber.ToString(CultureInfo.InvariantCulture)}";
+
+            RelayCommand? openCommand = null;
+            if (sourceNavigation is not null &&
+                Uri.TryCreate(path, UriKind.Absolute, out var uri))
+            {
+                var location = new SourceLocation(path, uri, lineNumber, 1, SourceOriginKind.CSharp);
+                openCommand = new RelayCommand(
+                    () => sourceNavigation.Open(location),
+                    () => sourceNavigation.CanOpen(location));
+            }
+
+            result.Add(new ConsoleStackTraceLine(prefix, display, toolTip, suffix, openCommand));
+        }
+
+        return result;
+    }
 
     public ObservableCollection<ConsolePropertyItemViewModel> FilteredProperties { get; }
 
@@ -240,6 +342,7 @@ internal sealed class ConsoleLogRowViewModel : ObservableObject, IDisposable
     private readonly Action<string, string, bool> _filterPropertyAction;
     private readonly Action<string, CopyFeedbackState?> _copyTextAction;
     private readonly Action<object>? _locateElementAction;
+    private readonly ISourceNavigationService? _sourceNavigation;
 
     private ConsoleTimestampTip? _timestampTip;
     private ConsoleLogDetailViewModel? _detailContent;
@@ -255,13 +358,15 @@ internal sealed class ConsoleLogRowViewModel : ObservableObject, IDisposable
         Action<string, string, bool> filterPropertyAction,
         Action<string, CopyFeedbackState?> copyTextAction,
         Action<object>? locateElementAction,
-        bool initiallyExpanded = false)
+        bool initiallyExpanded = false,
+        ISourceNavigationService? sourceNavigation = null)
     {
         Record = record;
         _expandedChangedCallback = expandedChangedCallback;
         _filterPropertyAction = filterPropertyAction;
         _copyTextAction = copyTextAction;
         _locateElementAction = locateElementAction;
+        _sourceNavigation = sourceNavigation;
 
         TimestampText = (record.LastTimestamp ?? record.Timestamp).ToLocalTime().ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture);
         LevelBadgeText = ConsoleLogExporter.FormatShortLevel(record.Level);
@@ -478,7 +583,7 @@ internal sealed class ConsoleLogRowViewModel : ObservableObject, IDisposable
     }
 
     private ConsoleLogDetailViewModel CreateDetail() =>
-        new(Record, _filterPropertyAction, _copyTextAction, _locateElementAction);
+        new(Record, _filterPropertyAction, _copyTextAction, _locateElementAction, _sourceNavigation);
 
     private static string BuildSummary(string message)
     {

@@ -12,6 +12,8 @@ internal interface IOverflowTabItem : INotifyPropertyChanged
 
     int BadgeCount { get; }
 
+    bool IsDangerBadge => false;
+
     ICommand SelectCommand { get; }
 }
 
@@ -249,7 +251,7 @@ internal sealed class OverflowTabBar : Panel
 
     private void OnItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(IOverflowTabItem.BadgeCount))
+        if (e.PropertyName is nameof(IOverflowTabItem.BadgeCount) or nameof(IOverflowTabItem.IsDangerBadge))
         {
             foreach (var slot in _slots)
             {
@@ -316,6 +318,7 @@ internal sealed class OverflowTabBar : Panel
         {
             var count = Item.BadgeCount;
             Badge.IsVisible = count > 0;
+            Badge.Classes.Set("danger", Item.IsDangerBadge);
             BadgeText.Text = count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
         }
     }

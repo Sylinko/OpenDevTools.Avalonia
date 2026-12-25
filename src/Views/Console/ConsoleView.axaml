@@ -661,11 +661,36 @@
                                   Foreground="{DynamicResource DevDangerBrush}"
                                   Text="{Binding ExceptionHeader}"
                                   TextWrapping="Wrap"/>
-                                <SelectableTextBlock
-                                  Classes="mono" FontSize="10.5"
-                                  Foreground="{DynamicResource DevTextBrush}"
-                                  Text="{Binding ExceptionDetails}"
-                                  TextWrapping="Wrap"/>
+                                <ItemsControl ItemsSource="{Binding ExceptionLines}">
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="console:ConsoleStackTraceLine">
+                                      <WrapPanel Orientation="Horizontal">
+                                        <SelectableTextBlock
+                                          Classes="mono" FontSize="10.5"
+                                          Foreground="{DynamicResource DevTextBrush}"
+                                          Text="{Binding PrefixText}"
+                                          TextWrapping="Wrap"/>
+                                        <Button
+                                          Classes="dev-link-btn"
+                                          Margin="2,0,0,0" Padding="2,0"
+                                          VerticalAlignment="Center"
+                                          Command="{Binding OpenSourceCommand}"
+                                          IsVisible="{Binding HasSourceLink}"
+                                          ToolTip.Tip="{Binding SourceToolTip}">
+                                          <TextBlock
+                                            Classes="mono" FontSize="10.5"
+                                            Text="{Binding SourceDisplayText}"/>
+                                        </Button>
+                                        <SelectableTextBlock
+                                          Classes="mono" FontSize="10.5"
+                                          Foreground="{DynamicResource DevTextBrush}"
+                                          IsVisible="{Binding HasSuffix}"
+                                          Text="{Binding SuffixText}"
+                                          TextWrapping="Wrap"/>
+                                      </WrapPanel>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                               </StackPanel>
                             </Border>
                           </StackPanel>

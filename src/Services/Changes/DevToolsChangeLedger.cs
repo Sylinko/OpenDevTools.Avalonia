@@ -265,7 +265,9 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
         return RevertEntries(targets);
     }
 
-    public int RevertAll()
+    public int RevertAll() => RevertAll(out _);
+
+    public int RevertAll(out Action? undoAction)
     {
         List<ChangeEntry> targets;
         lock (_sync)
@@ -273,7 +275,25 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
             targets = [.. _entries];
         }
 
-        return RevertEntries(targets);
+        var reverted = RevertEntriesWithList(targets);
+        if (reverted.Count == 0)
+        {
+            undoAction = null;
+            return 0;
+        }
+
+        var undone = false;
+        undoAction = () =>
+        {
+            if (undone)
+            {
+                return;
+            }
+
+            undone = true;
+            RestoreRevertedEntries(reverted);
+        };
+        return reverted.Count;
     }
 
     public void MarkApplied(IEnumerable<Guid> entryIds)
@@ -368,7 +388,9 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
         }
     }
 
-    private int RevertEntries(List<ChangeEntry> targets)
+    private int RevertEntries(List<ChangeEntry> targets) => RevertEntriesWithList(targets).Count;
+
+    private List<ChangeEntry> RevertEntriesWithList(List<ChangeEntry> targets)
     {
         var reverted = new List<ChangeEntry>();
         foreach (var entry in targets)
@@ -381,7 +403,7 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
 
         if (reverted.Count == 0)
         {
-            return 0;
+            return reverted;
         }
 
         lock (_sync)
@@ -393,7 +415,141 @@ internal sealed class DevToolsChangeLedger(ISourceLocator sourceLocator) : Obser
         }
 
         NotifyEntriesChanged();
-        return reverted.Count;
+        return reverted;
+    }
+
+    private void RestoreRevertedEntries(List<ChangeEntry> reverted)
+    {
+        var restored = new List<ChangeEntry>();
+        foreach (var entry in reverted)
+        {
+            if (TryReapplyCurrent(entry))
+            {
+                restored.Add(entry);
+            }
+        }
+
+        if (restored.Count == 0)
+        {
+            return;
+        }
+
+        lock (_sync)
+        {
+            foreach (var entry in restored)
+            {
+                if (!_entries.Contains(entry))
+                {
+                    _entries.Add(entry);
+                }
+            }
+        }
+
+        NotifyEntriesChanged();
+    }
+
+    private bool TryReapplyCurrent(ChangeEntry entry)
+    {
+        if (!entry.TargetRef.TryGetTarget(out var target))
+        {
+            return false;
+        }
+
+        lock (_sync)
+        {
+            _revertDepth++;
+        }
+
+        try
+        {
+            if (entry.IsStyleClassChange && target is StyledElement styledElement)
+            {
+                if (entry.CurrentClassPresent)
+                {
+                    if (!styledElement.Classes.Contains(entry.PropertyName))
+                    {
+                        styledElement.Classes.Add(entry.PropertyName);
+                    }
+                }
+                else
+                {
+                    styledElement.Classes.Remove(entry.PropertyName);
+                }
+
+                return true;
+            }
+
+            if (entry.AvaloniaProperty is { } ap && target is AvaloniaObject avaloniaObject)
+            {
+                if (entry.CurrentExpression?.Recipe is { } curRecipe)
+                {
+                    return AvaloniaInternals.TryApplyExpression(avaloniaObject, ap, curRecipe, out _);
+                }
+
+                if (entry.IsCleared && !ap.IsDirect)
+                {
+                    AvaloniaInternals.ClearValueAndDetachLocalBindings(avaloniaObject, ap);
+                    return true;
+                }
+
+                avaloniaObject.SetValue(ap, entry.CurrentValue);
+                return true;
+            }
+
+            if (entry.ClrProperty is { CanWrite: true } clrProperty)
+            {
+                clrProperty.SetValue(target, entry.CurrentValue);
+                return true;
+            }
+
+            if (entry.ClrField is { IsInitOnly: false, IsLiteral: false } clrField)
+            {
+                clrField.SetValue(target, entry.CurrentValue);
+                return true;
+            }
+
+            if (entry is { EntryKind: PropertyEntryKind.DictionaryEntry, DictionaryKey: { } dictKey })
+            {
+                if (target is IResourceDictionary resourceDictionary)
+                {
+                    if (resourceDictionary.IsReadOnly)
+                    {
+                        return false;
+                    }
+
+                    if (entry.IsCleared)
+                    {
+                        resourceDictionary.Remove(dictKey);
+                    }
+                    else
+                    {
+                        resourceDictionary[dictKey] = entry.CurrentValue;
+                    }
+
+                    return true;
+                }
+
+                if (CollectionAdapterRegistry.TryCreate(target) is { } adapter)
+                {
+                    return entry.IsCleared
+                        ? adapter.TryRemove(dictKey, out _, out _)
+                        : adapter.TrySetValue(dictKey, entry.CurrentValue, out _);
+                }
+            }
+
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            lock (_sync)
+            {
+                _revertDepth--;
+            }
+        }
     }
 
     private bool TryRestoreBaseline(ChangeEntry entry)

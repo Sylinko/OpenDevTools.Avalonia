@@ -191,7 +191,7 @@ public class ChangesViewTests
                         (_, _) => { },
                         _ => { },
                         () => { },
-                        _ => { });
+                        (_, _) => { });
                     Assert.Multiple(() =>
                     {
                         Assert.That(conflicts.Count, Is.EqualTo(2));

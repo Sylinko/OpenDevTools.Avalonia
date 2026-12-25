@@ -1263,26 +1263,24 @@
 
   <Style Selector="Border.dev-change-card">
     <Setter Property="Background" Value="{DynamicResource DevSurfaceBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="Margin" Value="0,0,0,8"/>
   </Style>
 
   <Style Selector="Border.dev-change-card-header">
     <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
-    <Setter Property="CornerRadius" Value="5,5,0,0"/>
-    <Setter Property="Padding" Value="8,5"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Padding" Value="9,6"/>
   </Style>
-  <Style Selector="Border.dev-change-card-header.collapsed">
-    <Setter Property="CornerRadius" Value="5"/>
+  <Style Selector="Border.dev-change-card-header:pointerover">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
   </Style>
 
   <Style Selector="Border.dev-change-row">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
     <Setter Property="BorderThickness" Value="0,1,0,0"/>
-    <Setter Property="Padding" Value="8,6"/>
+    <Setter Property="Padding" Value="9,7"/>
   </Style>
   <Style Selector="Border.dev-change-row:pointerover">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>

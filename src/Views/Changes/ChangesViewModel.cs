@@ -28,7 +28,7 @@ internal sealed class ChangeItemViewModel : ObservableObject
 {
     private readonly DevToolsChangeLedger _ledger;
     private readonly Action _selectionChangedCallback;
-    private readonly Action<object> _locateElementCallback;
+    private readonly Action<object, AvaloniaProperty?> _locateElementCallback;
     private bool _isSyncingSelection;
 
     public ChangeItemViewModel(
@@ -41,7 +41,7 @@ internal sealed class ChangeItemViewModel : ObservableObject
         Action<string, string> copyText,
         Action<ChangeItemViewModel> focusCallback,
         Action selectionChangedCallback,
-        Action<object> locateElementCallback)
+        Action<object, AvaloniaProperty?> locateElementCallback)
     {
         Entry = entry;
         ShowElementLabel = showElementLabel;
@@ -212,7 +212,7 @@ internal sealed class ChangeItemViewModel : ObservableObject
     {
         if (Entry.RootTargetRef.TryGetTarget(out var rootTarget))
         {
-            _locateElementCallback(rootTarget);
+            _locateElementCallback(rootTarget, Entry.AvaloniaProperty);
         }
     }
 
@@ -468,6 +468,8 @@ internal sealed class ChangeGroupViewModel : ObservableObject
 
     public int TotalCount => Items.Count;
 
+    public string CollapsedCountText => TotalCount == 1 ? "1 change" : $"{TotalCount} changes";
+
     public int PendingCount { get; }
 
     public bool AllDone => PendingCount == 0;
@@ -644,7 +646,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
 {
     private readonly DevToolsSession _session;
     private readonly Func<IClipboard?> _clipboardProvider;
-    private readonly Action<object> _navigateToElement;
+    private readonly Action<object, AvaloniaProperty?> _navigateToElement;
     private readonly HashSet<string> _collapsedGroupKeys = new(StringComparer.Ordinal);
     private readonly DebounceExecutor<DispatcherDebounceTimer> _promptNoteDebouncer;
     private ChangesGroupMode _groupMode = ChangesGroupMode.ByElement;
@@ -667,6 +669,14 @@ internal sealed class ChangesViewModel : ActivatableViewModel
         DevToolsSession session,
         Func<IClipboard?> clipboardProvider,
         Action<object> navigateToElement)
+        : this(session, clipboardProvider, (target, _) => navigateToElement(target))
+    {
+    }
+
+    public ChangesViewModel(
+        DevToolsSession session,
+        Func<IClipboard?> clipboardProvider,
+        Action<object, AvaloniaProperty?> navigateToElement)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _clipboardProvider = clipboardProvider ?? throw new ArgumentNullException(nameof(clipboardProvider));
@@ -699,7 +709,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
         SelectNoneCommand = new RelayCommand(() => SetAllVisibleSelected(false), () => Groups.Count > 0);
         ClearDoneCommand = new RelayCommand(() => _session.ChangeLedger.ClearApplied(), () => DoneCount > 0);
         PruneUnloadedCommand = new RelayCommand(() => _session.ChangeLedger.PruneDeadTargets(), () => HasUnloadedEntries);
-        RevertAllCommand = new RelayCommand(() => _session.ChangeLedger.RevertAll(), () => HasRevertibleChanges);
+        RevertAllCommand = new RelayCommand(RevertAllWithUndo, () => HasRevertibleChanges);
         OpenActiveSourceCommand = new RelayCommand(OpenActiveSource, () => CanOpenActiveSource);
         CopyActiveSourcePathCommand = new RelayCommand(CopyActiveSourcePath, () => ActiveSourceLocation is not null);
 
@@ -1177,7 +1187,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
                 _session.SourceNavigationService,
                 CopyTextWithFeedback,
                 OnGroupFocused,
-                _navigateToElement,
+                target => _navigateToElement(target, null),
                 OnGroupExpandedChanged,
                 OnItemSelectionChanged));
         }
@@ -1231,7 +1241,7 @@ internal sealed class ChangesViewModel : ActivatableViewModel
                 _session.SourceNavigationService,
                 CopyTextWithFeedback,
                 OnGroupFocused,
-                _navigateToElement,
+                target => _navigateToElement(target, null),
                 OnGroupExpandedChanged,
                 OnItemSelectionChanged,
                 bucket.CustomSourceLinkText));
@@ -1258,6 +1268,22 @@ internal sealed class ChangesViewModel : ActivatableViewModel
             OnItemFocused,
             OnItemSelectionChanged,
             _navigateToElement);
+    }
+
+    private void RevertAllWithUndo()
+    {
+        var revertedCount = _session.ChangeLedger.RevertAll(out var undoAction);
+        if (revertedCount <= 0)
+        {
+            return;
+        }
+
+        _session.ToastService.Show(
+            $"Reverted {revertedCount} live {(revertedCount == 1 ? "change" : "changes")}.",
+            DevToolsToastSeverity.Info,
+            TimeSpan.FromSeconds(5),
+            actionLabel: undoAction is not null ? "Undo" : null,
+            action: undoAction);
     }
 
     private bool MatchesVisibilityOptions(ChangeEntry entry, IReadOnlyDictionary<Guid, ChangeConflictGroup> conflicts)

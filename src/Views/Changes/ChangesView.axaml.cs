@@ -34,10 +34,13 @@ internal partial class ChangesView : DevUserControl<ChangesViewModel>
     private void OnGroupHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is Visual host &&
+            e.GetCurrentPoint(host).Properties.IsLeftButtonPressed &&
             !IsInteractiveChild(e.Source, host) &&
             host.DataContext is ChangeGroupViewModel group)
         {
             group.FocusGroupCommand.Execute(null);
+            group.ToggleExpandCommand.Execute(null);
+            e.Handled = true;
         }
     }
 

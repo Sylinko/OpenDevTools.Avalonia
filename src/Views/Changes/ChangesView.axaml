@@ -175,12 +175,13 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="changes:ChangeGroupViewModel">
                   <Border Classes="dev-change-card">
-                    <StackPanel>
-                      <!--  Card Header  -->
-                      <Border
-                        Classes="dev-change-card-header"
-                        Classes.collapsed="{Binding !IsExpanded}"
-                        PointerPressed="OnGroupHeaderPointerPressed">
+                    <Panel>
+                      <controls:RoundedClipBorder CornerRadius="6">
+                        <StackPanel>
+                          <!--  Card Header  -->
+                          <Border
+                            Classes="dev-change-card-header"
+                            PointerPressed="OnGroupHeaderPointerPressed">
                         <DockPanel LastChildFill="True">
                           <CheckBox
                             DockPanel.Dock="Left" MinWidth="0"
@@ -228,20 +229,6 @@
                               <controls:DevIcon
                                 Kind="Undo" Size="12"/>
                             </Button>
-                            <Button
-                              Classes="dev-icon-btn" Width="22"
-                              Height="22"
-                              Command="{Binding ToggleExpandCommand}"
-                              ToolTip.Tip="Collapse / expand group">
-                              <Panel>
-                                <controls:DevIcon
-                                  IsVisible="{Binding IsExpanded}"
-                                  Kind="ChevronDown" Size="11"/>
-                                <controls:DevIcon
-                                  IsVisible="{Binding !IsExpanded}"
-                                  Kind="ChevronRight" Size="11"/>
-                              </Panel>
-                            </Button>
                           </StackPanel>
 
                           <DockPanel
@@ -267,6 +254,14 @@
                               FontSize="10.5"
                               IsVisible="{Binding HasSubtitle}"
                               Text="{Binding Subtitle}"/>
+
+                            <Border
+                              Classes="dev-pill" DockPanel.Dock="Right"
+                              Margin="6,0,0,0"
+                              IsVisible="{Binding !IsExpanded}"
+                              ToolTip.Tip="Click header to expand">
+                              <TextBlock Text="{Binding CollapsedCountText}"/>
+                            </Border>
 
                             <Button
                               Classes="dev-link-btn" HorizontalAlignment="Left"
@@ -460,6 +455,15 @@
                                   <Button
                                     Classes="dev-icon-btn" Width="22"
                                     Height="22"
+                                    Command="{Binding LocateElementCommand}"
+                                    IsVisible="{Binding CanLocateElement}"
+                                    ToolTip.Tip="Locate property in Elements">
+                                    <controls:DevIcon
+                                      Kind="Elements" Size="12"/>
+                                  </Button>
+                                  <Button
+                                    Classes="dev-icon-btn" Width="22"
+                                    Height="22"
                                     Command="{Binding CopyXamlCommand}"
                                     ToolTip.Tip="Copy XAML snippet">
                                     <controls:DevIcon
@@ -490,7 +494,14 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                    </StackPanel>
+                        </StackPanel>
+                      </controls:RoundedClipBorder>
+                      <Border
+                        BorderBrush="{DynamicResource DevBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        IsHitTestVisible="False"/>
+                    </Panel>
                   </Border>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

@@ -1002,7 +1002,8 @@ internal sealed class ConsoleViewModel : ActivatableViewModel
             (key, value, isExclude) => AddFilterChip(new ConsoleFilterChip(ConsoleFilterChipKind.Property, key, value, isExclude)),
             CopyTextWithFeedback,
             _locateElementAction,
-            initiallyExpanded);
+            initiallyExpanded,
+            _session.SourceNavigationService);
 
     private void OnRowExpandedChanged(ConsoleLogRowViewModel row, bool isExpanded)
     {

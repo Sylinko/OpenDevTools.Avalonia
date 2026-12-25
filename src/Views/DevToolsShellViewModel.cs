@@ -1,5 +1,6 @@
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Services.Console;
 using OpenDevTools.Avalonia.Views.Changes;
 using OpenDevTools.Avalonia.Views.Console;
 using OpenDevTools.Avalonia.Views.Elements;
@@ -25,7 +26,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         _selectedViewKind = session.Options.LaunchView;
 
         Elements = new ElementsViewModel(session, OpenTargetInGlobalEvents, () => window.Clipboard);
-        Changes = new ChangesViewModel(session, () => window.Clipboard, NavigateToElement);
+        Changes = new ChangesViewModel(session, () => window.Clipboard, NavigateToElementAndProperty);
         Events = new EventsViewModel(session, () => window.Clipboard, NavigateToElement);
         Console = new ConsoleViewModel(session, () => window.Clipboard, NavigateToElement);
         Settings = new SettingsViewModel(session, () => window.Clipboard);
@@ -42,19 +43,26 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         {
             BadgeCount = _session.ChangeLedger.PendingCount,
         };
+        var consoleTab = new NavTabItem(DevToolsViewKind.Console, "Console", DevIconKind.Console, SelectView)
+        {
+            IsDangerBadge = true,
+        };
 
         Tabs =
         [
             new NavTabItem(DevToolsViewKind.Elements, "Elements", DevIconKind.Elements, SelectView),
             changesTab,
             new NavTabItem(DevToolsViewKind.Events, "Events", DevIconKind.Events, SelectView),
-            new NavTabItem(DevToolsViewKind.Console, "Console", DevIconKind.Console, SelectView),
+            consoleTab,
             new NavTabItem(DevToolsViewKind.HotKeys, "HotKeys", DevIconKind.HotKeys, SelectView),
             new NavTabItem(DevToolsViewKind.Settings, "Settings", DevIconKind.Settings, SelectView),
         ];
 
         _session.ChangeLedger.EntriesChanged += OnChangeLedgerEntriesChanged;
         _subscriptions.Add(Disposable.Create(() => _session.ChangeLedger.EntriesChanged -= OnChangeLedgerEntriesChanged));
+
+        _session.LogCollector.LogsChanged += OnConsoleLogsChanged;
+        _subscriptions.Add(Disposable.Create(() => _session.LogCollector.LogsChanged -= OnConsoleLogsChanged));
 
         SpeedPresets =
         [
@@ -138,6 +146,8 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public PopupFreezeService PopupFreeze => _session.PopupFreezeService;
 
     public LiveRefreshHoldService RefreshHold => _session.RefreshHold;
+
+    public DevToolsToastService Toasts => _session.ToastService;
 
     public ElementPickerService Picker => _session.PickerService;
 
@@ -287,6 +297,12 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         Elements.SelectTarget(target);
     }
 
+    private void NavigateToElementAndProperty(object target, AvaloniaProperty? property)
+    {
+        SelectView(DevToolsViewKind.Elements);
+        Elements.NavigateToElementAndProperty(target, property);
+    }
+
     private void OpenTargetInGlobalEvents(object target)
     {
         SelectView(DevToolsViewKind.Events);
@@ -296,6 +312,15 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
     public void SelectView(DevToolsViewKind kind)
     {
         SelectedViewKind = kind;
+        if (kind == DevToolsViewKind.Console)
+        {
+            var consoleTab = Tabs.FirstOrDefault(static tab => tab.Kind == DevToolsViewKind.Console);
+            if (consoleTab is not null)
+            {
+                consoleTab.BadgeCount = 0;
+            }
+        }
+
         foreach (var (viewKind, view) in _activatableViews)
         {
             view.IsViewActive = viewKind == kind;
@@ -407,6 +432,61 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void OnConsoleLogsChanged(ConsoleLogChangeKind kind, DevToolsLogRecord? record)
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        if (kind == ConsoleLogChangeKind.Cleared)
+        {
+            UpdateConsoleUnreadBadge(reset: true);
+            return;
+        }
+
+        if (kind == ConsoleLogChangeKind.Added &&
+            record is { Level: DevToolsLogLevel.Error or DevToolsLogLevel.Fatal } &&
+            SelectedViewKind != DevToolsViewKind.Console)
+        {
+            UpdateConsoleUnreadBadge(reset: false);
+        }
+    }
+
+    private void UpdateConsoleUnreadBadge(bool reset)
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => UpdateConsoleUnreadBadge(reset));
+            return;
+        }
+
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        var consoleTab = Tabs.FirstOrDefault(static tab => tab.Kind == DevToolsViewKind.Console);
+        if (consoleTab is null)
+        {
+            return;
+        }
+
+        if (reset)
+        {
+            consoleTab.BadgeCount = 0;
+        }
+        else if (SelectedViewKind != DevToolsViewKind.Console)
+        {
+            consoleTab.BadgeCount++;
+        }
+    }
+
     private void OnWindowActualThemeChanged(object? sender, EventArgs e)
     {
         _isDarkTheme = Window.ActualThemeVariant == ThemeVariant.Dark;
@@ -438,6 +518,12 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         }
 
         public int BadgeCount
+        {
+            get;
+            set => SetProperty(ref field, value);
+        }
+
+        public bool IsDangerBadge
         {
             get;
             set => SetProperty(ref field, value);

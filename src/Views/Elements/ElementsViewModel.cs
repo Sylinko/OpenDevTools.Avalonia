@@ -350,6 +350,8 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         }
     }
 
+    public event EventHandler<ElementTreeNode>? ScrollToNodeRequested;
+
     public void SelectTarget(object target)
     {
         if (_rootNode is null)
@@ -372,6 +374,8 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         {
             _isSyncingSelection = false;
         }
+
+        ScrollToNodeRequested?.Invoke(this, node);
     }
 
     public void NavigateToElementAndProperty(object target, AvaloniaProperty? property = null)
@@ -1023,6 +1027,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         if (_rootNode?.FindOrExpandNodeForTarget(target) is { } match)
         {
             SelectedNode = match;
+            ScrollToNodeRequested?.Invoke(this, match);
         }
 
         var countText = _searchMatchesCapped ? $"{_searchMatches.Count}+" : _searchMatches.Count.ToString(CultureInfo.InvariantCulture);

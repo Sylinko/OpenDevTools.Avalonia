@@ -19,6 +19,8 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
     private readonly List<PopupHostAttachment> _activePopupHosts = [];
     private LiveRefreshScheduler? _reconcileScheduler;
     private string? _classesText;
+    private bool _isEffectivelyHidden;
+    private string? _visibilityBadgeText;
     private bool _isChildrenInitialized;
     private bool _isDisposed;
 
@@ -54,6 +56,13 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
                 AvaloniaInternals.SubscribeClassesChanged(
                     styledElement.Classes,
                     classesScheduler.Request));
+        }
+
+        if (target is Visual visual)
+        {
+            UpdateVisibilityState(visual);
+            visual.PropertyChanged += OnVisualVisibilityPropertyChanged;
+            _subscriptions.Add(Disposable.Create(() => visual.PropertyChanged -= OnVisualVisibilityPropertyChanged));
         }
     }
 
@@ -91,11 +100,17 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
 
     public bool HasBadge => !string.IsNullOrEmpty(BadgeText);
 
+    public bool IsEffectivelyHidden => _isEffectivelyHidden;
+
+    public string? VisibilityBadgeText => _visibilityBadgeText;
+
+    public bool HasVisibilityBadge => !string.IsNullOrEmpty(_visibilityBadgeText);
+
     public FontWeight LabelFontWeight => !IsTemplatePart && Target is TopLevel or ContextMenu or IPopupHost or Application ?
         FontWeight.SemiBold :
         FontWeight.Normal;
 
-    public double LabelOpacity => IsTemplatePart ? 0.68 : 1.0;
+    public double LabelOpacity => _isEffectivelyHidden ? 0.45 : (IsTemplatePart ? 0.68 : 1.0);
 
     public bool IsExpanded
     {
@@ -537,6 +552,38 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         }
 
         ClassesText = nonPseudo.Count > 0 ? string.Concat(nonPseudo) : null;
+    }
+
+    private void OnVisualVisibilityPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (!_isDisposed &&
+            sender is Visual visual &&
+            (e.Property == Visual.IsVisibleProperty || e.Property == Visual.OpacityProperty))
+        {
+            UpdateVisibilityState(visual);
+        }
+    }
+
+    private void UpdateVisibilityState(Visual visual)
+    {
+        var nextHidden = !visual.IsVisible || visual.Opacity <= 0.001;
+        var nextBadge = !visual.IsVisible
+            ? "hidden"
+            : visual.Opacity <= 0.001
+                ? "opacity:0"
+                : null;
+
+        if (nextHidden == _isEffectivelyHidden && string.Equals(nextBadge, _visibilityBadgeText, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _isEffectivelyHidden = nextHidden;
+        _visibilityBadgeText = nextBadge;
+        RaisePropertyChanged(nameof(IsEffectivelyHidden));
+        RaisePropertyChanged(nameof(VisibilityBadgeText));
+        RaisePropertyChanged(nameof(HasVisibilityBadge));
+        RaisePropertyChanged(nameof(LabelOpacity));
     }
 
     private static string? ComputeBadgeText(object target, ElementTreeNode? parent, bool isTemplatePart)

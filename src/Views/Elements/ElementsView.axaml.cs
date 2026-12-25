@@ -13,7 +13,59 @@ internal partial class ElementsView : DevUserControl<ElementsViewModel>
 
     protected override void OnViewModelAttached(ElementsViewModel viewModel, CompositeDisposable subscriptions)
     {
+        viewModel.ScrollToNodeRequested += OnScrollToNodeRequested;
+        subscriptions.Add(Disposable.Create(() => viewModel.ScrollToNodeRequested -= OnScrollToNodeRequested));
         subscriptions.SubscribePropertyChanged(viewModel, OnViewModelPropertyChanged);
+    }
+
+    private void OnScrollToNodeRequested(object? sender, ElementTreeNode node)
+    {
+        Dispatcher.UIThread.Post(() => ScrollTreeNodeIntoView(node, remainingRetries: 1), DispatcherPriority.Loaded);
+    }
+
+    private void ScrollTreeNodeIntoView(ElementTreeNode node, int remainingRetries)
+    {
+        if (!ElementTree.IsAttachedToVisualTree())
+        {
+            return;
+        }
+
+        if (ElementTree.TreeContainerFromItem(node) is { } directContainer)
+        {
+            directContainer.BringIntoView();
+            return;
+        }
+
+        // Realize ancestor containers top-down so virtualized/newly expanded targets can scroll into view.
+        var chain = new Stack<ElementTreeNode>();
+        for (var current = node; current is not null; current = current.Parent)
+        {
+            chain.Push(current);
+        }
+
+        while (chain.Count > 0)
+        {
+            var step = chain.Pop();
+            if (step.Parent is not null)
+            {
+                step.Parent.IsExpanded = true;
+            }
+
+            ElementTree.UpdateLayout();
+            if (ElementTree.TreeContainerFromItem(step) is { } container)
+            {
+                container.BringIntoView();
+            }
+        }
+
+        if (ElementTree.TreeContainerFromItem(node) is { } finalContainer)
+        {
+            finalContainer.BringIntoView();
+        }
+        else if (remainingRetries > 0)
+        {
+            Dispatcher.UIThread.Post(() => ScrollTreeNodeIntoView(node, remainingRetries - 1), DispatcherPriority.Loaded);
+        }
     }
 
     protected override void OnViewModelDetached(ElementsViewModel viewModel)
