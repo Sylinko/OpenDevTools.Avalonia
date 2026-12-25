@@ -69,4 +69,5 @@ internal enum DevIconKind
     Diamond,
     CornerLeftUp,
     Layers,
+    Download,
 }

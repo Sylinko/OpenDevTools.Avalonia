@@ -70,6 +70,12 @@ internal sealed class DevToolsSettingsData
 
     public string? ConsoleCaptureFilter { get; set; }
 
+    public AiExportPreset? AiExportPreset { get; set; }
+
+    public AiRedactionMode? AiExportRedactionMode { get; set; }
+
+    public bool? AiExportIncludeSourceContext { get; set; }
+
     public bool? IsAccelerateBannerDismissed { get; set; }
 }
 

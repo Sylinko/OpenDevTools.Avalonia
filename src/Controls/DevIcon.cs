@@ -91,6 +91,7 @@ internal sealed class DevIcon : Control
             [DevIconKind.Diamond] = "M12 3l8 9l-8 9l-8 -9z",
             [DevIconKind.CornerLeftUp] = "M18 18h-6a3 3 0 0 1 -3 -3v-10l-4 4m8 0l-4 -4",
             [DevIconKind.Layers] = "M12 4l-8 4l8 4l8 -4l-8 -4 M4 12l8 4l8 -4 M4 16l8 4l8 -4",
+            [DevIconKind.Download] = "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2 M7 11l5 5l5 -5 M12 4l0 12",
         };
 
     static DevIcon()

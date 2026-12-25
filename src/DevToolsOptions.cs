@@ -81,4 +81,9 @@ public class DevToolsOptions
     /// Gets or initializes the <see cref="ConsoleOptions"/> used to configure the Console log collector and sources.
     /// </summary>
     public ConsoleOptions Console { get; init; } = new();
+
+    /// <summary>
+    /// Gets or initializes the <see cref="AiExportOptions"/> used to configure AI-oriented diagnostic exports.
+    /// </summary>
+    public AiExportOptions AiExport { get; init; } = new();
 }

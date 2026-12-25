@@ -56,6 +56,7 @@ public sealed class FilePickerHandler : BaseRenderToStreamHandler
                 new FilePickerSaveOptions
                 {
                     SuggestedStartLocation = defaultFolder,
+                    SuggestedFileName = ScreenshotClipboardHelper.BuildSuggestedFileName(control),
                     Title = _title,
                     FileTypeChoices = [FilePickerFileTypes.ImagePng],
                     DefaultExtension = ".png",

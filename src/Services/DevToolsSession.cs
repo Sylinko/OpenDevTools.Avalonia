@@ -2,6 +2,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Raw;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Internals;
+using OpenDevTools.Avalonia.Services.AiExport;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.Console;
 using OpenDevTools.Avalonia.Services.Events;
@@ -57,6 +58,7 @@ internal sealed class DevToolsSession : IDisposable
             SourceSnippetReader = new SourceSnippetReader();
             ChangeExportService = new ChangeExportService(XamlValueSerializer, SourceSnippetReader);
             SourceNavigationService = new SourceNavigationService(Options, Settings);
+            AiExportService = new AiExportService(this);
 
             PickerService = new ElementPickerService(RootRegistry, ClockService, PopupFreezeService, SourceLocator, Options.HotKeys);
             _disposables.Add(PickerService);
@@ -111,6 +113,8 @@ internal sealed class DevToolsSession : IDisposable
     public SourceSnippetReader SourceSnippetReader { get; }
 
     public ChangeExportService ChangeExportService { get; }
+
+    public AiExportService AiExportService { get; }
 
     public IPropertyMutationRecorder MutationRecorder => ChangeLedger;
 

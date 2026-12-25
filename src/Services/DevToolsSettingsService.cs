@@ -291,6 +291,24 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         set => SetSetting(ref field, value ?? string.Empty);
     } = string.Empty;
 
+    public AiExportPreset AiExportPreset
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = AiExportPreset.Standard;
+
+    public AiRedactionMode AiExportRedactionMode
+    {
+        get;
+        set => SetSetting(ref field, value);
+    } = AiRedactionMode.Secrets;
+
+    public bool AiExportIncludeSourceContext
+    {
+        get;
+        set => SetSetting(ref field, value);
+    }
+
     public bool IsAccelerateBannerDismissed
     {
         get;
@@ -553,6 +571,13 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         ConsoleCaptureSystemTrace = _options.Console.CaptureSystemTrace;
         ConsoleCaptureStandardOutput = _options.Console.CaptureStandardOutput;
         ConsoleCaptureUnobservedTaskExceptions = _options.Console.CaptureUnobservedTaskExceptions;
+        AiExportPreset = Enum.IsDefined(_options.AiExport.DefaultPreset)
+            ? _options.AiExport.DefaultPreset
+            : AiExportPreset.Standard;
+        AiExportRedactionMode = Enum.IsDefined(_options.AiExport.RedactionMode)
+            ? _options.AiExport.RedactionMode
+            : AiRedactionMode.Secrets;
+        AiExportIncludeSourceContext = _options.AiExport.IncludeSourceContext;
         IsAccelerateBannerDismissed = false;
     }
 
@@ -711,6 +736,21 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         if (data.ConsoleCaptureUnobservedTaskExceptions is { } captureTaskExceptions)
         {
             ConsoleCaptureUnobservedTaskExceptions = captureTaskExceptions;
+        }
+
+        if (data.AiExportPreset is { } aiPreset && Enum.IsDefined(aiPreset))
+        {
+            AiExportPreset = aiPreset;
+        }
+
+        if (data.AiExportRedactionMode is { } aiRedaction && Enum.IsDefined(aiRedaction))
+        {
+            AiExportRedactionMode = aiRedaction;
+        }
+
+        if (data.AiExportIncludeSourceContext is { } aiIncludeSource)
+        {
+            AiExportIncludeSourceContext = aiIncludeSource;
         }
 
         if (data.IsAccelerateBannerDismissed is { } dismissed)
@@ -873,6 +913,9 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
                         ConsoleCaptureUnobservedTaskExceptions = ConsoleCaptureUnobservedTaskExceptions,
                         ConsoleGroupDuplicates = ConsoleGroupDuplicates,
                         ConsoleCaptureFilter = ConsoleCaptureFilter,
+                        AiExportPreset = AiExportPreset,
+                        AiExportRedactionMode = AiExportRedactionMode,
+                        AiExportIncludeSourceContext = AiExportIncludeSourceContext,
                         IsAccelerateBannerDismissed = IsAccelerateBannerDismissed,
                     };
                 }
