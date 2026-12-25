@@ -3,7 +3,8 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:changes="using:OpenDevTools.Avalonia.Views.Changes"
   xmlns:console="using:OpenDevTools.Avalonia.Views.Console"
   xmlns:controls="using:OpenDevTools.Avalonia.Controls" xmlns:elements="using:OpenDevTools.Avalonia.Views.Elements"
-  xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:settings="using:OpenDevTools.Avalonia.Views.Settings"
+  xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:services="using:OpenDevTools.Avalonia.Services"
+  xmlns:settings="using:OpenDevTools.Avalonia.Views.Settings"
   xmlns:views="using:OpenDevTools.Avalonia.Views" Title="OpenDevTools for Avalonia"
   x:DataType="views:DevToolsShellViewModel" ToolTip.ServiceEnabled="False">
   <Window.Styles>
@@ -230,6 +231,58 @@
       <Panel IsVisible="{Binding IsSettingsView}">
         <settings:SettingsView ViewModel="{Binding Settings}"/>
       </Panel>
+
+      <!--  Global Non-Blocking Toast Stack  -->
+      <ItemsControl
+        MaxWidth="380" Margin="0,0,12,12"
+        HorizontalAlignment="Right" VerticalAlignment="Bottom"
+        ItemsSource="{Binding Toasts.Toasts}"
+        ZIndex="50">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="6"/>
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="services:DevToolsToastItem">
+            <Border
+              Classes="dev-toast"
+              Classes.error="{Binding IsError}"
+              Classes.info="{Binding IsInfo}"
+              Classes.success="{Binding IsSuccess}"
+              Classes.warn="{Binding IsWarning}">
+              <Grid
+                ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                <controls:DevIcon
+                  Classes="dev-toast-icon" Grid.Column="0"
+                  VerticalAlignment="Center"
+                  Kind="{Binding IconKind}"
+                  Size="13"/>
+                <TextBlock
+                  Grid.Column="1" VerticalAlignment="Center"
+                  FontSize="11.5"
+                  Text="{Binding Message}"
+                  TextWrapping="Wrap"/>
+                <Button
+                  Classes="dev-small-btn" Grid.Column="2"
+                  VerticalAlignment="Center"
+                  Command="{Binding ActionCommand}"
+                  Content="{Binding ActionLabel}"
+                  IsVisible="{Binding HasAction}"/>
+                <Button
+                  Classes="dev-icon-btn" Grid.Column="3"
+                  Width="20" Height="20"
+                  VerticalAlignment="Center"
+                  Command="{Binding DismissCommand}"
+                  ToolTip.Tip="Dismiss">
+                  <controls:DevIcon
+                    Kind="Close" Size="11"/>
+                </Button>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
     </Panel>
 
     <!--  22px Bottom Status Bar  -->

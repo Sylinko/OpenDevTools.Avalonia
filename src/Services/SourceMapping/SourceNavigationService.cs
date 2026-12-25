@@ -13,6 +13,7 @@ internal sealed class SourceNavigationService : ISourceNavigationService
     private readonly DevToolsSettingsService _settings;
     private readonly Func<ExternalEditorLaunchSpec, bool> _processStarter;
     private readonly Func<string, string?> _executableResolver;
+    private readonly Action<string>? _onOpenFailed;
     private readonly Lazy<ExternalEditorKind> _detectedEditor;
 
     public SourceNavigationService(
@@ -20,12 +21,14 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         DevToolsSettingsService settings,
         Func<ExternalEditorLaunchSpec, bool>? processStarter = null,
         Func<string, string?>? executableResolver = null,
-        ExternalEditorKind? detectedEditorOverride = null)
+        ExternalEditorKind? detectedEditorOverride = null,
+        Action<string>? onOpenFailed = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _processStarter = processStarter ?? StartProcess;
         _executableResolver = executableResolver ?? ResolveExecutable;
+        _onOpenFailed = onOpenFailed;
         _detectedEditor = detectedEditorOverride is { } overrideKind
             ? new Lazy<ExternalEditorKind>(overrideKind)
             : new Lazy<ExternalEditorKind>(
@@ -51,6 +54,17 @@ internal sealed class SourceNavigationService : ISourceNavigationService
     }
 
     public SourceNavigationResult Open(SourceLocation location)
+    {
+        var result = OpenCore(location);
+        if (!result.Success)
+        {
+            _onOpenFailed?.Invoke(result.ErrorMessage ?? "Failed to open source location.");
+        }
+
+        return result;
+    }
+
+    private SourceNavigationResult OpenCore(SourceLocation location)
     {
         if (!location.IsLocalFile || location.FilePath is not { Length: > 0 } filePath)
         {

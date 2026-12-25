@@ -319,6 +319,9 @@
     <Setter Property="CornerRadius" Value="8"/>
     <Setter Property="Background" Value="{DynamicResource DevAccentSolidBrush}"/>
   </Style>
+  <Style Selector="Border.dev-tab-badge.danger">
+    <Setter Property="Background" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
   <Style Selector="TextBlock.dev-tab-badge-text">
     <Setter Property="FontSize" Value="9.5"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
@@ -1572,6 +1575,37 @@
   </Style>
   <Style Selector="ToolTip TextBlock.warn, controls|DevToolTipSurface TextBlock.warn">
     <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+
+  <!--  Non-Blocking Toast Notifications  -->
+  <Style Selector="Border.dev-toast">
+    <Setter Property="Background" Value="{DynamicResource DevPopupBgBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="10,7"/>
+    <Setter Property="BoxShadow" Value="{DynamicResource DevPopupShadow}"/>
+  </Style>
+  <Style Selector="Border.dev-toast.info controls|DevIcon.dev-toast-icon">
+    <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-toast.success">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevSuccessBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-toast.success controls|DevIcon.dev-toast-icon">
+    <Setter Property="Foreground" Value="{DynamicResource DevSuccessBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-toast.warn">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevWarnBorderBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-toast.warn controls|DevIcon.dev-toast-icon">
+    <Setter Property="Foreground" Value="{DynamicResource DevWarnBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-toast.error">
+    <Setter Property="BorderBrush" Value="{DynamicResource DevDangerBrush}"/>
+  </Style>
+  <Style Selector="Border.dev-toast.error controls|DevIcon.dev-toast-icon">
+    <Setter Property="Foreground" Value="{DynamicResource DevDangerBrush}"/>
   </Style>
   <Style Selector="TextBlock.mono">
     <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>

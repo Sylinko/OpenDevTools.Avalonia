@@ -53,12 +53,18 @@ internal sealed class DevToolsSession : IDisposable
             PopupFreezeService = new PopupFreezeService(RootRegistry);
             _disposables.Add(PopupFreezeService);
 
+            ToastService = new DevToolsToastService();
+            _disposables.Add(ToastService);
+
             SourceLocator = new CompositeSourceLocator([new XamlSourceInfoLocator(), new PdbTypeSourceLocator()]);
             ChangeLedger = new DevToolsChangeLedger(SourceLocator);
             XamlValueSerializer = new DefaultXamlValueSerializer();
             SourceSnippetReader = new SourceSnippetReader();
             ChangeExportService = new ChangeExportService(XamlValueSerializer, SourceSnippetReader);
-            SourceNavigationService = new SourceNavigationService(Options, Settings);
+            SourceNavigationService = new SourceNavigationService(
+                Options,
+                Settings,
+                onOpenFailed: message => ToastService.Show(message, DevToolsToastSeverity.Warning));
             AiExportService = new AiExportService(this);
             DetachedInspectors = new DetachableInspectorManager();
             _disposables.Add(DetachedInspectors);
@@ -104,6 +110,8 @@ internal sealed class DevToolsSession : IDisposable
     public PopupFreezeService PopupFreezeService { get; }
 
     public LiveRefreshHoldService RefreshHold { get; } = new();
+
+    public DevToolsToastService ToastService { get; }
 
     public ISourceLocator SourceLocator { get; }
 
