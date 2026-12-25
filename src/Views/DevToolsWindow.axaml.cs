@@ -1,9 +1,11 @@
 using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;
+using OpenDevTools.Avalonia.Views.Changes;
 using OpenDevTools.Avalonia.Views.Console;
 using OpenDevTools.Avalonia.Views.Elements;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
+using OpenDevTools.Avalonia.Views.Events;
 
 namespace OpenDevTools.Avalonia.Views;
 
@@ -105,15 +107,55 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
             return;
         }
 
+        if (ViewModel.IsChangesView)
+        {
+            if (this.GetVisualDescendants().OfType<ChangesView>().FirstOrDefault() is { } changesView)
+            {
+                changesView.FocusFilterBox();
+                e.Handled = true;
+            }
+
+            return;
+        }
+
+        if (ViewModel.IsEventsView)
+        {
+            if (this.GetVisualDescendants().OfType<EventsView>().FirstOrDefault() is { } eventsView)
+            {
+                eventsView.FocusFilterBox();
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         if (!ViewModel.IsElementsView)
         {
             return;
         }
 
-        var isInProperties = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<PropertiesView>().Any() == true;
-        if (isInProperties)
+        if (e.Source is Visual sourceVisual)
         {
-            return;
+            foreach (var ancestor in sourceVisual.GetSelfAndVisualAncestors())
+            {
+                switch (ancestor)
+                {
+                    case PropertiesView:
+                        return;
+                    case StylesView stylesView:
+                        stylesView.FocusFilterBox();
+                        e.Handled = true;
+                        return;
+                    case ElementResourcesView resourcesView:
+                        resourcesView.FocusFilterBox();
+                        e.Handled = true;
+                        return;
+                    case ElementEventsView elementEventsView:
+                        elementEventsView.FocusFilterBox();
+                        e.Handled = true;
+                        return;
+                }
+            }
         }
 
         if (this.GetVisualDescendants().OfType<ElementsView>().FirstOrDefault() is { } elementsView)

@@ -9,6 +9,12 @@ internal partial class ChangesView : DevUserControl<ChangesViewModel>
         InitializeComponent();
     }
 
+    public void FocusFilterBox()
+    {
+        ChangesFilterBox?.Focus();
+        ChangesFilterBox?.SelectAll();
+    }
+
     private static bool IsInteractiveChild(object? source, Visual stopAt)
     {
         var current = source as Visual;

@@ -8,8 +8,8 @@
   x:DataType="views:DevToolsShellViewModel" ToolTip.ServiceEnabled="False">
   <Window.Styles>
     <SimpleTheme/>
-    <StyleInclude Source="avares://OpenDevTools.Avalonia/Assets/Theme.axaml"/>
     <StyleInclude Source="avares://OpenDevTools.Avalonia/Controls/FilterTextBox.axaml"/>
+    <StyleInclude Source="avares://OpenDevTools.Avalonia/Assets/Theme.axaml"/>
   </Window.Styles>
 
   <Window.Resources>

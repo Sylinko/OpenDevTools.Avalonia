@@ -6,4 +6,10 @@ internal partial class ElementEventsView : DevUserControl<ElementEventsViewModel
     {
         InitializeComponent();
     }
+
+    public void FocusFilterBox()
+    {
+        ElementEventsFilterBox?.Focus();
+        ElementEventsFilterBox?.SelectAll();
+    }
 }

@@ -41,4 +41,16 @@ internal class FilterTextBox : TextBox
     }
 
     protected override Type StyleKeyOverride => typeof(TextBox);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (!e.Handled && e.Key == Key.Escape && !string.IsNullOrEmpty(Text))
+        {
+            Text = string.Empty;
+            e.Handled = true;
+            return;
+        }
+
+        base.OnKeyDown(e);
+    }
 }

@@ -70,6 +70,17 @@ internal partial class ElementsView : DevUserControl<ElementsViewModel>
 
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
+            if (e.Source is Visual sourceVisual)
+            {
+                foreach (var ancestor in sourceVisual.GetSelfAndVisualAncestors())
+                {
+                    if (ancestor is Properties.PropertiesView or StylesView or ElementResourcesView or ElementEventsView)
+                    {
+                        return;
+                    }
+                }
+            }
+
             OpenAndFocusSearch();
             e.Handled = true;
             return;

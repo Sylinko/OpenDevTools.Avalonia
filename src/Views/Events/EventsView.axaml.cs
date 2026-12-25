@@ -19,6 +19,12 @@ internal partial class EventsView : DevUserControl<EventsViewModel>
         Timeline.ContextMenuRequested += OnTimelineContextMenuRequested;
     }
 
+    public void FocusFilterBox()
+    {
+        EventsFilterBox?.Focus();
+        EventsFilterBox?.SelectAll();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);

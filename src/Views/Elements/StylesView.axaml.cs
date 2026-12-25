@@ -1,4 +1,3 @@
-using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Styles;
 
 namespace OpenDevTools.Avalonia.Views.Elements;
@@ -8,6 +7,12 @@ internal partial class StylesView : DevUserControl<ElementStylesViewModel>
     public StylesView()
     {
         InitializeComponent();
+    }
+
+    public void FocusFilterBox()
+    {
+        SetterFilterBox?.Focus();
+        SetterFilterBox?.SelectAll();
     }
 
     private void OnAddClassKeyDown(object? sender, KeyEventArgs e)
@@ -37,15 +42,6 @@ internal partial class StylesView : DevUserControl<ElementStylesViewModel>
                 box.Text = string.Empty;
                 e.Handled = true;
                 break;
-        }
-    }
-
-    private void OnSetterFilterKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape && sender is FilterTextBox box && !string.IsNullOrEmpty(box.Text))
-        {
-            box.Text = string.Empty;
-            e.Handled = true;
         }
     }
 }

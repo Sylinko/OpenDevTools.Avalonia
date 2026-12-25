@@ -654,8 +654,7 @@
                     <!--  Col 1: Resizable Value + Col 2 Flush-Right Fixed-Slot Actions  -->
                     <views:PropertyValueRowPanel
                       ColumnSpacing="6"
-                      MaxValueWidth="{Binding #Self.ViewModel?.ValueColumnWidth}"
-                      MinActionsWidth="46">
+                      MaxValueWidth="{Binding #Self.ViewModel?.ValueColumnWidth}">
                       <views:PropertyRowEditorHost
                         x:Name="EditorHost" VerticalAlignment="Center"
                         Entry="{Binding}"

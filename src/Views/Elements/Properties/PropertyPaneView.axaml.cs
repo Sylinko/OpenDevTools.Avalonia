@@ -12,7 +12,6 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
 {
     private const double StickyHeaderHeight = 24.0;
     private const double RowHorizontalMarginAndGap = 14.0;
-    private const double RowMinActionsWidth = 46.0;
     private const double ValueActionsGap = 6.0;
 
     private readonly CollectionReorderDragHandler _dragReorderHandler;
@@ -316,7 +315,18 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
         var panelWidth = isSingleColumn
             ? Math.Max(0.0, viewportWidth - 8.0)
             : Math.Max(0.0, viewportWidth - nameWidth - RowHorizontalMarginAndGap);
-        return Math.Max(60.0, Math.Min(valueWidth, panelWidth - RowMinActionsWidth - ValueActionsGap));
+        return Math.Max(60.0, Math.Min(valueWidth, panelWidth - GetRowMinActionsWidth() - ValueActionsGap));
+    }
+
+    private double GetRowMinActionsWidth()
+    {
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel?.Classes.Contains("large") is true)
+        {
+            return 62.0;
+        }
+
+        return topLevel?.Classes.Contains("comfortable") is true ? 54.0 : 46.0;
     }
 
     private double GetListViewportWidth()
@@ -512,7 +522,7 @@ internal partial class PropertyPaneView : DevUserControl<PropertyPaneViewModel>
                         PropertiesExplorerViewModel.MinValueColumnWidth,
                         Math.Min(
                             PropertiesExplorerViewModel.MaxValueColumnWidth,
-                            viewportWidth - horizontalOffset - RowMinActionsWidth - ValueActionsGap))
+                            viewportWidth - horizontalOffset - GetRowMinActionsWidth() - ValueActionsGap))
                     : PropertiesExplorerViewModel.MaxValueColumnWidth;
 
                 pane.ValueColumnWidth = Math.Clamp(rawWidth, PropertiesExplorerViewModel.MinValueColumnWidth, maxLiveWidth);
