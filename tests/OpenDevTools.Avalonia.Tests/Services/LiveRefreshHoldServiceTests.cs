@@ -402,4 +402,66 @@ public class LiveRefreshHoldServiceTests
             }
         });
     }
+
+    [Test]
+    public void ElementTreeDirtyQueue_IsSharedAcrossTree_CoalescesWhileHeld_AndSkipsDisposedNodes()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var app = Application.Current;
+            Assert.That(app, Is.Not.Null);
+            if (app is null)
+            {
+                return;
+            }
+
+            using var registry = new DevToolsRootRegistry(app);
+            var hold = new LiveRefreshHoldService();
+            var branchA = new StackPanel();
+            var branchB = new StackPanel();
+            var rootPanel = new StackPanel { Children = { branchA, branchB } };
+
+            using var rootNode = new ElementTreeNode(rootPanel, null, ElementsTreeMode.Logical, registry, refreshHold: hold);
+            rootNode.EnsureChildrenInitialized();
+            var nodeA = rootNode.Children[0];
+            var nodeB = rootNode.Children[1];
+            nodeA.EnsureChildrenInitialized();
+            nodeB.EnsureChildrenInitialized();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(nodeA.DirtyQueue, Is.SameAs(rootNode.DirtyQueue));
+                Assert.That(nodeB.DirtyQueue, Is.SameAs(rootNode.DirtyQueue));
+            });
+
+            hold.SetHeld(true);
+            branchA.Classes.Add("dirty-a");
+            branchA.Children.Add(new TextBlock { Text = "A1" });
+            branchB.Classes.Add("dirty-b");
+            branchB.Children.Add(new TextBlock { Text = "B1" });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(rootNode.DirtyQueue.PendingClassesCount, Is.EqualTo(2));
+                Assert.That(rootNode.DirtyQueue.PendingReconcileCount, Is.EqualTo(2));
+            });
+
+            // Remove branchB while held and dispose its node directly to confirm queue unregisters/skips it cleanly.
+            nodeB.Dispose();
+            Assert.Multiple(() =>
+            {
+                Assert.That(rootNode.DirtyQueue.PendingClassesCount, Is.EqualTo(1));
+                Assert.That(rootNode.DirtyQueue.PendingReconcileCount, Is.EqualTo(1));
+            });
+
+            hold.SetHeld(false);
+            Assert.Multiple(() =>
+            {
+                Assert.That(rootNode.DirtyQueue.PendingClassesCount, Is.Zero);
+                Assert.That(rootNode.DirtyQueue.PendingReconcileCount, Is.Zero);
+                Assert.That(nodeA.ClassesText, Does.Contain("dirty-a"));
+                Assert.That(nodeA.Children.Count, Is.EqualTo(1));
+            });
+        });
+    }
 }

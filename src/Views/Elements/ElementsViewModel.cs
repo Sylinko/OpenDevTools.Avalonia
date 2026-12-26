@@ -45,6 +45,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
     private string _findStatusText = string.Empty;
     private bool _isSyncingSelection;
     private bool _isSyncingSettings;
+    private bool _isValueFramesFrozen;
     private SourceLocation? _selectedSourceLocation;
     private PropertyPaneFilterState _savedPropertyFilterState = PropertyPaneFilterState.Default;
     private StylesFilterState _savedStylesFilterState = StylesFilterState.Default;
@@ -154,6 +155,8 @@ internal sealed class ElementsViewModel : ActivatableViewModel
                 RaisePropertyChanged(nameof(IsResourcesTab));
                 RaisePropertyChanged(nameof(IsEventsTab));
 
+                EnsureDetailsTabInitialized(value);
+
                 if (CurrentResources is { } resourcesVm)
                 {
                     resourcesVm.IsViewActive = IsViewActive && value == ElementsDetailsTab.Resources;
@@ -237,7 +240,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         }
     }
 
-    public bool HasLayout => _currentLayout is not null;
+    public bool HasLayout => _selectedNode?.Target is Visual;
 
     public PropertiesExplorerViewModel? CurrentProperties
     {
@@ -488,6 +491,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
         _selectedSourceLocation = node is not null ? _session.SourceLocator.Locate(node.Target) : null;
 
         RaisePropertyChanged(nameof(HasSelection));
+        RaisePropertyChanged(nameof(HasLayout));
         RaisePropertyChanged(nameof(SelectedTypeSummary));
         RaisePropertyChanged(nameof(SelectedSourceSummary));
         RaisePropertyChanged(nameof(CanGoToSource));
@@ -510,88 +514,151 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
         RebuildBreadcrumbs(node);
         DisposeCurrentDetails();
+        EnsureDetailsTabInitialized(_selectedDetailsTab);
 
-        if (node?.Target is { } target)
+        if (node?.Target is Visual selectedVisual && !_isSyncingSelection)
         {
-            var rootLabel = string.IsNullOrEmpty(node.ElementName)
-                ? node.TypeName
-                : $"{node.TypeName}#{node.ElementName}";
-            var clipboardTarget = target as AvaloniaObject;
-
-            var properties = new PropertiesExplorerViewModel(
-                target,
-                rootLabel,
-                _session.EditorRegistry,
-                _session.MutationRecorder,
-                _session.PinnedPropertyKeys,
-                () => _session.Settings.ShowImplementedInterfaces,
-                _preferredPropertiesMode,
-                () => GetClipboard(clipboardTarget),
-                _session.Settings.PropertyNameColumnWidth,
-                _session.Settings.PropertyValueColumnWidth,
-                _savedPropertyFilterState,
-                _session.RefreshHold,
-                _session.SourceLocator,
-                _session.SourceNavigationService,
-                _session.SourceSnippetReader,
-                NavigateToElementAndProperty,
-                RevealResource,
-                _session.AiExportService);
-            properties.ModeChanged += OnPropertiesModeChanged;
-            properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
-            properties.ValueColumnWidthChanged += OnPropertiesValueColumnWidthChanged;
-            CurrentProperties = properties;
-
-            var elementEvents = new ElementEventsViewModel(
-                target,
-                _session,
-                () => GetClipboard(clipboardTarget),
-                SelectTarget,
-                _openInGlobalEventsAction,
-                _savedElementEventsFilterState,
-                isInitiallyActive: IsViewActive && _selectedDetailsTab == ElementsDetailsTab.Events);
-            CurrentEvents = elementEvents;
-        }
-
-        if (node?.Target is AvaloniaObject avaloniaObject)
-        {
-            CurrentStyles = new ElementStylesViewModel(
-                avaloniaObject,
-                _session.SourceLocator,
-                () => GetClipboard(avaloniaObject),
-                NavigateToProperty,
-                _session.MutationRecorder,
-                _session.SourceNavigationService,
-                _savedStylesFilterState,
-                _session.RefreshHold,
-                RevealResource);
-
-            CurrentLayout = avaloniaObject is Visual visual
-                ? new ElementLayoutViewModel(visual, _session.MutationRecorder, _session.RefreshHold)
-                : null;
-
-            CurrentResources = new ElementResourcesViewModel(
-                avaloniaObject,
-                _session,
-                () => GetClipboard(avaloniaObject),
-                SelectTarget,
-                InspectResourceValueInProperties,
-                _savedResourcesFilterState,
-                isInitiallyActive: IsViewActive && _selectedDetailsTab == ElementsDetailsTab.Resources);
-
-            if (!_isSyncingSelection && avaloniaObject is Visual selectedVisual)
+            _isSyncingSelection = true;
+            try
             {
-                _isSyncingSelection = true;
-                try
-                {
-                    _session.PickerService.SelectedVisual = selectedVisual;
-                }
-                finally
-                {
-                    _isSyncingSelection = false;
-                }
+                _session.PickerService.SelectedVisual = selectedVisual;
+            }
+            finally
+            {
+                _isSyncingSelection = false;
             }
         }
+    }
+
+    private void EnsureDetailsTabInitialized(ElementsDetailsTab tab)
+    {
+        if (_selectedNode is null)
+        {
+            return;
+        }
+
+        switch (tab)
+        {
+            case ElementsDetailsTab.Properties:
+                EnsureProperties();
+                break;
+            case ElementsDetailsTab.Layout:
+                EnsureLayout();
+                break;
+            case ElementsDetailsTab.Styles:
+                EnsureStyles();
+                break;
+            case ElementsDetailsTab.Resources:
+                EnsureResources();
+                break;
+            case ElementsDetailsTab.Events:
+                EnsureEvents();
+                break;
+        }
+    }
+
+    private void EnsureProperties()
+    {
+        if (CurrentProperties is not null || _selectedNode is not { Target: { } target } node)
+        {
+            return;
+        }
+
+        var rootLabel = string.IsNullOrEmpty(node.ElementName)
+            ? node.TypeName
+            : $"{node.TypeName}#{node.ElementName}";
+        var clipboardTarget = target as AvaloniaObject;
+
+        var properties = new PropertiesExplorerViewModel(
+            target,
+            rootLabel,
+            _session.EditorRegistry,
+            _session.MutationRecorder,
+            _session.PinnedPropertyKeys,
+            () => _session.Settings.ShowImplementedInterfaces,
+            _preferredPropertiesMode,
+            () => GetClipboard(clipboardTarget),
+            _session.Settings.PropertyNameColumnWidth,
+            _session.Settings.PropertyValueColumnWidth,
+            _savedPropertyFilterState,
+            _session.RefreshHold,
+            _session.SourceLocator,
+            _session.SourceNavigationService,
+            _session.SourceSnippetReader,
+            NavigateToElementAndProperty,
+            RevealResource,
+            _session.AiExportService);
+        properties.ModeChanged += OnPropertiesModeChanged;
+        properties.NameColumnWidthChanged += OnPropertiesNameColumnWidthChanged;
+        properties.ValueColumnWidthChanged += OnPropertiesValueColumnWidthChanged;
+        CurrentProperties = properties;
+    }
+
+    private void EnsureLayout()
+    {
+        if (CurrentLayout is not null || _selectedNode?.Target is not Visual visual)
+        {
+            return;
+        }
+
+        CurrentLayout = new ElementLayoutViewModel(visual, _session.MutationRecorder, _session.RefreshHold);
+    }
+
+    private void EnsureStyles()
+    {
+        if (CurrentStyles is not null || _selectedNode?.Target is not AvaloniaObject avaloniaObject)
+        {
+            return;
+        }
+
+        CurrentStyles = new ElementStylesViewModel(
+            avaloniaObject,
+            _session.SourceLocator,
+            () => GetClipboard(avaloniaObject),
+            NavigateToProperty,
+            _session.MutationRecorder,
+            _session.SourceNavigationService,
+            _savedStylesFilterState,
+            _session.RefreshHold,
+            RevealResource)
+        {
+            FreezeFrames = _isValueFramesFrozen,
+        };
+    }
+
+    private void EnsureResources()
+    {
+        if (CurrentResources is not null || _selectedNode?.Target is not AvaloniaObject avaloniaObject)
+        {
+            return;
+        }
+
+        CurrentResources = new ElementResourcesViewModel(
+            avaloniaObject,
+            _session,
+            () => GetClipboard(avaloniaObject),
+            SelectTarget,
+            InspectResourceValueInProperties,
+            _savedResourcesFilterState,
+            isInitiallyActive: IsViewActive && _selectedDetailsTab == ElementsDetailsTab.Resources);
+    }
+
+    private void EnsureEvents()
+    {
+        if (CurrentEvents is not null || _selectedNode?.Target is not { } target)
+        {
+            return;
+        }
+
+        var clipboardTarget = target as AvaloniaObject;
+        CurrentEvents = new ElementEventsViewModel(
+            target,
+            _session,
+            () => GetClipboard(clipboardTarget),
+            SelectTarget,
+            _openInGlobalEventsAction,
+            _savedElementEventsFilterState,
+            isInitiallyActive: IsViewActive && _selectedDetailsTab == ElementsDetailsTab.Events);
     }
 
     private void RebuildBreadcrumbs(ElementTreeNode? node)
@@ -1196,6 +1263,7 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
     private void OnValueFramesFreezeRequested(bool freeze)
     {
+        _isValueFramesFrozen = freeze;
         if (CurrentStyles is not null)
         {
             CurrentStyles.FreezeFrames = freeze;

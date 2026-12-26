@@ -13,11 +13,12 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
 {
     private readonly DevToolsRootRegistry _rootRegistry;
     private readonly LiveRefreshHoldService? _refreshHold;
+    private readonly ElementTreeDirtyQueue _dirtyQueue;
+    private readonly bool _ownsDirtyQueue;
     private readonly ObservableCollection<ElementTreeNode> _children = [];
     private readonly CompositeDisposable _subscriptions = new();
     private readonly List<IDisposable> _popupSubscriptions = [];
     private readonly List<PopupHostAttachment> _activePopupHosts = [];
-    private LiveRefreshScheduler? _reconcileScheduler;
     private string? _classesText;
     private bool _isEffectivelyHidden;
     private string? _visibilityBadgeText;
@@ -30,13 +31,24 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         ElementsTreeMode mode,
         DevToolsRootRegistry rootRegistry,
         string? badgeOverride = null,
-        LiveRefreshHoldService? refreshHold = null)
+        LiveRefreshHoldService? refreshHold = null,
+        ElementTreeDirtyQueue? dirtyQueue = null)
     {
         Target = target ?? throw new ArgumentNullException(nameof(target));
         Parent = parent;
         Mode = mode;
         _rootRegistry = rootRegistry ?? throw new ArgumentNullException(nameof(rootRegistry));
         _refreshHold = refreshHold;
+        if (dirtyQueue is not null)
+        {
+            _dirtyQueue = dirtyQueue;
+            _ownsDirtyQueue = false;
+        }
+        else
+        {
+            _dirtyQueue = new ElementTreeDirtyQueue(refreshHold);
+            _ownsDirtyQueue = true;
+        }
 
         TypeName = target is Application ? "App" : target.GetType().Name;
         ElementName = (target as StyledElement)?.Name;
@@ -47,15 +59,10 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         if (target is StyledElement styledElement)
         {
             UpdateClassesText(styledElement);
-            var classesScheduler = new LiveRefreshScheduler(
-                () => UpdateClassesText(styledElement),
-                _refreshHold,
-                canRefresh: () => !_isDisposed);
-            _subscriptions.Add(classesScheduler);
             _subscriptions.Add(
                 AvaloniaInternals.SubscribeClassesChanged(
                     styledElement.Classes,
-                    classesScheduler.Request));
+                    () => _dirtyQueue.RequestClasses(this)));
         }
 
         if (target is Visual visual)
@@ -65,6 +72,10 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
             _subscriptions.Add(Disposable.Create(() => visual.PropertyChanged -= OnVisualVisibilityPropertyChanged));
         }
     }
+
+    internal bool IsDisposed => _isDisposed;
+
+    internal ElementTreeDirtyQueue DirtyQueue => _dirtyQueue;
 
     public object Target { get; }
 
@@ -148,17 +159,11 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
 
         _isChildrenInitialized = true;
 
-        _reconcileScheduler = new LiveRefreshScheduler(
-            ReconcileChildren,
-            _refreshHold,
-            canRefresh: () => !_isDisposed && _isChildrenInitialized);
-        _subscriptions.Add(_reconcileScheduler);
-
         if (Target is Application)
         {
             _rootRegistry.RootsChanged += OnRootsChanged;
             _subscriptions.Add(Disposable.Create(() => _rootRegistry.RootsChanged -= OnRootsChanged));
-            ReconcileChildren();
+            ReconcileChildrenNow();
             return;
         }
 
@@ -180,7 +185,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
             SetupPopupHostTracking(visual, reconcileImmediately: false);
         }
 
-        ReconcileChildren();
+        ReconcileChildrenNow();
     }
 
     public void ExpandRecursively()
@@ -229,11 +234,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
             {
                 current.IsExpanded = true;
                 current.EnsureChildrenInitialized();
-                if (current._reconcileScheduler?.IsPending == true)
-                {
-                    current._reconcileScheduler.CancelPending();
-                    current.ReconcileChildren();
-                }
+                current._dirtyQueue.FlushReconcileForNode(current);
 
                 var match = current.FindDirectChildByTarget(chain[i]);
                 if (match is not null)
@@ -262,6 +263,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         }
 
         _isDisposed = true;
+        _dirtyQueue.Unregister(this);
         ClearPopupSubscriptions();
         _subscriptions.Dispose();
 
@@ -271,6 +273,10 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
         }
 
         _children.Clear();
+        if (_ownsDirtyQueue)
+        {
+            _dirtyQueue.Dispose();
+        }
     }
 
     private ElementTreeNode? FindDirectChildByTarget(object target)
@@ -328,15 +334,23 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
 
     private void OnRootsChanged(object? sender, EventArgs e)
     {
-        _reconcileScheduler?.Request();
+        _dirtyQueue.RequestReconcile(this);
     }
 
     private void OnChildSourceCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        _reconcileScheduler?.Request();
+        _dirtyQueue.RequestReconcile(this);
     }
 
-    private void ReconcileChildren()
+    internal void RefreshClassesNow()
+    {
+        if (!_isDisposed && Target is StyledElement styledElement)
+        {
+            UpdateClassesText(styledElement);
+        }
+    }
+
+    internal void ReconcileChildrenNow()
     {
         if (_isDisposed || !_isChildrenInitialized)
         {
@@ -384,7 +398,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
                 }
             }
 
-            var created = new ElementTreeNode(spec.Target, this, Mode, _rootRegistry, spec.Badge, _refreshHold);
+            var created = new ElementTreeNode(spec.Target, this, Mode, _rootRegistry, spec.Badge, _refreshHold, _dirtyQueue);
             _children.Insert(targetIndex, created);
         }
     }
@@ -476,7 +490,7 @@ internal sealed class ElementTreeNode : ObservableObject, IDisposable
 
             if (reconcile)
             {
-                _reconcileScheduler?.Request();
+                _dirtyQueue.RequestReconcile(this);
             }
         }
 

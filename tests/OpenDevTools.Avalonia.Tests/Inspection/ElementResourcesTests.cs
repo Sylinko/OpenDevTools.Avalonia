@@ -47,6 +47,18 @@ public class ElementResourcesTests
                 Assert.That(elementsVm.IsPropertiesTab, Is.True);
 
                 elementsVm.SelectTarget(hostBorder);
+
+                // Lazy: inactive details sub-tab VMs are not constructed until activated.
+                Assert.Multiple(() =>
+                {
+                    Assert.That(elementsVm.CurrentProperties, Is.Not.Null);
+                    Assert.That(elementsVm.CurrentLayout, Is.Null);
+                    Assert.That(elementsVm.CurrentStyles, Is.Null);
+                    Assert.That(elementsVm.CurrentResources, Is.Null);
+                    Assert.That(elementsVm.CurrentEvents, Is.Null);
+                });
+
+                elementsVm.SelectedDetailsTab = ElementsDetailsTab.Resources;
                 var resourcesVm = elementsVm.CurrentResources;
                 Assert.That(resourcesVm, Is.Not.Null);
                 if (resourcesVm is null)
@@ -54,14 +66,14 @@ public class ElementResourcesTests
                     return;
                 }
 
-                // Lazy: resources are not enumerated before the Resources tab is activated.
-                Assert.That(resourcesVm.IsViewActive, Is.False);
-                Assert.That(resourcesVm.Resources, Is.Empty);
-
-                elementsVm.SelectedDetailsTab = ElementsDetailsTab.Resources;
                 Assert.That(elementsVm.IsResourcesTab, Is.True);
                 Assert.That(resourcesVm.IsViewActive, Is.True);
                 Assert.That(resourcesVm.Resources.Any(r => r.KeyText == "LocalOnlyToken"), Is.True);
+
+                // Repeat visits reuse the already constructed VM instance.
+                elementsVm.SelectedDetailsTab = ElementsDetailsTab.Properties;
+                elementsVm.SelectedDetailsTab = ElementsDetailsTab.Resources;
+                Assert.That(elementsVm.CurrentResources, Is.SameAs(resourcesVm));
 
                 elementsVm.SelectedDetailsTab = ElementsDetailsTab.Styles;
                 Assert.That(elementsVm.IsResourcesTab, Is.False);

@@ -353,6 +353,7 @@ public class PropertiesExplorerTests
 
                 vm.SelectTarget(button);
                 var btnRoot = vm.CurrentProperties?.NavigationFrames[0];
+                vm.SelectedDetailsTab = ElementsDetailsTab.Styles;
                 var btnStyles = vm.CurrentStyles;
                 Assert.That(btnRoot, Is.Not.Null);
                 Assert.That(btnStyles, Is.Not.Null);
@@ -394,8 +395,9 @@ public class PropertiesExplorerTests
 
                 // Switch selection to Border: all Properties & Styles filter states persist.
                 vm.SelectTarget(border);
-                var borderRoot = vm.CurrentProperties?.NavigationFrames[0];
                 var borderStyles = vm.CurrentStyles;
+                vm.SelectedDetailsTab = ElementsDetailsTab.Properties;
+                var borderRoot = vm.CurrentProperties?.NavigationFrames[0];
                 Assert.That(borderRoot, Is.Not.Null);
                 Assert.That(borderStyles, Is.Not.Null);
                 if (borderRoot is null || borderStyles is null)
