@@ -43,7 +43,7 @@ While Accelerate represents the official flagship tooling, many developers and o
   - Switch between **Miller Columns** and **Drill-In** views with sticky group headers, persisted resizable columns, and ReadOnly / CLR / Modified / search filters
   - Inspect and edit collections, dictionaries, and multidimensional arrays with inline add/remove and drag-to-reorder
   - Inspect **Value Source Provenance** (`DynamicResource`, `Binding`, `TemplateBinding`, `MultiBinding`, precedence stack, inheritance chain, binding error diagnostics) and live-edit expressions in place
-  - Built-in inline & flyout editors for colors, brushes & gradients, easing curves, box shadows, thicknesses, system font families, and live cursor previews — automatically pausing live refresh on the row being edited
+  - Built-in inline & flyout editors for colors, brushes & gradients, easing curves, box shadows, thicknesses, system font families, and live cursor previews, automatically pausing live refresh on the row being edited
 - **Live Change Ledger & Source Navigation**
   - Track runtime literal and expression edits with XAML and Portable PDB C# source mapping, and honestly restore or replay original expressions on undo
   - One-click **Go-to-Source** via auto-detected IDE, custom command, or URL schema, plus neutral AI Markdown / XAML export (including live markup extensions and `MultiBinding` property elements)
@@ -59,6 +59,65 @@ While Accelerate represents the official flagship tooling, many developers and o
   - Freeze host popups and slow down, pause, or single-step (`16.7 ms`) animations from `0.1x` to `5x` without affecting DevTools responsiveness
   - Hold `Ctrl` (Task Manager–style) to pause live refresh across lists and property views
   - Light/Dark themes, `Compact` / `Comfortable` / `Large` density tiers, alternating rows, and optional profile-scoped JSON settings persistence
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/d35c4374-4c16-4df0-ac32-3b9ad83efd16" />
+        <source media="(prefers-color-scheme: light)" srcset="https://github.com/user-attachments/assets/be947aaf-7550-4757-be21-1389c29f5959" />
+        <img src="https://github.com/user-attachments/assets/d35c4374-4c16-4df0-ac32-3b9ad83efd16" alt="Value Source and Live Expression Editor" />
+      </picture>
+      <br/><sub><b>Value Source &amp; Live Expression Editor</b><br/>Provenance, precedence stack, and inline expression editing</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/9e48e47f-6d7b-464c-8895-bead63dd034d" />
+        <source media="(prefers-color-scheme: light)" srcset="https://github.com/user-attachments/assets/694d862f-6654-4f3e-93df-0bc620409575" />
+        <img src="https://github.com/user-attachments/assets/9e48e47f-6d7b-464c-8895-bead63dd034d" alt="Rich Live Editors" />
+      </picture>
+      <br/><sub><b>Rich Live Editors</b><br/>Brush &amp; color, easing curve, box shadow, box model, and system fonts</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/533db520-67cc-432b-91e1-67a445627af7" />
+        <source media="(prefers-color-scheme: light)" srcset="https://github.com/user-attachments/assets/317b461f-18ee-4009-a8eb-f58f6dbd62dd" />
+        <img src="https://github.com/user-attachments/assets/533db520-67cc-432b-91e1-67a445627af7" alt="Scoped Resources Inspector" />
+      </picture>
+      <br/><sub><b>Scoped Resources Inspector</b><br/>Local, ancestor, and app resource groups with live editing</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/fb71220b-5b5d-4c3e-b134-4d7681264ae4" />
+        <source media="(prefers-color-scheme: light)" srcset="https://github.com/user-attachments/assets/a7f83cd1-07ab-4f07-bd09-7217f519566d" />
+        <img src="https://github.com/user-attachments/assets/fb71220b-5b5d-4c3e-b134-4d7681264ae4" alt="Live Change Ledger" />
+      </picture>
+      <br/><sub><b>Live Change Ledger</b><br/>Reversible runtime edits with AI Markdown and XAML export</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/1b5e1264-ce90-42f7-bf8f-a7ce5ccaccd3" />
+        <source media="(prefers-color-scheme: light)" srcset="https://github.com/user-attachments/assets/b9964139-e83d-49d1-97d3-9e06be3fb324" />
+        <img src="https://github.com/user-attachments/assets/1b5e1264-ce90-42f7-bf8f-a7ce5ccaccd3" alt="Event Flight Recorder" />
+      </picture>
+      <br/><sub><b>Event Flight Recorder</b><br/>6-lane interactive timeline, coalesced stream, and route waterfall</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/4e8b3a1c-f9eb-4388-9bf4-d7e725b86e52" />
+        <source media="(prefers-color-scheme: light)" srcset="https://github.com/user-attachments/assets/a1087ced-87e5-477d-9416-de78becd5858" />
+        <img src="https://github.com/user-attachments/assets/4e8b3a1c-f9eb-4388-9bf4-d7e725b86e52" alt="Structured Log Console" />
+      </picture>
+      <br/><sub><b>Structured Log Console</b><br/>Multi-expand recessed drawers, property search, and clickable stack traces</sub>
+    </td>
+  </tr>
+</table>
 
 ## ❤️ Sponsor
 
