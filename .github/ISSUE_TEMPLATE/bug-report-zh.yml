@@ -1,0 +1,66 @@
+name: 问题反馈（中文）
+description: 反馈 OpenDevTools.Avalonia 中的 Bug 或异常行为
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈问题！如果方便，附上截图或通过 **Copy for AI** 导出的诊断信息可以大幅加快定位与复现。
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述
+      description: 请清晰描述遇到的 Bug 或异常行为。
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      description: 请列出复现该问题所需的最小步骤。
+      placeholder: |
+        1. 在 Avalonia 窗口中挂载 OpenDevTools
+        2. 打开 ... 标签页
+        3. 点击 / 编辑 ...
+        4. 观察到 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+      description: 正常情况下应该发生什么？
+
+  - type: input
+    id: version
+    attributes:
+      label: OpenDevTools.Avalonia 版本
+      placeholder: "1.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: avalonia_version
+    attributes:
+      label: Avalonia 版本
+      placeholder: "12.0.0"
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: .NET SDK / 目标框架与操作系统
+      placeholder: ".NET 10, Windows 11"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 截图、日志或 Copy for AI 输出
+      description: 可粘贴相关异常堆栈、控制台输出或 Copy for AI 诊断文本（如关闭了脱敏，请先移除敏感信息）。

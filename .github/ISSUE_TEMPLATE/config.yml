@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: NuGet Package
+    url: https://www.nuget.org/packages/OpenDevTools.Avalonia
+    about: View published releases, target frameworks, and package dependencies on NuGet.
+  - name: Contact Sylinko
+    url: mailto:contact@sylinko.com
+    about: Reach the Sylinko team directly for general inquiries.
