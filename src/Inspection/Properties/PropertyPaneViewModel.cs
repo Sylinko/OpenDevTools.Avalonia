@@ -708,19 +708,21 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         var valueProp = typeof(DraftValueBox).GetProperty(nameof(DraftValueBox.Value));
         DraftValueEntry = new PropertyEntry(
             _draftValueBox,
-            new PropertyEntryKey(PropertyEntryKind.ClrProperty, "__draft__"),
-            PropertyEntryKind.ClrProperty,
-            "Value",
-            "Draft",
-            targetType,
-            isReadOnly: false,
-            isNonPublic: false,
-            isAttached: false,
-            static _ => string.Empty,
-            NullPropertyMutationRecorder.Instance,
-            static _ => { },
-            static _ => { },
-            propertyInfo: valueProp);
+            new PropertyEntryDescriptor(
+                new PropertyEntryKey(PropertyEntryKind.ClrProperty, "__draft__"),
+                PropertyEntryKind.ClrProperty,
+                "Value",
+                "Draft",
+                targetType,
+                IsReadOnly: false,
+                IsNonPublic: false,
+                IsAttached: false,
+                PropertyInfo: valueProp),
+            new PropertyEntryCallbacks(
+                static _ => string.Empty,
+                NullPropertyMutationRecorder.Instance,
+                static _ => { },
+                static _ => { }));
         DraftValueEntry.PropertyChanged += OnDraftEntryPropertyChanged;
         RaisePropertyChanged(nameof(ShowDraftValueEditor));
         RaisePropertyChanged(nameof(ShowAddTextFallback));
@@ -1471,6 +1473,21 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         var clrGroup = groupSuffix.Length > 0 ? $"{groupSuffix}Properties" : "CLR Properties";
         var nonPublicGroup = "Non-Public Members";
 
+        var avaloniaCallbacks = new PropertyEntryCallbacks(
+            BuildEntryPath,
+            _explorer.MutationRecorder,
+            RequestOpenEntry,
+            _explorer.TogglePin,
+            CopyTextRequested: CopyToClipboard,
+            InspectValueSourceRequested: e => RequestInspectValueSource(e),
+            OnValueSourceMutated: NotifyEntryValueSourceMutated);
+        var memberCallbacks = new PropertyEntryCallbacks(
+            BuildEntryPath,
+            _explorer.MutationRecorder,
+            RequestOpenEntry,
+            _explorer.TogglePin,
+            CopyTextRequested: CopyToClipboard);
+
         if (Target is AvaloniaObject avaloniaObject)
         {
             var registered = AvaloniaPropertyRegistry.Instance.GetRegistered(avaloniaObject.GetType());
@@ -1479,23 +1496,18 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 avaloniaNames.Add(prop.Name);
                 var entry = new PropertyEntry(
                     Target,
-                    new PropertyEntryKey(PropertyEntryKind.Avalonia, $"{prop.OwnerType.Name}.{prop.Name}"),
-                    PropertyEntryKind.Avalonia,
-                    prop.Name,
-                    avaloniaGroup,
-                    prop.PropertyType,
-                    prop.IsReadOnly,
-                    isNonPublic: false,
-                    isAttached: false,
-                    BuildEntryPath,
-                    _explorer.MutationRecorder,
-                    RequestOpenEntry,
-                    _explorer.TogglePin,
-                    copyTextRequested: CopyToClipboard,
-                    avaloniaProperty: prop,
-                    rootTarget: _explorer.RootTarget,
-                    inspectValueSourceRequested: e => RequestInspectValueSource(e),
-                    onValueSourceMutated: NotifyEntryValueSourceMutated);
+                    new PropertyEntryDescriptor(
+                        new PropertyEntryKey(PropertyEntryKind.Avalonia, $"{prop.OwnerType.Name}.{prop.Name}"),
+                        PropertyEntryKind.Avalonia,
+                        prop.Name,
+                        avaloniaGroup,
+                        prop.PropertyType,
+                        prop.IsReadOnly,
+                        IsNonPublic: false,
+                        IsAttached: false,
+                        AvaloniaProperty: prop,
+                        RootTarget: _explorer.RootTarget),
+                    avaloniaCallbacks);
                 _allEntries.Add(entry);
             }
 
@@ -1511,23 +1523,18 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 var displayName = $"{prop.OwnerType.Name}.{prop.Name}";
                 var entry = new PropertyEntry(
                     Target,
-                    new PropertyEntryKey(PropertyEntryKind.Attached, displayName),
-                    PropertyEntryKind.Attached,
-                    displayName,
-                    attachedGroup,
-                    prop.PropertyType,
-                    prop.IsReadOnly,
-                    isNonPublic: false,
-                    isAttached: true,
-                    BuildEntryPath,
-                    _explorer.MutationRecorder,
-                    RequestOpenEntry,
-                    _explorer.TogglePin,
-                    copyTextRequested: CopyToClipboard,
-                    avaloniaProperty: prop,
-                    rootTarget: _explorer.RootTarget,
-                    inspectValueSourceRequested: e => RequestInspectValueSource(e),
-                    onValueSourceMutated: NotifyEntryValueSourceMutated);
+                    new PropertyEntryDescriptor(
+                        new PropertyEntryKey(PropertyEntryKind.Attached, displayName),
+                        PropertyEntryKind.Attached,
+                        displayName,
+                        attachedGroup,
+                        prop.PropertyType,
+                        prop.IsReadOnly,
+                        IsNonPublic: false,
+                        IsAttached: true,
+                        AvaloniaProperty: prop,
+                        RootTarget: _explorer.RootTarget),
+                    avaloniaCallbacks);
                 _allEntries.Add(entry);
             }
         }
@@ -1560,21 +1567,18 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             var isReadOnly = propInfo.SetMethod is null || (!propInfo.SetMethod.IsPublic && isPublic);
             var entry = new PropertyEntry(
                 Target,
-                new PropertyEntryKey(PropertyEntryKind.ClrProperty, propInfo.Name),
-                PropertyEntryKind.ClrProperty,
-                propInfo.Name,
-                isPublic ? clrGroup : nonPublicGroup,
-                propInfo.PropertyType,
-                isReadOnly,
-                isNonPublic: !isPublic,
-                isAttached: false,
-                BuildEntryPath,
-                _explorer.MutationRecorder,
-                RequestOpenEntry,
-                _explorer.TogglePin,
-                copyTextRequested: CopyToClipboard,
-                propertyInfo: propInfo,
-                rootTarget: _explorer.RootTarget);
+                new PropertyEntryDescriptor(
+                    new PropertyEntryKey(PropertyEntryKind.ClrProperty, propInfo.Name),
+                    PropertyEntryKind.ClrProperty,
+                    propInfo.Name,
+                    isPublic ? clrGroup : nonPublicGroup,
+                    propInfo.PropertyType,
+                    isReadOnly,
+                    IsNonPublic: !isPublic,
+                    IsAttached: false,
+                    PropertyInfo: propInfo,
+                    RootTarget: _explorer.RootTarget),
+                memberCallbacks);
             _allEntries.Add(entry);
         }
 
@@ -1594,21 +1598,18 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             var isPublic = fieldInfo.IsPublic;
             var entry = new PropertyEntry(
                 Target,
-                new PropertyEntryKey(PropertyEntryKind.ClrField, fieldInfo.Name),
-                PropertyEntryKind.ClrField,
-                fieldInfo.Name,
-                isPublic ? clrGroup : nonPublicGroup,
-                fieldInfo.FieldType,
-                fieldInfo.IsInitOnly || fieldInfo.IsLiteral,
-                isNonPublic: !isPublic,
-                isAttached: false,
-                BuildEntryPath,
-                _explorer.MutationRecorder,
-                RequestOpenEntry,
-                _explorer.TogglePin,
-                copyTextRequested: CopyToClipboard,
-                fieldInfo: fieldInfo,
-                rootTarget: _explorer.RootTarget);
+                new PropertyEntryDescriptor(
+                    new PropertyEntryKey(PropertyEntryKind.ClrField, fieldInfo.Name),
+                    PropertyEntryKind.ClrField,
+                    fieldInfo.Name,
+                    isPublic ? clrGroup : nonPublicGroup,
+                    fieldInfo.FieldType,
+                    fieldInfo.IsInitOnly || fieldInfo.IsLiteral,
+                    IsNonPublic: !isPublic,
+                    IsAttached: false,
+                    FieldInfo: fieldInfo,
+                    RootTarget: _explorer.RootTarget),
+                memberCallbacks);
             _allEntries.Add(entry);
         }
     }
@@ -1634,6 +1635,18 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         var isIndexed = adapter.Kind is CollectionKind.Indexed or CollectionKind.Deferred;
         var total = page.TotalCount ?? page.Items.Count;
 
+        var containerCallbacks = new PropertyEntryCallbacks(
+            BuildEntryPath,
+            _explorer.MutationRecorder,
+            RequestOpenEntry,
+            _explorer.TogglePin,
+            RemoveRequested: canRemove
+                ? isMap ? RemoveDictionaryEntry : RemoveCollectionItem
+                : null,
+            MoveRequested: canReorder ? MoveCollectionItem : null,
+            CopyTextRequested: CopyToClipboard,
+            InspectKeyRequested: isMap ? InspectDictionaryKey : null);
+
         for (var i = 0; i < page.Items.Count; i++)
         {
             var item = page.Items[i];
@@ -1646,34 +1659,26 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             var groupName = isMap ? "Entries" : "Items";
             var entry = new PropertyEntry(
                 Target,
-                new PropertyEntryKey(entryKind, keyId),
-                entryKind,
-                item.KeyDisplay,
-                groupName,
-                item.DeclaredValueType,
-                isReadOnly: isReadOnlyItem,
-                isNonPublic: false,
-                isAttached: false,
-                BuildEntryPath,
-                _explorer.MutationRecorder,
-                RequestOpenEntry,
-                _explorer.TogglePin,
-                removeRequested: canRemove
-                    ? isMap ? RemoveDictionaryEntry : RemoveCollectionItem
-                    : null,
-                moveRequested: canReorder ? MoveCollectionItem : null,
-                copyTextRequested: CopyToClipboard,
-                collectionIndex: item.Index,
-                dictionaryKey: isMap ? item.Key : null,
-                rootTarget: _explorer.RootTarget,
-                hasSnapshotValue: adapter.Kind is CollectionKind.Deferred || (isSet && item.Index is null),
-                snapshotValue: item.Value,
-                collectionAdapter: adapter,
-                collectionKey: item.Key,
-                showKeyColumn: !isSet,
-                isMonospaceKey: isIndexed,
-                hasComplexKey: isMap && item.HasComplexKey,
-                inspectKeyRequested: isMap ? InspectDictionaryKey : null)
+                new PropertyEntryDescriptor(
+                    new PropertyEntryKey(entryKind, keyId),
+                    entryKind,
+                    item.KeyDisplay,
+                    groupName,
+                    item.DeclaredValueType,
+                    IsReadOnly: isReadOnlyItem,
+                    IsNonPublic: false,
+                    IsAttached: false,
+                    InitialCollectionIndex: item.Index,
+                    DictionaryKey: isMap ? item.Key : null,
+                    RootTarget: _explorer.RootTarget,
+                    HasSnapshotValue: adapter.Kind is CollectionKind.Deferred || (isSet && item.Index is null),
+                    SnapshotValue: item.Value,
+                    CollectionAdapter: adapter,
+                    CollectionKey: item.Key,
+                    ShowKeyColumn: !isSet,
+                    IsMonospaceKey: isIndexed,
+                    HasComplexKey: isMap && item.HasComplexKey),
+                containerCallbacks)
             {
                 CanMoveUp = canReorder && item.Index is > 0,
                 CanMoveDown = canReorder && item.Index is { } curIdx && curIdx < total - 1,
@@ -1697,24 +1702,28 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             .OrderBy(i => i.Name, StringComparer.Ordinal)
             .ToList();
 
+        var interfaceCallbacks = new PropertyEntryCallbacks(
+            BuildEntryPath,
+            _explorer.MutationRecorder,
+            RequestOpenEntry,
+            _explorer.TogglePin,
+            CopyTextRequested: CopyToClipboard);
+
         foreach (var iface in interfaces)
         {
             var entry = new PropertyEntry(
                 Target,
-                new PropertyEntryKey(PropertyEntryKind.InterfaceInfo, iface.FullName ?? iface.Name),
-                PropertyEntryKind.InterfaceInfo,
-                PropertyEntry.FormatTypeName(iface),
-                "Implemented Interfaces",
-                iface,
-                isReadOnly: true,
-                isNonPublic: false,
-                isAttached: false,
-                BuildEntryPath,
-                _explorer.MutationRecorder,
-                RequestOpenEntry,
-                _explorer.TogglePin,
-                copyTextRequested: CopyToClipboard,
-                staticInterfaceName: iface.Namespace ?? string.Empty);
+                new PropertyEntryDescriptor(
+                    new PropertyEntryKey(PropertyEntryKind.InterfaceInfo, iface.FullName ?? iface.Name),
+                    PropertyEntryKind.InterfaceInfo,
+                    PropertyEntry.FormatTypeName(iface),
+                    "Implemented Interfaces",
+                    iface,
+                    IsReadOnly: true,
+                    IsNonPublic: false,
+                    IsAttached: false,
+                    StaticInterfaceName: iface.Namespace ?? string.Empty),
+                interfaceCallbacks);
             _allEntries.Add(entry);
         }
     }

@@ -256,19 +256,21 @@ public class PropertyValueSourceTests
             var recorder = new InMemoryPropertyMutationRecorder();
             var entry = new PropertyEntry(
                 tb,
-                new PropertyEntryKey(PropertyEntryKind.Avalonia, "TextBlock.Text"),
-                PropertyEntryKind.Avalonia,
-                nameof(TextBlock.Text),
-                "Avalonia Properties",
-                typeof(string),
-                isReadOnly: false,
-                isNonPublic: false,
-                isAttached: false,
-                static e => e.Name,
-                recorder,
-                static _ => { },
-                static _ => { },
-                avaloniaProperty: TextBlock.TextProperty);
+                new PropertyEntryDescriptor(
+                    new PropertyEntryKey(PropertyEntryKind.Avalonia, "TextBlock.Text"),
+                    PropertyEntryKind.Avalonia,
+                    nameof(TextBlock.Text),
+                    "Avalonia Properties",
+                    typeof(string),
+                    IsReadOnly: false,
+                    IsNonPublic: false,
+                    IsAttached: false,
+                    AvaloniaProperty: TextBlock.TextProperty),
+                new PropertyEntryCallbacks(
+                    static e => e.Name,
+                    recorder,
+                    static _ => { },
+                    static _ => { }));
 
             entry.ClearValue();
             Assert.That(tb.Text, Is.Null);
@@ -804,37 +806,38 @@ public class PropertyValueSourceTests
             child.ApplyStyling();
 
             var recorder = new InMemoryPropertyMutationRecorder();
-            var styledEntry = new PropertyEntry(
-                child,
-                new PropertyEntryKey(PropertyEntryKind.Avalonia, "Layoutable.Margin"),
-                PropertyEntryKind.Avalonia,
-                nameof(Layoutable.Margin),
-                "Avalonia Properties",
-                typeof(Thickness),
-                isReadOnly: false,
-                isNonPublic: false,
-                isAttached: false,
+            var sharedCallbacks = new PropertyEntryCallbacks(
                 static e => e.Name,
                 recorder,
                 static _ => { },
-                static _ => { },
-                avaloniaProperty: Layoutable.MarginProperty);
+                static _ => { });
+            var styledEntry = new PropertyEntry(
+                child,
+                new PropertyEntryDescriptor(
+                    new PropertyEntryKey(PropertyEntryKind.Avalonia, "Layoutable.Margin"),
+                    PropertyEntryKind.Avalonia,
+                    nameof(Layoutable.Margin),
+                    "Avalonia Properties",
+                    typeof(Thickness),
+                    IsReadOnly: false,
+                    IsNonPublic: false,
+                    IsAttached: false,
+                    AvaloniaProperty: Layoutable.MarginProperty),
+                sharedCallbacks);
 
             var inheritedEntry = new PropertyEntry(
                 child,
-                new PropertyEntryKey(PropertyEntryKind.Avalonia, "TextElement.Foreground"),
-                PropertyEntryKind.Avalonia,
-                "Foreground",
-                "Avalonia Properties",
-                typeof(IBrush),
-                isReadOnly: false,
-                isNonPublic: false,
-                isAttached: false,
-                static e => e.Name,
-                recorder,
-                static _ => { },
-                static _ => { },
-                avaloniaProperty: TextElement.ForegroundProperty);
+                new PropertyEntryDescriptor(
+                    new PropertyEntryKey(PropertyEntryKind.Avalonia, "TextElement.Foreground"),
+                    PropertyEntryKind.Avalonia,
+                    "Foreground",
+                    "Avalonia Properties",
+                    typeof(IBrush),
+                    IsReadOnly: false,
+                    IsNonPublic: false,
+                    IsAttached: false,
+                    AvaloniaProperty: TextElement.ForegroundProperty),
+                sharedCallbacks);
 
             Assert.That(styledEntry.Priority, Is.EqualTo(BindingPriority.Style));
             Assert.That(styledEntry.CanClearValue, Is.False);
@@ -844,6 +847,53 @@ public class PropertyValueSourceTests
             styledEntry.ClearValue();
             inheritedEntry.ClearValue();
             Assert.That(recorder.Records, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void PropertyEntry_LazilyAllocatesCommands_AndRaisesCanExecuteChanged()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var border = new Border { Background = Brushes.SlateBlue };
+            var recorder = new InMemoryPropertyMutationRecorder();
+            var entry = new PropertyEntry(
+                border,
+                new PropertyEntryDescriptor(
+                    new PropertyEntryKey(PropertyEntryKind.Avalonia, "Border.Background"),
+                    PropertyEntryKind.Avalonia,
+                    nameof(Border.Background),
+                    "Avalonia Properties",
+                    typeof(IBrush),
+                    IsReadOnly: false,
+                    IsNonPublic: false,
+                    IsAttached: false,
+                    AvaloniaProperty: Border.BackgroundProperty),
+                new PropertyEntryCallbacks(
+                    static e => e.Name,
+                    recorder,
+                    static _ => { },
+                    static _ => { }));
+
+            Assert.That(entry.AllocatedCommandCount, Is.Zero);
+
+            var clearCmd = entry.ClearValueCommand;
+            var canExecuteRaised = 0;
+            clearCmd.CanExecuteChanged += (_, _) => canExecuteRaised++;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(entry.AllocatedCommandCount, Is.EqualTo(1));
+                Assert.That(entry.ClearValueCommand, Is.SameAs(clearCmd));
+                Assert.That(clearCmd.CanExecute(null), Is.True);
+            });
+
+            clearCmd.Execute(null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(clearCmd.CanExecute(null), Is.False);
+                Assert.That(canExecuteRaised, Is.GreaterThanOrEqualTo(1));
+            });
         });
     }
 

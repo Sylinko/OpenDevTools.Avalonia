@@ -33,20 +33,8 @@ internal sealed class PropertyEntry : ObservableObject
     ];
 
     private readonly object _owner;
-    private readonly object _rootTarget;
-    private readonly Func<PropertyEntry, string> _pathBuilder;
-    private readonly IPropertyMutationRecorder _mutationRecorder;
-    private readonly Action<PropertyEntry>? _removeRequested;
-    private readonly Action<PropertyEntry, int>? _moveRequested;
-    private readonly Action<PropertyEntry>? _inspectKeyRequested;
-    private readonly Action<PropertyEntry>? _inspectValueSourceRequested;
-    private readonly Action? _onValueSourceMutated;
-    private readonly ICollectionAdapter? _collectionAdapter;
-    private readonly string? _staticInterfaceName;
-    private readonly bool _hasSnapshotValue;
-    private readonly object? _snapshotValue;
-    private readonly string? _resourceOwnerLabel;
-    private readonly ThemeVariant? _resourceThemeVariant;
+    private readonly PropertyEntryDescriptor _descriptor;
+    private readonly PropertyEntryCallbacks _callbacks;
 
     private object? _value;
     private ISolidColorBrush? _colorPreviewBrush;
@@ -66,93 +54,29 @@ internal sealed class PropertyEntry : ObservableObject
     private bool _isDragSource;
     private bool _isReorderBlockedByView;
 
-    public PropertyEntry(
-        object owner,
-        PropertyEntryKey key,
-        PropertyEntryKind kind,
-        string name,
-        string groupName,
-        Type declaredType,
-        bool isReadOnly,
-        bool isNonPublic,
-        bool isAttached,
-        Func<PropertyEntry, string> pathBuilder,
-        IPropertyMutationRecorder mutationRecorder,
-        Action<PropertyEntry> openRequested,
-        Action<PropertyEntry> togglePinRequested,
-        Action<PropertyEntry>? removeRequested = null,
-        Action<PropertyEntry, int>? moveRequested = null,
-        Action<string>? copyTextRequested = null,
-        AvaloniaProperty? avaloniaProperty = null,
-        PropertyInfo? propertyInfo = null,
-        FieldInfo? fieldInfo = null,
-        int? collectionIndex = null,
-        object? dictionaryKey = null,
-        string? staticInterfaceName = null,
-        object? rootTarget = null,
-        bool hasSnapshotValue = false,
-        object? snapshotValue = null,
-        ICollectionAdapter? collectionAdapter = null,
-        object? collectionKey = null,
-        bool showKeyColumn = true,
-        bool isMonospaceKey = false,
-        bool hasComplexKey = false,
-        Action<PropertyEntry>? inspectKeyRequested = null,
-        Action<PropertyEntry>? inspectValueSourceRequested = null,
-        Action? onValueSourceMutated = null,
-        string? resourceOwnerLabel = null,
-        ThemeVariant? resourceThemeVariant = null)
+    private RelayCommand? _openEntryCommand;
+    private RelayCommand? _inspectKeyCommand;
+    private RelayCommand? _inspectValueSourceCommand;
+    private RelayCommand? _togglePinCommand;
+    private RelayCommand? _clearValueCommand;
+    private RelayCommand? _detachBindingCommand;
+    private RelayCommand? _updateBindingTargetCommand;
+    private RelayCommand? _updateBindingSourceCommand;
+    private RelayCommand? _revertSessionChangeCommand;
+    private RelayCommand? _copyNameCommand;
+    private RelayCommand? _copyValueCommand;
+    private RelayCommand? _copyPathCommand;
+    private RelayCommand? _copyExpressionCommand;
+    private RelayCommand? _removeItemCommand;
+    private RelayCommand? _moveUpCommand;
+    private RelayCommand? _moveDownCommand;
+
+    public PropertyEntry(object owner, PropertyEntryDescriptor descriptor, PropertyEntryCallbacks callbacks)
     {
         _owner = owner;
-        _rootTarget = rootTarget ?? owner;
-        _pathBuilder = pathBuilder;
-        _mutationRecorder = mutationRecorder;
-        _removeRequested = removeRequested;
-        _moveRequested = moveRequested;
-        _inspectKeyRequested = inspectKeyRequested;
-        _inspectValueSourceRequested = inspectValueSourceRequested;
-        _onValueSourceMutated = onValueSourceMutated;
-        _collectionAdapter = collectionAdapter;
-        _staticInterfaceName = staticInterfaceName;
-        _hasSnapshotValue = hasSnapshotValue;
-        _snapshotValue = snapshotValue;
-        _resourceOwnerLabel = resourceOwnerLabel;
-        _resourceThemeVariant = resourceThemeVariant;
-
-        Key = key;
-        Kind = kind;
-        Name = name;
-        GroupName = groupName;
-        DeclaredType = declaredType;
-        IsReadOnly = isReadOnly;
-        IsNonPublic = isNonPublic;
-        IsAttached = isAttached;
-        AvaloniaProperty = avaloniaProperty;
-        PropertyInfo = propertyInfo;
-        FieldInfo = fieldInfo;
-        CollectionIndex = collectionIndex;
-        DictionaryKey = dictionaryKey;
-        CollectionKey = collectionKey;
-        ShowKeyColumn = showKeyColumn;
-        IsMonospaceKey = isMonospaceKey;
-        HasComplexKey = hasComplexKey;
-
-        OpenEntryCommand = new RelayCommand(() => openRequested(this), () => CanDrillIn);
-        InspectKeyCommand = new RelayCommand(() => _inspectKeyRequested?.Invoke(this), () => CanInspectKey);
-        InspectValueSourceCommand = new RelayCommand(() => _inspectValueSourceRequested?.Invoke(this), () => CanInspectValueSource);
-        TogglePinCommand = new RelayCommand(() => togglePinRequested(this));
-        ClearValueCommand = new RelayCommand(ClearValue, () => CanClearValue);
-        DetachBindingCommand = new RelayCommand(() => DetachBinding(keepCurrentValue: true), () => CanDetachBinding);
-        UpdateBindingTargetCommand = new RelayCommand(UpdateBindingTarget, () => CanUpdateBindingTarget);
-        UpdateBindingSourceCommand = new RelayCommand(UpdateBindingSource, () => CanUpdateBindingSource);
-        RevertSessionChangeCommand = new RelayCommand(RevertSessionChange, () => CanRevertSessionChange);
-        CopyNameCommand = new RelayCommand(() => copyTextRequested?.Invoke(Name));
-        CopyValueCommand = new RelayCommand(() => copyTextRequested?.Invoke(SummaryText));
-        CopyPathCommand = new RelayCommand(() => copyTextRequested?.Invoke(GetCanonicalPath()));
-        CopyExpressionCommand = new RelayCommand(() => copyTextRequested?.Invoke(ExpressionCopyText), () => HasExpressionText);
-        RemoveItemCommand = new RelayCommand(() => _removeRequested?.Invoke(this), () => CanRemove);
-        MoveUpCommand = new RelayCommand(() => _moveRequested?.Invoke(this, -1), () => CanMoveUp);
-        MoveDownCommand = new RelayCommand(() => _moveRequested?.Invoke(this, 1), () => CanMoveDown);
+        _descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
+        _callbacks = callbacks ?? throw new ArgumentNullException(nameof(callbacks));
+        CollectionIndex = descriptor.InitialCollectionIndex;
 
         RefreshValue();
         SyncSessionModifiedState();
@@ -160,45 +84,67 @@ internal sealed class PropertyEntry : ObservableObject
 
     public object Owner => _owner;
 
-    public PropertyEntryKey Key { get; }
+    public PropertyEntryKey Key => _descriptor.Key;
 
-    public PropertyEntryKind Kind { get; }
+    public PropertyEntryKind Kind => _descriptor.Kind;
 
-    public string Name { get; }
+    public string Name => _descriptor.Name;
 
-    public string GroupName { get; }
+    public string GroupName => _descriptor.GroupName;
 
-    public Type DeclaredType { get; }
+    public Type DeclaredType => _descriptor.DeclaredType;
 
     public Type RuntimeType => _value?.GetType() ?? DeclaredType;
 
     public Type EffectiveValueType => Nullable.GetUnderlyingType(RuntimeType) ?? RuntimeType;
 
-    public AvaloniaProperty? AvaloniaProperty { get; }
+    public AvaloniaProperty? AvaloniaProperty => _descriptor.AvaloniaProperty;
 
-    public PropertyInfo? PropertyInfo { get; }
+    public PropertyInfo? PropertyInfo => _descriptor.PropertyInfo;
 
-    public FieldInfo? FieldInfo { get; }
+    public FieldInfo? FieldInfo => _descriptor.FieldInfo;
 
     public int? CollectionIndex { get; set; }
 
-    public object? DictionaryKey { get; }
+    public object? DictionaryKey => _descriptor.DictionaryKey;
 
-    public object? CollectionKey { get; }
+    public object? CollectionKey => _descriptor.CollectionKey;
 
-    public bool ShowKeyColumn { get; }
+    public bool ShowKeyColumn => _descriptor.ShowKeyColumn;
 
-    public bool IsMonospaceKey { get; }
+    public bool IsMonospaceKey => _descriptor.IsMonospaceKey;
 
-    public bool HasComplexKey { get; }
+    public bool HasComplexKey => _descriptor.HasComplexKey;
 
-    public bool CanInspectKey => _inspectKeyRequested is not null && HasComplexKey && DictionaryKey is not null;
+    public bool CanInspectKey => _callbacks.InspectKeyRequested is not null && HasComplexKey && DictionaryKey is not null;
 
-    public bool IsReadOnly { get; }
+    public bool IsReadOnly => _descriptor.IsReadOnly;
 
-    public bool IsNonPublic { get; }
+    public bool IsNonPublic => _descriptor.IsNonPublic;
 
-    public bool IsAttached { get; }
+    public bool IsAttached => _descriptor.IsAttached;
+
+    private object RootTarget => _descriptor.RootTarget ?? _owner;
+
+    private ICollectionAdapter? CollectionAdapter => _descriptor.CollectionAdapter;
+
+    internal int AllocatedCommandCount =>
+        (_openEntryCommand is not null ? 1 : 0) +
+        (_inspectKeyCommand is not null ? 1 : 0) +
+        (_inspectValueSourceCommand is not null ? 1 : 0) +
+        (_togglePinCommand is not null ? 1 : 0) +
+        (_clearValueCommand is not null ? 1 : 0) +
+        (_detachBindingCommand is not null ? 1 : 0) +
+        (_updateBindingTargetCommand is not null ? 1 : 0) +
+        (_updateBindingSourceCommand is not null ? 1 : 0) +
+        (_revertSessionChangeCommand is not null ? 1 : 0) +
+        (_copyNameCommand is not null ? 1 : 0) +
+        (_copyValueCommand is not null ? 1 : 0) +
+        (_copyPathCommand is not null ? 1 : 0) +
+        (_copyExpressionCommand is not null ? 1 : 0) +
+        (_removeItemCommand is not null ? 1 : 0) +
+        (_moveUpCommand is not null ? 1 : 0) +
+        (_moveDownCommand is not null ? 1 : 0);
 
     public object? Value
     {
@@ -220,7 +166,7 @@ internal sealed class PropertyEntry : ObservableObject
             RaisePropertyChanged(nameof(CanDrillIn));
             RaisePropertyChanged(nameof(ColorPreviewBrush));
             RaisePropertyChanged(nameof(HasColorPreview));
-            OpenEntryCommand.RaiseCanExecuteChanged();
+            _openEntryCommand?.RaiseCanExecuteChanged();
         }
     }
 
@@ -242,7 +188,7 @@ internal sealed class PropertyEntry : ObservableObject
                 RaisePropertyChanged(nameof(IsInheritedChip));
                 RaisePropertyChanged(nameof(IsLocalValue));
                 RaisePropertyChanged(nameof(CanClearValue));
-                ClearValueCommand.RaiseCanExecuteChanged();
+                _clearValueCommand?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -260,7 +206,7 @@ internal sealed class PropertyEntry : ObservableObject
     public bool IsTemporarilyOverriddenByLocal => _valueSourceSummary?.IsTemporarilyOverriddenByLocal is true;
 
     public bool CanInspectValueSource =>
-        _inspectValueSourceRequested is not null &&
+        _callbacks.InspectValueSourceRequested is not null &&
         AvaloniaProperty is not null &&
         _owner is AvaloniaObject;
 
@@ -407,7 +353,7 @@ internal sealed class PropertyEntry : ObservableObject
         {
             if (SetProperty(ref _canRevertSessionChange, value))
             {
-                RevertSessionChangeCommand.RaiseCanExecuteChanged();
+                _revertSessionChangeCommand?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -493,28 +439,28 @@ internal sealed class PropertyEntry : ObservableObject
         _value is not null &&
         !IsLeafValueType(_value.GetType());
 
-    public bool CanRemove => _removeRequested is not null;
+    public bool CanRemove => _callbacks.RemoveRequested is not null;
 
     public bool CanMoveUp
     {
-        get => _canMoveUp && !_isReorderBlockedByView && _moveRequested is not null && !IsReadOnly;
+        get => _canMoveUp && !_isReorderBlockedByView && _callbacks.MoveRequested is not null && !IsReadOnly;
         set
         {
             if (SetProperty(ref _canMoveUp, value))
             {
-                MoveUpCommand.RaiseCanExecuteChanged();
+                _moveUpCommand?.RaiseCanExecuteChanged();
             }
         }
     }
 
     public bool CanMoveDown
     {
-        get => _canMoveDown && !_isReorderBlockedByView && _moveRequested is not null && !IsReadOnly;
+        get => _canMoveDown && !_isReorderBlockedByView && _callbacks.MoveRequested is not null && !IsReadOnly;
         set
         {
             if (SetProperty(ref _canMoveDown, value))
             {
-                MoveDownCommand.RaiseCanExecuteChanged();
+                _moveDownCommand?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -531,8 +477,8 @@ internal sealed class PropertyEntry : ObservableObject
                 RaisePropertyChanged(nameof(MoveUpToolTip));
                 RaisePropertyChanged(nameof(MoveDownToolTip));
                 RaisePropertyChanged(nameof(DragHandleToolTip));
-                MoveUpCommand.RaiseCanExecuteChanged();
-                MoveDownCommand.RaiseCanExecuteChanged();
+                _moveUpCommand?.RaiseCanExecuteChanged();
+                _moveDownCommand?.RaiseCanExecuteChanged();
             }
         }
     }
@@ -543,7 +489,7 @@ internal sealed class PropertyEntry : ObservableObject
 
     public string DragHandleToolTip => _isReorderBlockedByView ? "Clear sort or filter to reorder" : "Drag to reorder";
 
-    public bool IsReorderable => _moveRequested is not null && !IsReadOnly;
+    public bool IsReorderable => _callbacks.MoveRequested is not null && !IsReadOnly;
 
     public bool CanPin => Kind is not (PropertyEntryKind.CollectionItem or PropertyEntryKind.DictionaryEntry);
 
@@ -575,7 +521,7 @@ internal sealed class PropertyEntry : ObservableObject
         {
             if (Kind == PropertyEntryKind.InterfaceInfo)
             {
-                return _staticInterfaceName ?? string.Empty;
+                return _descriptor.StaticInterfaceName ?? string.Empty;
             }
 
             if (_errorMessage is not null && _value is null)
@@ -604,41 +550,57 @@ internal sealed class PropertyEntry : ObservableObject
         ? $"{Name} {TypeName} {SummaryText} {GroupName} {SourceBadgeText} {s.ExpressionSummary} {s.ExpressionXamlText} {s.ErrorMessage}"
         : $"{Name} {TypeName} {SummaryText} {GroupName}";
 
-    public RelayCommand OpenEntryCommand { get; }
+    public RelayCommand OpenEntryCommand =>
+        _openEntryCommand ??= new RelayCommand(() => _callbacks.OpenRequested(this), () => CanDrillIn);
 
-    public RelayCommand InspectKeyCommand { get; }
+    public RelayCommand InspectKeyCommand =>
+        _inspectKeyCommand ??= new RelayCommand(() => _callbacks.InspectKeyRequested?.Invoke(this), () => CanInspectKey);
 
-    public RelayCommand InspectValueSourceCommand { get; }
+    public RelayCommand InspectValueSourceCommand =>
+        _inspectValueSourceCommand ??= new RelayCommand(() => _callbacks.InspectValueSourceRequested?.Invoke(this), () => CanInspectValueSource);
 
-    public ICommand TogglePinCommand { get; }
+    public ICommand TogglePinCommand =>
+        _togglePinCommand ??= new RelayCommand(() => _callbacks.TogglePinRequested(this));
 
-    public RelayCommand ClearValueCommand { get; }
+    public RelayCommand ClearValueCommand =>
+        _clearValueCommand ??= new RelayCommand(ClearValue, () => CanClearValue);
 
-    public RelayCommand DetachBindingCommand { get; }
+    public RelayCommand DetachBindingCommand =>
+        _detachBindingCommand ??= new RelayCommand(() => DetachBinding(keepCurrentValue: true), () => CanDetachBinding);
 
-    public RelayCommand UpdateBindingTargetCommand { get; }
+    public RelayCommand UpdateBindingTargetCommand =>
+        _updateBindingTargetCommand ??= new RelayCommand(UpdateBindingTarget, () => CanUpdateBindingTarget);
 
-    public RelayCommand UpdateBindingSourceCommand { get; }
+    public RelayCommand UpdateBindingSourceCommand =>
+        _updateBindingSourceCommand ??= new RelayCommand(UpdateBindingSource, () => CanUpdateBindingSource);
 
-    public RelayCommand RevertSessionChangeCommand { get; }
+    public RelayCommand RevertSessionChangeCommand =>
+        _revertSessionChangeCommand ??= new RelayCommand(RevertSessionChange, () => CanRevertSessionChange);
 
-    public ICommand CopyNameCommand { get; }
+    public ICommand CopyNameCommand =>
+        _copyNameCommand ??= new RelayCommand(() => _callbacks.CopyTextRequested?.Invoke(Name));
 
-    public ICommand CopyValueCommand { get; }
+    public ICommand CopyValueCommand =>
+        _copyValueCommand ??= new RelayCommand(() => _callbacks.CopyTextRequested?.Invoke(SummaryText));
 
-    public ICommand CopyPathCommand { get; }
+    public ICommand CopyPathCommand =>
+        _copyPathCommand ??= new RelayCommand(() => _callbacks.CopyTextRequested?.Invoke(GetCanonicalPath()));
 
-    public RelayCommand CopyExpressionCommand { get; }
+    public RelayCommand CopyExpressionCommand =>
+        _copyExpressionCommand ??= new RelayCommand(() => _callbacks.CopyTextRequested?.Invoke(ExpressionCopyText), () => HasExpressionText);
 
-    public RelayCommand RemoveItemCommand { get; }
+    public RelayCommand RemoveItemCommand =>
+        _removeItemCommand ??= new RelayCommand(() => _callbacks.RemoveRequested?.Invoke(this), () => CanRemove);
 
-    public RelayCommand MoveUpCommand { get; }
+    public RelayCommand MoveUpCommand =>
+        _moveUpCommand ??= new RelayCommand(() => _callbacks.MoveRequested?.Invoke(this, -1), () => CanMoveUp);
 
-    public RelayCommand MoveDownCommand { get; }
+    public RelayCommand MoveDownCommand =>
+        _moveDownCommand ??= new RelayCommand(() => _callbacks.MoveRequested?.Invoke(this, 1), () => CanMoveDown);
 
     public string GetCanonicalPath()
     {
-        return _pathBuilder(this);
+        return _callbacks.PathBuilder(this);
     }
 
     public string GetPathToken()
@@ -704,11 +666,11 @@ internal sealed class PropertyEntry : ObservableObject
             {
                 nextValue = fieldInfo.GetValue(_owner);
             }
-            else if (_hasSnapshotValue)
+            else if (_descriptor.HasSnapshotValue)
             {
-                nextValue = _snapshotValue;
+                nextValue = _descriptor.SnapshotValue;
             }
-            else if (Kind == PropertyEntryKind.CollectionItem && _collectionAdapter is { } colAdapter)
+            else if (Kind == PropertyEntryKind.CollectionItem && CollectionAdapter is { } colAdapter)
             {
                 var lookupKey = CollectionKey is int[] coords ? coords : (object?)CollectionIndex ?? CollectionKey;
                 if (lookupKey is not null && colAdapter.TryGetValue(lookupKey, out var itemValue))
@@ -716,7 +678,7 @@ internal sealed class PropertyEntry : ObservableObject
                     nextValue = itemValue;
                 }
             }
-            else if (Kind == PropertyEntryKind.DictionaryEntry && DictionaryKey is { } dictKey && _collectionAdapter is { } dictAdapter)
+            else if (Kind == PropertyEntryKind.DictionaryEntry && DictionaryKey is { } dictKey && CollectionAdapter is { } dictAdapter)
             {
                 if (dictAdapter.TryGetValue(dictKey, out var dictValue))
                 {
@@ -778,7 +740,7 @@ internal sealed class PropertyEntry : ObservableObject
                 fieldInfo.SetValue(_owner, newValue);
             }
             else if (Kind == PropertyEntryKind.CollectionItem &&
-                     _collectionAdapter is { } colAdapter)
+                     CollectionAdapter is { } colAdapter)
             {
                 var targetKey = CollectionKey is int[] coords ? coords : (object?)CollectionIndex;
                 if (targetKey is null || !colAdapter.TrySetValue(targetKey, newValue, out error))
@@ -790,7 +752,7 @@ internal sealed class PropertyEntry : ObservableObject
             }
             else if (Kind == PropertyEntryKind.DictionaryEntry &&
                      DictionaryKey is { } dictKey &&
-                     _collectionAdapter is { } dictAdapter)
+                     CollectionAdapter is { } dictAdapter)
             {
                 if (!dictAdapter.TrySetValue(dictKey, newValue, out error))
                 {
@@ -853,7 +815,7 @@ internal sealed class PropertyEntry : ObservableObject
                 oldExpression: oldExpression,
                 newExpression: null);
             SyncSessionModifiedState();
-            _onValueSourceMutated?.Invoke();
+            _callbacks.OnValueSourceMutated?.Invoke();
         }
         catch (Exception ex)
         {
@@ -1061,7 +1023,7 @@ internal sealed class PropertyEntry : ObservableObject
                 oldExpression: oldExpression,
                 newExpression: null);
             SyncSessionModifiedState();
-            _onValueSourceMutated?.Invoke();
+            _callbacks.OnValueSourceMutated?.Invoke();
         }
         catch (Exception ex)
         {
@@ -1080,7 +1042,7 @@ internal sealed class PropertyEntry : ObservableObject
         PropertyExpressionSnapshot? oldExpression = null,
         PropertyExpressionSnapshot? newExpression = null)
     {
-        _mutationRecorder.RecordMutation(
+        _callbacks.MutationRecorder.RecordMutation(
             new PropertyMutationRecord(
                 _owner,
                 GetCanonicalPath(),
@@ -1089,7 +1051,7 @@ internal sealed class PropertyEntry : ObservableObject
                 oldValue,
                 _value,
                 DateTimeOffset.Now,
-                RootTarget: _rootTarget,
+                RootTarget: RootTarget,
                 EntryKind: Kind,
                 MutationKind: mutationKind,
                 OldPriority: oldPriority,
@@ -1100,8 +1062,8 @@ internal sealed class PropertyEntry : ObservableObject
                 OldExpression: oldExpression,
                 NewExpression: newExpression,
                 DictionaryKey: DictionaryKey,
-                ResourceOwnerLabel: _resourceOwnerLabel,
-                ResourceThemeVariant: _resourceThemeVariant));
+                ResourceOwnerLabel: _descriptor.ResourceOwnerLabel,
+                ResourceThemeVariant: _descriptor.ResourceThemeVariant));
     }
 
     private void UpdateBindingTarget()
@@ -1134,7 +1096,7 @@ internal sealed class PropertyEntry : ObservableObject
                     SyncSessionModifiedState();
                 }
 
-                _onValueSourceMutated?.Invoke();
+                _callbacks.OnValueSourceMutated?.Invoke();
             }
         }
         catch (Exception ex)
@@ -1156,7 +1118,7 @@ internal sealed class PropertyEntry : ObservableObject
             {
                 ErrorMessage = null;
                 RefreshValue();
-                _onValueSourceMutated?.Invoke();
+                _callbacks.OnValueSourceMutated?.Invoke();
             }
         }
         catch (Exception ex)
@@ -1203,21 +1165,21 @@ internal sealed class PropertyEntry : ObservableObject
         RaisePropertyChanged(nameof(LabelOpacity));
         RaisePropertyChanged(nameof(CanClearValue));
         RaisePropertyChanged(nameof(SearchText));
-        ClearValueCommand.RaiseCanExecuteChanged();
-        InspectValueSourceCommand.RaiseCanExecuteChanged();
-        CopyExpressionCommand.RaiseCanExecuteChanged();
-        UpdateBindingTargetCommand.RaiseCanExecuteChanged();
-        UpdateBindingSourceCommand.RaiseCanExecuteChanged();
-        DetachBindingCommand.RaiseCanExecuteChanged();
+        _clearValueCommand?.RaiseCanExecuteChanged();
+        _inspectValueSourceCommand?.RaiseCanExecuteChanged();
+        _copyExpressionCommand?.RaiseCanExecuteChanged();
+        _updateBindingTargetCommand?.RaiseCanExecuteChanged();
+        _updateBindingSourceCommand?.RaiseCanExecuteChanged();
+        _detachBindingCommand?.RaiseCanExecuteChanged();
     }
 
     public void RevertSessionChange()
     {
-        if (_mutationRecorder.RevertProperty(_owner, AvaloniaProperty, Kind, Name))
+        if (_callbacks.MutationRecorder.RevertProperty(_owner, AvaloniaProperty, Kind, Name))
         {
             ErrorMessage = null;
             RefreshValue();
-            _onValueSourceMutated?.Invoke();
+            _callbacks.OnValueSourceMutated?.Invoke();
         }
 
         SyncSessionModifiedState();
@@ -1225,8 +1187,8 @@ internal sealed class PropertyEntry : ObservableObject
 
     internal void SyncSessionModifiedState()
     {
-        IsSessionModified = _mutationRecorder.IsModified(_owner, AvaloniaProperty, Kind, Name);
-        CanRevertSessionChange = _mutationRecorder.CanRevertProperty(_owner, AvaloniaProperty, Kind, Name);
+        IsSessionModified = _callbacks.MutationRecorder.IsModified(_owner, AvaloniaProperty, Kind, Name);
+        CanRevertSessionChange = _callbacks.MutationRecorder.CanRevertProperty(_owner, AvaloniaProperty, Kind, Name);
     }
 
     public static bool IsLeafValueType(Type type)

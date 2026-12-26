@@ -765,32 +765,34 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
         var rootTarget = selected.Definition.OwnerHost ?? _target;
         var entry = new PropertyEntry(
             dictionary,
-            new PropertyEntryKey(PropertyEntryKind.DictionaryEntry, selected.KeyText),
-            PropertyEntryKind.DictionaryEntry,
-            selected.KeyText,
-            "Resources",
-            valueType,
-            isReadOnly: false,
-            isNonPublic: false,
-            isAttached: false,
-            _ => $"{ownerLabel}{keyToken}",
-            _session.MutationRecorder,
-            _ => selected.InspectValueCommand.Execute(null),
-            static _ => { },
-            copyTextRequested: text =>
-            {
-                if (_clipboardProvider() is { } clipboard && !string.IsNullOrEmpty(text))
+            new PropertyEntryDescriptor(
+                new PropertyEntryKey(PropertyEntryKind.DictionaryEntry, selected.KeyText),
+                PropertyEntryKind.DictionaryEntry,
+                selected.KeyText,
+                "Resources",
+                valueType,
+                IsReadOnly: false,
+                IsNonPublic: false,
+                IsAttached: false,
+                DictionaryKey: selected.Key,
+                RootTarget: rootTarget,
+                CollectionAdapter: adapter,
+                CollectionKey: selected.Key,
+                HasComplexKey: selected.HasNonStringKey,
+                ResourceOwnerLabel: ownerLabel,
+                ResourceThemeVariant: selected.Definition.MatchedThemeVariant),
+            new PropertyEntryCallbacks(
+                _ => $"{ownerLabel}{keyToken}",
+                _session.MutationRecorder,
+                _ => selected.InspectValueCommand.Execute(null),
+                static _ => { },
+                CopyTextRequested: text =>
                 {
-                    clipboard.SetTextAsync(text).Detach("Failed to copy resource value.");
-                }
-            },
-            dictionaryKey: selected.Key,
-            rootTarget: rootTarget,
-            collectionAdapter: adapter,
-            collectionKey: selected.Key,
-            hasComplexKey: selected.HasNonStringKey,
-            resourceOwnerLabel: ownerLabel,
-            resourceThemeVariant: selected.Definition.MatchedThemeVariant);
+                    if (_clipboardProvider() is { } clipboard && !string.IsNullOrEmpty(text))
+                    {
+                        clipboard.SetTextAsync(text).Detach("Failed to copy resource value.");
+                    }
+                }));
 
         var provider = _session.EditorRegistry.Resolve(entry);
         if (!provider.SupportsEmbeddedInlineEdit)
