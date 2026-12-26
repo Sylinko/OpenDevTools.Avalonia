@@ -14,6 +14,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     private readonly ISourceLocator _sourceLocator;
     private readonly HotKeyConfiguration _hotKeys;
     private readonly CompositeDisposable _subscriptions = new();
+    private readonly HashSet<PopupRoot> _watchedPopupRoots = [];
 
     private IReadOnlyList<Visual> _currentHitStack = [];
     private int _hitDepthIndex;
@@ -25,6 +26,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     private bool _pendingModifierOnlyInspect;
     private bool _shouldSuppressNextLeftButtonUp;
     private bool _shouldSuppressNextRightButtonUp;
+    private bool _shouldSuppressNextAltKeyUp;
     private bool _isDisposed;
 
     public ElementPickerService(
@@ -178,6 +180,11 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
     public void SelectVisual(Visual visual)
     {
+        if (TopLevel.GetTopLevel(visual) is PopupRoot popupRoot)
+        {
+            WatchPopupRoot(popupRoot);
+        }
+
         SelectedVisual = visual;
         VisualSelected?.Invoke(visual);
     }
@@ -192,6 +199,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         IsPicking = false;
         IsHotKeysActive = false;
         _pendingModifierOnlyInspect = false;
+        _shouldSuppressNextAltKeyUp = false;
         _lastHostTopLevel = null;
         _lastHostScreenPoint = null;
         SelectedVisual = null;
@@ -199,6 +207,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         PointerOverElement = null;
         FocusedElement = null;
         ClearHover();
+        ClearWatchedPopupRoots();
     }
 
     public void Dispose()
@@ -211,6 +220,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         _isDisposed = true;
         _shouldSuppressNextLeftButtonUp = false;
         _shouldSuppressNextRightButtonUp = false;
+        _shouldSuppressNextAltKeyUp = false;
         _pendingModifierOnlyInspect = false;
         _lastHostTopLevel = null;
         _lastHostScreenPoint = null;
@@ -219,6 +229,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         PointerOverElement = null;
         FocusedElement = null;
         ClearHover();
+        ClearWatchedPopupRoots();
         _subscriptions.Dispose();
     }
 
@@ -275,6 +286,21 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             }
 
             return;
+        }
+
+        if (_shouldSuppressNextAltKeyUp && e is RawKeyEventArgs altArgs && altArgs.Key is Key.LeftAlt or Key.RightAlt)
+        {
+            if (altArgs.Type == RawKeyEventType.KeyUp)
+            {
+                _shouldSuppressNextAltKeyUp = false;
+                altArgs.Handled = true;
+                return;
+            }
+
+            if (altArgs.Type == RawKeyEventType.KeyDown)
+            {
+                _shouldSuppressNextAltKeyUp = false;
+            }
         }
 
         if (IsPicking && e is RawKeyEventArgs keyArgs)
@@ -338,6 +364,11 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
         if (AvaloniaInternals.TryGetTopLevel(e.Root) is { } topLevel)
         {
+            if (topLevel is PopupRoot popupRoot)
+            {
+                WatchPopupRoot(popupRoot);
+            }
+
             _lastHostTopLevel = topLevel;
             _lastHostClientPoint = e.Position;
             _lastHostScreenPoint = AvaloniaInternals.TryPointToScreen(topLevel, e.Position, out var screenPoint)
@@ -389,7 +420,8 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
                 break;
 
             case { Type: RawPointerEventType.LeftButtonDown }:
-                _includeHitTestInvisible = e.InputModifiers.HasFlag(RawInputModifiers.Alt);
+                var wasAltHeld = _includeHitTestInvisible || e.InputModifiers.HasFlag(RawInputModifiers.Alt);
+                _includeHitTestInvisible = wasAltHeld;
                 if (HoveredVisual is null)
                 {
                     UpdateHitStack(hostTopLevel, e.Position, screenPoint);
@@ -402,6 +434,11 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
 
                 IsPicking = false;
                 _shouldSuppressNextLeftButtonUp = true;
+                if (wasAltHeld)
+                {
+                    _shouldSuppressNextAltKeyUp = true;
+                }
+
                 e.Handled = true;
                 break;
 
@@ -461,6 +498,11 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         }
 
         var inspectGesture = _hotKeys.InspectHoveredControl;
+        if (inspectGesture is null)
+        {
+            return;
+        }
+
         if (inspectGesture.Key == Key.None)
         {
             if (IsModifierKey(e.Key))
@@ -490,7 +532,7 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
     {
         if (!IsHotKeysActive ||
             !_pendingModifierOnlyInspect ||
-            _hotKeys.InspectHoveredControl.Key != Key.None ||
+            _hotKeys.InspectHoveredControl is not { Key: Key.None } ||
             !IsModifierKey(e.Key))
         {
             return;
@@ -657,6 +699,11 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
             return;
         }
 
+        if (TopLevel.GetTopLevel(target) is PopupRoot popupRoot)
+        {
+            WatchPopupRoot(popupRoot);
+        }
+
         _hoverAdorner ??= new BoxModelAdorner();
         var location = _sourceLocator.Locate(target);
         _hoverAdorner.Attach(target, location, _hitDepthIndex + 1, _currentHitStack.Count);
@@ -728,6 +775,70 @@ internal sealed class ElementPickerService : ObservableObject, IDisposable
         }
 
         if (FocusedElement is Visual focusedVisual && !IsStillTracked(TopLevel.GetTopLevel(focusedVisual)))
+        {
+            FocusedElement = null;
+        }
+    }
+
+    private void WatchPopupRoot(PopupRoot popupRoot)
+    {
+        if (_isDisposed || !_watchedPopupRoots.Add(popupRoot))
+        {
+            return;
+        }
+
+        popupRoot.Closed += OnTrackedPopupRootClosed;
+    }
+
+    private void ClearWatchedPopupRoots()
+    {
+        if (_watchedPopupRoots.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var popupRoot in _watchedPopupRoots)
+        {
+            popupRoot.Closed -= OnTrackedPopupRootClosed;
+        }
+
+        _watchedPopupRoots.Clear();
+    }
+
+    private void OnTrackedPopupRootClosed(object? sender, EventArgs e)
+    {
+        if (sender is not PopupRoot closedPopupRoot)
+        {
+            return;
+        }
+
+        closedPopupRoot.Closed -= OnTrackedPopupRootClosed;
+        _watchedPopupRoots.Remove(closedPopupRoot);
+
+        if (ReferenceEquals(_lastHostTopLevel, closedPopupRoot))
+        {
+            _lastHostTopLevel = null;
+            _lastHostScreenPoint = null;
+        }
+
+        if ((HoveredVisual is not null && ReferenceEquals(TopLevel.GetTopLevel(HoveredVisual), closedPopupRoot)) ||
+            (_currentHitStack.Count > 0 && ReferenceEquals(TopLevel.GetTopLevel(_currentHitStack[0]), closedPopupRoot)))
+        {
+            ClearHover();
+        }
+
+        if (SelectedVisual is not null && ReferenceEquals(TopLevel.GetTopLevel(SelectedVisual), closedPopupRoot))
+        {
+            SelectedVisual = null;
+        }
+
+        if (PointerOverRoot is not null && ReferenceEquals(AvaloniaInternals.TryGetTopLevel(PointerOverRoot), closedPopupRoot))
+        {
+            PointerOverRoot = null;
+            PointerOverElement = null;
+        }
+
+        if (FocusedElement is Visual focusedVisual && ReferenceEquals(TopLevel.GetTopLevel(focusedVisual), closedPopupRoot))
         {
             FocusedElement = null;
         }

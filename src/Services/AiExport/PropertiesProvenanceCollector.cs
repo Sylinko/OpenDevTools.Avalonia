@@ -1,4 +1,6 @@
+using System.Reflection;
 using System.Text;
+using Avalonia.Controls.Presenters;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Internals;
@@ -103,10 +105,12 @@ internal static class PropertiesProvenanceCollector
             }
 
             var isUserText = IsUserTextProperty(target, prop);
-            var isPasswordTargetText = prop == TextBox.TextProperty && SensitiveDataRedactor.IsSensitiveControl(target);
+            var isPasswordTargetText = SensitiveDataRedactor.IsSensitiveControlTextProperty(target, prop, prop.Name);
+            var clrMember = FindClrPropertySafe(target.GetType(), prop.Name);
+            var isSensitiveMember = SensitiveDataRedactor.IsSensitiveMember(clrMember, value);
             var rawSummary = PropertyEntry.FormatValueSummary(value);
-            var safeValue = isPasswordTargetText
-                ? redactor.RedactValue("password", rawSummary, isUserText: true)
+            var safeValue = isPasswordTargetText || isSensitiveMember
+                ? redactor.RedactValue(isPasswordTargetText ? "password" : "secret", rawSummary, isUserText: true)
                 : redactor.RedactValue(prop.Name, rawSummary, isUserText);
             safeValue = MarkdownFence.TruncateWithMarker(safeValue, budget.MaxValueCharacters);
 
@@ -146,8 +150,23 @@ internal static class PropertiesProvenanceCollector
         AiExportBudget budget)
     {
         var section = new AiMarkdownSection($"Provenance: {entry.Name}", AiMarkdownPriority.P0Required, isRequired: true);
+        if (entry.Owner is AvaloniaObject ownerAo)
+        {
+            TryRegisterPasswordBindingProperty(ownerAo, redactor);
+        }
+
+        var isPasswordControlProp = SensitiveDataRedactor.IsSensitiveControlTextProperty(entry.Owner, entry.AvaloniaProperty, entry.Name);
+        var entryMember = (MemberInfo?)entry.PropertyInfo
+            ?? (MemberInfo?)entry.FieldInfo
+            ?? FindClrPropertySafe(entry.Owner.GetType(), entry.Name);
+        var isSensitiveMember = SensitiveDataRedactor.IsSensitiveMember(entryMember, entry.Value);
+        var isSensitiveEntry = isPasswordControlProp || isSensitiveMember;
+        var sensitiveKey = isPasswordControlProp ? "password" : "secret";
+
         var summary = provenance.Summary;
-        var safeVal = redactor.RedactValue(entry.Name, entry.SummaryText, isUserText: entry.Name is "Text" or "Content");
+        var safeVal = isSensitiveEntry
+            ? redactor.RedactValue(sensitiveKey, entry.SummaryText, isUserText: true)
+            : redactor.RedactValue(entry.Name, entry.SummaryText, isUserText: entry.Name is "Text" or "Content");
         section.Items.Add(new AiMarkdownItem(
             $"- **Effective Value**: {MarkdownFence.InlineCode(MarkdownFence.TruncateWithMarker(safeVal, budget.MaxValueCharacters))} (`{entry.TypeName}`)",
             AiMarkdownPriority.P0Required));
@@ -175,12 +194,18 @@ internal static class PropertiesProvenanceCollector
         {
             section.Items.Add(new AiMarkdownItem(
                 $"- **Binding Mode**: `{binding.Mode}` | **Trigger**: `{binding.UpdateSourceTrigger}` | **Delay**: `{(int)Math.Round(binding.Delay.TotalMilliseconds)}ms`"));
+            var lastNodeIndex = binding.Nodes.Count - 1;
             foreach (var node in binding.Nodes)
             {
                 var failedTag = node.IsFailedNode ? " **[FAILED]**" : string.Empty;
+                var nodeMember = node.Source is not null ? FindClrPropertySafe(node.Source.GetType(), node.SegmentText) : null;
+                var isSensitiveNode = (isSensitiveEntry && node.Index == lastNodeIndex) ||
+                    SensitiveDataRedactor.IsSensitiveMember(nodeMember, node.Value);
                 var valText = node.IsUnsetValue
                     ? "UnsetValue"
-                    : redactor.RedactValue(node.SegmentText, PropertyEntry.FormatValueSummary(node.Value));
+                    : isSensitiveNode
+                        ? redactor.RedactValue(sensitiveKey, PropertyEntry.FormatValueSummary(node.Value), isUserText: true)
+                        : redactor.RedactValue(node.SegmentText, PropertyEntry.FormatValueSummary(node.Value));
                 section.Items.Add(new AiMarkdownItem(
                     $"  - Node {node.Index.ToString(CultureInfo.InvariantCulture)} `{node.Kind}` `{node.SegmentText}` -> {MarkdownFence.InlineCode(MarkdownFence.TruncateWithMarker(valText, budget.MaxValueCharacters))}{failedTag}",
                     node.IsFailedNode ? AiMarkdownPriority.P0Required : AiMarkdownPriority.P1HighSignal));
@@ -192,7 +217,11 @@ internal static class PropertiesProvenanceCollector
             var matchInfo = dyn.ProviderMatch is { } pm
                 ? $" from `{pm.OwnerLabel}` (Theme: `{pm.MatchedThemeVariant?.ToString() ?? "Default"}`{ (pm.SourceLocation is { } loc ? $", {loc.DisplayText}" : string.Empty) })"
                 : " (unresolved)";
-            var valText = dyn.IsResolved ? redactor.RedactValue(dyn.ResourceKeyText, PropertyEntry.FormatValueSummary(dyn.ResolvedValue)) : "UnsetValue";
+            var valText = !dyn.IsResolved
+                ? "UnsetValue"
+                : isSensitiveEntry
+                    ? redactor.RedactValue(sensitiveKey, PropertyEntry.FormatValueSummary(dyn.ResolvedValue), isUserText: true)
+                    : redactor.RedactValue(dyn.ResourceKeyText, PropertyEntry.FormatValueSummary(dyn.ResolvedValue));
             section.Items.Add(new AiMarkdownItem(
                 $"- **DynamicResource**: `{dyn.ResourceKeyText}` -> {MarkdownFence.InlineCode(MarkdownFence.TruncateWithMarker(valText, budget.MaxValueCharacters))}{matchInfo}"));
         }
@@ -215,7 +244,9 @@ internal static class PropertiesProvenanceCollector
             foreach (var layer in provenance.PrecedenceStack)
             {
                 var status = layer.IsWinning ? "**[WINNING]**" : layer.IsActive ? "[active]" : "[inactive]";
-                var val = redactor.RedactValue(entry.Name, PropertyEntry.FormatValueSummary(layer.Value));
+                var val = isSensitiveEntry
+                    ? redactor.RedactValue(sensitiveKey, PropertyEntry.FormatValueSummary(layer.Value), isUserText: true)
+                    : redactor.RedactValue(entry.Name, PropertyEntry.FormatValueSummary(layer.Value));
                 var loc = layer.SourceLocation is { } sl ? $" ({sl.DisplayText})" : string.Empty;
                 section.Items.Add(new AiMarkdownItem(
                     $"  - `{layer.Priority}` {status} `{layer.SourceLabel}`{loc} = {MarkdownFence.InlineCode(MarkdownFence.TruncateWithMarker(val, budget.MaxValueCharacters))}",
@@ -228,14 +259,19 @@ internal static class PropertiesProvenanceCollector
 
     private static void TryRegisterPasswordBindingProperty(AvaloniaObject target, SensitiveDataRedactor redactor)
     {
-        if (target is not TextBox { PasswordChar: not '\0' })
+        TextBox? passwordBox = target as TextBox is { PasswordChar: not '\0' } directBox
+            ? directBox
+            : target is Visual visual
+                ? visual.GetSelfAndVisualAncestors().OfType<TextBox>().FirstOrDefault(static tb => tb.PasswordChar != '\0')
+                : null;
+        if (passwordBox is null)
         {
             return;
         }
 
         try
         {
-            var provenance = AvaloniaInternals.GetPropertyValueProvenance(target, TextBox.TextProperty);
+            var provenance = AvaloniaInternals.GetPropertyValueProvenance(passwordBox, TextBox.TextProperty);
             if (provenance.Binding?.Nodes is { Count: > 0 } nodes)
             {
                 var leaf = nodes[^1];
@@ -251,10 +287,30 @@ internal static class PropertiesProvenanceCollector
         }
     }
 
+    private static PropertyInfo? FindClrPropertySafe(Type type, string propertyName)
+    {
+        const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
+        {
+            foreach (var prop in current.GetProperties(Flags))
+            {
+                if (string.Equals(prop.Name, propertyName, StringComparison.Ordinal) &&
+                    prop.GetIndexParameters().Length == 0)
+                {
+                    return prop;
+                }
+            }
+        }
+
+        return null;
+    }
+
     private static bool IsUserTextProperty(AvaloniaObject target, AvaloniaProperty prop)
     {
         return prop == TextBlock.TextProperty ||
                prop == TextBox.TextProperty ||
+               prop == TextPresenter.TextProperty ||
+               prop == TextPresenter.PreeditTextProperty ||
                (target is ContentControl && prop == ContentControl.ContentProperty);
     }
 

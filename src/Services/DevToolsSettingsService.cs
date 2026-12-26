@@ -436,68 +436,86 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     public void Load()
     {
         _saveDebouncer.Cancel();
+
+        DevToolsSettingsData? persistedData = null;
+        string? warning = null;
+        var shouldLogWarning = false;
+
         lock (_writeLock)
         {
-            _isLoading = true;
-            try
+            if (IsPersistenceEnabled)
             {
-                lock (_saveLock)
+                warning = _fallbackWarning;
+                try
                 {
-                    _hasPendingSave = false;
-                    _hasPendingLocalEdits = false;
-                }
-
-                ApplyDefaultsFromOptions();
-
-                if (!IsPersistenceEnabled)
-                {
-                    UpdateStorageWarning(null);
-                    return;
-                }
-
-                UpdateStorageWarning(_fallbackWarning);
-
-                if (string.IsNullOrWhiteSpace(SettingsFilePath))
-                {
-                    SetStorageWarning("Settings file path is empty; settings will remain in memory for this session.");
-                    return;
-                }
-
-                var directory = Path.GetDirectoryName(SettingsFilePath);
-                if (!string.IsNullOrWhiteSpace(directory) && File.Exists(directory))
-                {
-                    SetStorageWarning($"Settings path '{directory}' is a file, not a directory; using in-memory defaults.");
-                    return;
-                }
-
-                if (File.Exists(SettingsFilePath))
-                {
-                    var json = File.ReadAllText(SettingsFilePath, Encoding.UTF8);
-                    var data = JsonSerializer.Deserialize(json, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);
-                    if (data is null)
+                    if (string.IsNullOrWhiteSpace(SettingsFilePath))
                     {
-                        SetStorageWarning($"Settings file '{SettingsFilePath}' was empty or invalid; using defaults.");
-                        return;
+                        warning = "Settings file path is empty; settings will remain in memory for this session.";
+                        shouldLogWarning = true;
                     }
-
-                    ApplyPersistedData(data);
-                    return;
+                    else
+                    {
+                        var directory = Path.GetDirectoryName(SettingsFilePath);
+                        if (!string.IsNullOrWhiteSpace(directory) && File.Exists(directory))
+                        {
+                            warning = $"Settings path '{directory}' is a file, not a directory; using in-memory defaults.";
+                            shouldLogWarning = true;
+                        }
+                        else if (File.Exists(SettingsFilePath))
+                        {
+                            var json = File.ReadAllText(SettingsFilePath, Encoding.UTF8);
+                            persistedData = JsonSerializer.Deserialize(json, DevToolsSettingsJsonContext.Default.DevToolsSettingsData);
+                            if (persistedData is null)
+                            {
+                                warning = $"Settings file '{SettingsFilePath}' was empty or invalid; using defaults.";
+                                shouldLogWarning = true;
+                            }
+                        }
+                        else if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+                        {
+                            // Probe readability of an existing directory so ACL errors surface immediately as warnings.
+                            _ = Directory.EnumerateFileSystemEntries(directory).Take(1).ToList();
+                        }
+                    }
                 }
-
-                // Probe readability of an existing directory so ACL errors surface immediately as warnings.
-                if (!string.IsNullOrWhiteSpace(directory) && Directory.Exists(directory))
+                catch (Exception ex)
                 {
-                    _ = Directory.EnumerateFileSystemEntries(directory).Take(1).ToList();
+                    warning = $"Could not read settings from '{SettingsFilePath}': {ex.Message}";
+                    shouldLogWarning = true;
                 }
             }
-            catch (Exception ex)
+        }
+
+        lock (_saveLock)
+        {
+            _isLoading = true;
+            _hasPendingSave = false;
+            _hasPendingLocalEdits = false;
+        }
+
+        try
+        {
+            ApplyDefaultsFromOptions();
+            if (persistedData is not null)
             {
-                SetStorageWarning($"Could not read settings from '{SettingsFilePath}': {ex.Message}");
+                ApplyPersistedData(persistedData);
             }
-            finally
+        }
+        finally
+        {
+            lock (_saveLock)
             {
                 _isLoading = false;
             }
+        }
+
+        if (shouldLogWarning && warning is not null)
+        {
+            SetStorageWarning(warning);
+        }
+        else
+        {
+            UpdateStorageWarning(warning);
         }
     }
 
@@ -564,20 +582,20 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
     public void ResetToDefaults()
     {
         _saveDebouncer.Cancel();
-        lock (_writeLock)
+        lock (_saveLock)
         {
             _isLoading = true;
-            try
-            {
-                ApplyDefaultsFromOptions();
-            }
-            finally
-            {
-                _isLoading = false;
-            }
+        }
 
+        try
+        {
+            ApplyDefaultsFromOptions();
+        }
+        finally
+        {
             lock (_saveLock)
             {
+                _isLoading = false;
                 _hasPendingLocalEdits = true;
                 _editVersion++;
                 _hasPendingSave = false;
@@ -616,6 +634,10 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
 
     private void ApplyDefaultsFromOptions()
     {
+        var eventRecorderOptions = _options.EventRecorder ?? new EventRecorderOptions();
+        var consoleOptions = _options.Console ?? new ConsoleOptions();
+        var aiExportOptions = _options.AiExport ?? new AiExportOptions();
+
         Theme = ResolveThemePreference(_options.ThemeVariant);
         Density = DevToolsDensity.Comfortable;
         AlternatingPropertyRows = true;
@@ -628,34 +650,34 @@ internal sealed class DevToolsSettingsService : ObservableObject, IDisposable
         CustomEditorCommand = string.Empty;
         CustomEditorArguments = "\"{file}:{line}:{column}\"";
         CustomEditorUrlTemplate = "vscode://file/{file}:{line}:{column}";
-        EventRecorderCaptureFilter = _options.EventRecorder.CaptureFilter;
-        EventRecorderGroupDuplicates = _options.EventRecorder.GroupDuplicates;
-        EventRecorderMaxCount = _options.EventRecorder.MaxEventCount;
-        EventRecorderMaxMemoryMegabytes = _options.EventRecorder.MaxMemoryMegabytes;
-        EventRecorderEnabled = _options.EventRecorder.Enabled;
+        EventRecorderCaptureFilter = eventRecorderOptions.CaptureFilter;
+        EventRecorderGroupDuplicates = eventRecorderOptions.GroupDuplicates;
+        EventRecorderMaxCount = eventRecorderOptions.MaxEventCount;
+        EventRecorderMaxMemoryMegabytes = eventRecorderOptions.MaxMemoryMegabytes;
+        EventRecorderEnabled = eventRecorderOptions.Enabled;
         TimelineWheelMode = TimelineWheelMode.Zoom;
         EventTimeColumnWidth = DevToolsColumnDefaults.DefaultEventTimeWidth;
         EventNameColumnWidth = DevToolsColumnDefaults.DefaultEventNameWidth;
         EventSourceColumnWidth = DevToolsColumnDefaults.DefaultEventSourceWidth;
         EventHandledByColumnWidth = DevToolsColumnDefaults.DefaultEventHandledByWidth;
         EventDurationColumnWidth = DevToolsColumnDefaults.DefaultEventDurationWidth;
-        ConsoleCaptureFilter = _options.Console.CaptureFilter;
-        ConsoleAvaloniaLoggerMinLevel = Enum.IsDefined(_options.Console.AvaloniaLoggerMinLevel) ?
-            _options.Console.AvaloniaLoggerMinLevel :
+        ConsoleCaptureFilter = consoleOptions.CaptureFilter;
+        ConsoleAvaloniaLoggerMinLevel = Enum.IsDefined(consoleOptions.AvaloniaLoggerMinLevel) ?
+            consoleOptions.AvaloniaLoggerMinLevel :
             DevToolsLogLevel.Warning;
-        ConsoleGroupDuplicates = _options.Console.GroupConsecutiveDuplicates;
-        ConsoleMaxLogCount = _options.Console.MaxLogCount;
-        ConsoleCaptureAvaloniaLogger = _options.Console.CaptureAvaloniaLogger;
-        ConsoleCaptureSystemTrace = _options.Console.CaptureSystemTrace;
-        ConsoleCaptureStandardOutput = _options.Console.CaptureStandardOutput;
-        ConsoleCaptureUnobservedTaskExceptions = _options.Console.CaptureUnobservedTaskExceptions;
-        AiExportPreset = Enum.IsDefined(_options.AiExport.DefaultPreset)
-            ? _options.AiExport.DefaultPreset
+        ConsoleGroupDuplicates = consoleOptions.GroupConsecutiveDuplicates;
+        ConsoleMaxLogCount = consoleOptions.MaxLogCount;
+        ConsoleCaptureAvaloniaLogger = consoleOptions.CaptureAvaloniaLogger;
+        ConsoleCaptureSystemTrace = consoleOptions.CaptureSystemTrace;
+        ConsoleCaptureStandardOutput = consoleOptions.CaptureStandardOutput;
+        ConsoleCaptureUnobservedTaskExceptions = consoleOptions.CaptureUnobservedTaskExceptions;
+        AiExportPreset = Enum.IsDefined(aiExportOptions.DefaultPreset)
+            ? aiExportOptions.DefaultPreset
             : AiExportPreset.Standard;
-        AiExportRedactionMode = Enum.IsDefined(_options.AiExport.RedactionMode)
-            ? _options.AiExport.RedactionMode
+        AiExportRedactionMode = Enum.IsDefined(aiExportOptions.RedactionMode)
+            ? aiExportOptions.RedactionMode
             : AiRedactionMode.Secrets;
-        AiExportIncludeSourceContext = _options.AiExport.IncludeSourceContext;
+        AiExportIncludeSourceContext = aiExportOptions.IncludeSourceContext;
         IsAccelerateBannerDismissed = false;
         WindowWidth = _options.Size.Width.FiniteClamp(
             DevToolsColumnDefaults.DefaultWindowWidth,

@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace OpenDevTools.Avalonia.Common;
 
 /// <summary>
@@ -39,7 +41,7 @@ internal static class Disposable
             }
 
             var state = _state;
-            _state = default!;
+            MemoryMarshal.CreateSpan(ref _state, 1).Clear();
             dispose(state);
         }
     }

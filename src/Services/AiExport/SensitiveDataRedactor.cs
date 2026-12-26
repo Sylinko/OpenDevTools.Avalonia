@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security;
 using System.Text.RegularExpressions;
+using Avalonia.Controls.Presenters;
 
 namespace OpenDevTools.Avalonia.Services.AiExport;
 
@@ -103,7 +104,7 @@ internal sealed class SensitiveDataRedactor
         RegexTimeout);
 
     private static readonly Regex AssignmentSecretRegex = new(
-        @"\b([A-Za-z_][A-Za-z0-9_.-]*)\s*([=:])\s*[""']?([^\s""';,]{16,})[""']?",
+        @"(?:""([A-Za-z_][A-Za-z0-9_.-]*)""|\b([A-Za-z_][A-Za-z0-9_.-]*))\s*([=:])\s*[""']?([^\s""';,}\]]{4,})[""']?",
         RegexOptions.Compiled | RegexOptions.CultureInvariant,
         RegexTimeout);
 
@@ -178,6 +179,26 @@ internal sealed class SensitiveDataRedactor
 
         return target is Visual visual &&
                visual.GetSelfAndVisualAncestors().OfType<TextBox>().Any(static tb => tb.PasswordChar != '\0');
+    }
+
+    public static bool IsSensitiveControlTextProperty(object? target, AvaloniaProperty? property, string? propertyName = null)
+    {
+        if (!IsSensitiveControl(target))
+        {
+            return false;
+        }
+
+        if (property is not null &&
+            (ReferenceEquals(property, TextBox.TextProperty) ||
+             ReferenceEquals(property, TextPresenter.TextProperty) ||
+             ReferenceEquals(property, TextPresenter.PreeditTextProperty)))
+        {
+            return true;
+        }
+
+        return string.Equals(propertyName, nameof(TextBox.Text), StringComparison.Ordinal) ||
+               string.Equals(propertyName, nameof(TextBox.SelectedText), StringComparison.Ordinal) ||
+               string.Equals(propertyName, nameof(TextPresenter.PreeditText), StringComparison.Ordinal);
     }
 
     public static bool IsSensitiveMember(MemberInfo? member, object? value)
@@ -343,11 +364,11 @@ internal sealed class SensitiveDataRedactor
         result = SafeReplace(ConnectionStringSecretRegex, result, match =>
             $"{match.Groups[1].Value}{RegisterPlaceholder("secret", match.Groups[2].Value)}");
 
-        // Layer 4b: Context-gated Shannon entropy for unknown keys/secrets.
+        // Layer 4b: Context-gated Shannon entropy for unknown keys/secrets and JSON/short sensitive assignments.
         result = SafeReplace(AssignmentSecretRegex, result, match =>
         {
-            var key = match.Groups[1].Value;
-            var value = match.Groups[3].Value;
+            var key = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+            var value = match.Groups[4].Value;
             if (IsPlaceholder(value) || IsSafeEntropyCandidate(value))
             {
                 return match.Value;
@@ -355,17 +376,22 @@ internal sealed class SensitiveDataRedactor
 
             if (IsSensitiveKey(key))
             {
+                if (IsBooleanOrNullLiteral(value) || IsAuthSchemeKeyword(key, value))
+                {
+                    return match.Value;
+                }
+
                 var replaced = RegisterPlaceholder(
                     key.Contains("pass", StringComparison.OrdinalIgnoreCase) ? "password" : "secret",
                     value);
-                return ReplaceGroupValue(match, 3, replaced);
+                return ReplaceGroupValue(match, 4, replaced);
             }
 
             if (value.Length >= 16 && CountCharClasses(value) >= 2 && CalculateShannonEntropy(value) >= 3.8 &&
                 HasAssignmentSecretHint(key))
             {
                 var replaced = RegisterPlaceholder("secret", value);
-                return ReplaceGroupValue(match, 3, replaced);
+                return ReplaceGroupValue(match, 4, replaced);
             }
 
             return match.Value;
@@ -477,6 +503,28 @@ internal sealed class SensitiveDataRedactor
         _correlationMap[mapKey] = placeholder;
         RedactedCount++;
         return placeholder;
+    }
+
+    private static bool IsBooleanOrNullLiteral(string value)
+    {
+        return string.Equals(value, "null", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "false", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsAuthSchemeKeyword(string key, string value)
+    {
+        if (!key.Contains("authorization", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return string.Equals(value, "Bearer", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Basic", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Digest", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Negotiate", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "NTLM", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "OAuth", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsPlaceholder(string value)

@@ -157,6 +157,11 @@ internal static partial class AvaloniaInternals
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(property);
 
+        if (property.IsReadOnly)
+        {
+            return;
+        }
+
         DisposeLocalAndTemplateBindingsIfPresent(target.GetValueStore(), property);
         target.ClearValue(property);
     }

@@ -8,6 +8,56 @@ internal sealed class SourceNavigationService : ISourceNavigationService
     private const uint Th32CsSnapProcess = 0x00000002;
     private const int MaxAncestorDepth = 6;
     private static readonly IntPtr InvalidHandleValue = new(-1);
+    private static readonly Func<string, string?> DefaultExecutableResolver = ResolveExecutable;
+
+    private static readonly HashSet<string> BlockedUrlSchemes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "file",
+        "javascript",
+        "vbscript",
+        "jscript",
+        "data",
+        "cmd",
+        "powershell",
+        "shell",
+        "ms-msdt",
+        "search-ms",
+        "ms-hta",
+        "ms-word",
+        "ms-excel",
+        "ms-powerpoint",
+        "ms-officecmd",
+        "hcp",
+        "mhtml",
+        "wsf",
+        "wsh",
+    };
+
+    private static readonly HashSet<string> BlockedExecutableExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".exe",
+        ".bat",
+        ".cmd",
+        ".com",
+        ".ps1",
+        ".vbs",
+        ".vbe",
+        ".js",
+        ".jse",
+        ".wsf",
+        ".wsh",
+        ".msi",
+        ".msp",
+        ".scr",
+        ".pif",
+        ".lnk",
+        ".hta",
+        ".cpl",
+        ".reg",
+        ".sh",
+        ".command",
+        ".app",
+    };
 
     private readonly DevToolsOptions _options;
     private readonly DevToolsSettingsService _settings;
@@ -27,7 +77,7 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _processStarter = processStarter ?? StartProcess;
-        _executableResolver = executableResolver ?? ResolveExecutable;
+        _executableResolver = executableResolver ?? DefaultExecutableResolver;
         _onOpenFailed = onOpenFailed;
         _detectedEditor = detectedEditorOverride is { } overrideKind
             ? new Lazy<ExternalEditorKind>(overrideKind)
@@ -96,6 +146,11 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             location,
             _executableResolver,
             _settings.CustomEditorUrlTemplate);
+
+        if (!string.IsNullOrEmpty(spec.ValidationError))
+        {
+            return new SourceNavigationResult(false, spec.ValidationError);
+        }
 
         try
         {
@@ -195,22 +250,17 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         }
 
         var trimmed = template.Trim();
-        var schemeEnd = trimmed.IndexOf("://", StringComparison.Ordinal);
-        if (schemeEnd <= 0)
+        if (ContainsControlCharacters(trimmed))
         {
             return false;
         }
 
-        for (var i = 0; i < schemeEnd; i++)
+        if (!TryExtractUrlScheme(trimmed, out var scheme))
         {
-            var ch = trimmed[i];
-            if (!char.IsAsciiLetterOrDigit(ch) && ch is not ('+' or '-' or '.'))
-            {
-                return false;
-            }
+            return false;
         }
 
-        return char.IsAsciiLetter(trimmed[0]);
+        return !BlockedUrlSchemes.Contains(scheme);
     }
 
     internal static string? FormatCustomUrl(string? template, SourceLocation location)
@@ -220,7 +270,17 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             return null;
         }
 
+        if (ContainsControlCharacters(file))
+        {
+            return null;
+        }
+
         var trimmed = template?.Trim() ?? string.Empty;
+        if (trimmed.Contains("{fileRaw}", StringComparison.OrdinalIgnoreCase) && ContainsUnsafeRawUrlCharacters(file))
+        {
+            return null;
+        }
+
         var normalized = file.Replace('\\', '/');
         var encoded = Uri.EscapeDataString(normalized)
             .Replace("%2F", "/", StringComparison.OrdinalIgnoreCase)
@@ -258,13 +318,18 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         var column = Math.Max(1, location.LinePosition);
         var lineText = line.ToString(CultureInfo.InvariantCulture);
         var columnText = column.ToString(CultureInfo.InvariantCulture);
-        var resolve = executableResolver ?? ResolveExecutable;
+        var resolve = executableResolver ?? DefaultExecutableResolver;
+        var allowMachineProbes = executableResolver is null || ReferenceEquals(executableResolver, DefaultExecutableResolver);
 
         switch (effectiveKind)
         {
             case ExternalEditorKind.Rider:
             {
-                var exe = resolve("rider64.exe") ?? resolve("rider.cmd") ?? resolve("rider") ?? FindKnownRiderExecutable();
+                var exe = resolve("rider64.exe")
+                    ?? (allowMachineProbes ? FindKnownRiderExecutable(preferNativeOnly: true) : null)
+                    ?? resolve("rider.cmd")
+                    ?? (allowMachineProbes ? FindKnownRiderExecutable(preferNativeOnly: false) : null)
+                    ?? resolve("rider");
                 if (exe is not null)
                 {
                     var args = hasLine
@@ -273,19 +338,23 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                     string[] argList = hasLine
                         ? ["--line", lineText, "--column", columnText, file]
                         : [file];
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "JetBrains Rider", argList);
+                    return ValidateBatchLaunch(
+                        new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "JetBrains Rider", argList));
                 }
 
                 break;
             }
             case ExternalEditorKind.VisualStudioCode:
             {
-                var exe = (OperatingSystem.IsWindows() ? resolve("Code.exe") : null) ?? resolve("code.cmd") ?? resolve("code");
+                var exe = OperatingSystem.IsWindows()
+                    ? resolve("Code.exe") ?? TryResolveCompanionExe(resolve("code.cmd"), "Code.exe")
+                    : resolve("code");
                 if (exe is not null)
                 {
                     var args = hasLine ? $"-g \"{file}:{line}:{column}\"" : $"\"{file}\"";
                     string[] argList = hasLine ? ["-g", $"{file}:{lineText}:{columnText}"] : [file];
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "VS Code", argList);
+                    return ValidateBatchLaunch(
+                        new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "VS Code", argList));
                 }
 
                 var uri = BuildEditorFileUri("vscode", file, hasLine, line, column);
@@ -293,12 +362,15 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             }
             case ExternalEditorKind.Cursor:
             {
-                var exe = (OperatingSystem.IsWindows() ? resolve("Cursor.exe") : null) ?? resolve("cursor.cmd") ?? resolve("cursor");
+                var exe = OperatingSystem.IsWindows()
+                    ? resolve("Cursor.exe") ?? TryResolveCompanionExe(resolve("cursor.cmd"), "Cursor.exe")
+                    : resolve("cursor");
                 if (exe is not null)
                 {
                     var args = hasLine ? $"-g \"{file}:{line}:{column}\"" : $"\"{file}\"";
                     string[] argList = hasLine ? ["-g", $"{file}:{lineText}:{columnText}"] : [file];
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "Cursor", argList);
+                    return ValidateBatchLaunch(
+                        new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "Cursor", argList));
                 }
 
                 var uri = BuildEditorFileUri("cursor", file, hasLine, line, column);
@@ -306,7 +378,7 @@ internal sealed class SourceNavigationService : ISourceNavigationService
             }
             case ExternalEditorKind.VisualStudio:
             {
-                var exe = FindVisualStudioExecutable() ?? resolve("devenv.exe") ?? resolve("devenv");
+                var exe = (allowMachineProbes ? FindVisualStudioExecutable() : null) ?? resolve("devenv.exe") ?? resolve("devenv");
                 if (exe is not null)
                 {
                     var args = hasLine
@@ -315,7 +387,8 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                     string[] argList = hasLine
                         ? ["/Edit", file, "/Command", $"Edit.GoTo {lineText}"]
                         : ["/Edit", file];
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "Visual Studio", argList);
+                    return ValidateBatchLaunch(
+                        new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, "Visual Studio", argList));
                 }
 
                 break;
@@ -325,6 +398,16 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                 if (!string.IsNullOrWhiteSpace(customCommand))
                 {
                     var trimmed = customCommand.Trim();
+                    if (ContainsControlCharacters(trimmed))
+                    {
+                        return new ExternalEditorLaunchSpec(
+                            string.Empty,
+                            string.Empty,
+                            UseShellExecute: false,
+                            trimmed,
+                            ValidationError: "Custom editor command contains invalid control characters.");
+                    }
+
                     var exe = trimmed;
                     if (OperatingSystem.IsWindows() &&
                         trimmed.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]) < 0 &&
@@ -334,11 +417,23 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                     }
 
                     var template = string.IsNullOrWhiteSpace(customArguments) ? "\"{file}\"" : customArguments;
+                    if (ContainsControlCharacters(template))
+                    {
+                        return new ExternalEditorLaunchSpec(
+                            string.Empty,
+                            string.Empty,
+                            UseShellExecute: false,
+                            trimmed,
+                            ValidationError: "Custom editor argument template contains invalid control characters.");
+                    }
+
+                    var argList = BuildCustomArgumentList(template, file, lineText, columnText);
                     var args = template
                         .Replace("{file}", file, StringComparison.OrdinalIgnoreCase)
                         .Replace("{line}", lineText, StringComparison.OrdinalIgnoreCase)
                         .Replace("{column}", columnText, StringComparison.OrdinalIgnoreCase);
-                    return new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, trimmed);
+                    return ValidateBatchLaunch(
+                        new ExternalEditorLaunchSpec(exe, args, UseShellExecute: false, trimmed, argList));
                 }
 
                 break;
@@ -350,12 +445,44 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                     return new ExternalEditorLaunchSpec(url, string.Empty, UseShellExecute: true, "Custom URL");
                 }
 
+                if (HasBlockedUrlScheme(customUrlTemplate))
+                {
+                    return new ExternalEditorLaunchSpec(
+                        string.Empty,
+                        string.Empty,
+                        UseShellExecute: false,
+                        "Custom URL",
+                        ValidationError: "Custom editor URL scheme is not allowed for security reasons.");
+                }
+
+                if (IsValidUrlTemplate(customUrlTemplate) &&
+                    customUrlTemplate?.Contains("{fileRaw}", StringComparison.OrdinalIgnoreCase) == true &&
+                    ContainsUnsafeRawUrlCharacters(file))
+                {
+                    return new ExternalEditorLaunchSpec(
+                        string.Empty,
+                        string.Empty,
+                        UseShellExecute: false,
+                        "Custom URL",
+                        ValidationError: "Source file path contains unsafe characters for unencoded {fileRaw} URL substitution.");
+                }
+
                 break;
             }
             case ExternalEditorKind.AutoDetect:
             case ExternalEditorKind.SystemDefault:
             default:
                 break;
+        }
+
+        if (IsBlockedExecutableExtension(file))
+        {
+            return new ExternalEditorLaunchSpec(
+                string.Empty,
+                string.Empty,
+                UseShellExecute: false,
+                "System Default",
+                ValidationError: $"Refusing to launch executable or script file '{Path.GetFileName(file)}' via system default handler.");
         }
 
         return new ExternalEditorLaunchSpec(file, string.Empty, UseShellExecute: true, "System Default");
@@ -379,6 +506,44 @@ internal sealed class SourceNavigationService : ISourceNavigationService
 
     private static bool StartProcess(ExternalEditorLaunchSpec spec)
     {
+        if (!string.IsNullOrEmpty(spec.ValidationError) || string.IsNullOrWhiteSpace(spec.FileName))
+        {
+            return false;
+        }
+
+        if (IsBatchScript(spec.FileName))
+        {
+            if (spec.ArgumentList is { Count: > 0 } batchArgs)
+            {
+                foreach (var arg in batchArgs)
+                {
+                    if (ContainsCmdMetacharacters(arg))
+                    {
+                        return false;
+                    }
+                }
+            }
+            else if (ContainsCmdMetacharacters(spec.Arguments))
+            {
+                return false;
+            }
+        }
+
+        if (spec.UseShellExecute)
+        {
+            if (TryExtractUrlScheme(spec.FileName, out var scheme))
+            {
+                if (BlockedUrlSchemes.Contains(scheme) || ContainsControlCharacters(spec.FileName))
+                {
+                    return false;
+                }
+            }
+            else if (IsBlockedExecutableExtension(spec.FileName))
+            {
+                return false;
+            }
+        }
+
         var startInfo = new ProcessStartInfo
         {
             FileName = spec.FileName,
@@ -405,11 +570,226 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         return process is not null;
     }
 
+    internal static bool IsBatchScript(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        var ext = Path.GetExtension(path.Trim());
+        return string.Equals(ext, ".cmd", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(ext, ".bat", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsBlockedExecutableExtension(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+
+        var ext = Path.GetExtension(path.Trim());
+        return !string.IsNullOrEmpty(ext) && BlockedExecutableExtensions.Contains(ext);
+    }
+
+    internal static bool ContainsCmdMetacharacters(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return false;
+        }
+
+        foreach (var ch in value)
+        {
+            if (char.IsControl(ch) || ch is '&' or '|' or '^' or '%' or '!' or '<' or '>' or '(' or ')' or '"' or ';' or '`')
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsUnsafeRawUrlCharacters(string value)
+    {
+        foreach (var ch in value)
+        {
+            if (char.IsControl(ch) || ch is '"' or '\'' or '<' or '>' or '`' or ';' or '|' or '&' or '^' or '%' or '!')
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryExtractUrlScheme(string text, out string scheme)
+    {
+        scheme = string.Empty;
+        var schemeEnd = text.IndexOf("://", StringComparison.Ordinal);
+        if (schemeEnd <= 0 || !char.IsAsciiLetter(text[0]))
+        {
+            return false;
+        }
+
+        for (var i = 1; i < schemeEnd; i++)
+        {
+            var ch = text[i];
+            if (!char.IsAsciiLetterOrDigit(ch) && ch is not ('+' or '-' or '.'))
+            {
+                return false;
+            }
+        }
+
+        scheme = text[..schemeEnd];
+        return true;
+    }
+
+    private static bool HasBlockedUrlScheme(string? template)
+    {
+        if (string.IsNullOrWhiteSpace(template))
+        {
+            return false;
+        }
+
+        return TryExtractUrlScheme(template.Trim(), out var scheme) && BlockedUrlSchemes.Contains(scheme);
+    }
+
+    private static ExternalEditorLaunchSpec ValidateBatchLaunch(ExternalEditorLaunchSpec spec)
+    {
+        if (!IsBatchScript(spec.FileName))
+        {
+            return spec;
+        }
+
+        if (spec.ArgumentList is { Count: > 0 } argList)
+        {
+            foreach (var arg in argList)
+            {
+                if (ContainsCmdMetacharacters(arg))
+                {
+                    return spec with
+                    {
+                        ValidationError = $"Refusing to pass shell metacharacters to batch launcher '{Path.GetFileName(spec.FileName)}'. Configure a native executable or URL handler instead.",
+                    };
+                }
+            }
+        }
+        else if (ContainsCmdMetacharacters(spec.Arguments))
+        {
+            return spec with
+            {
+                ValidationError = $"Refusing to pass shell metacharacters to batch launcher '{Path.GetFileName(spec.FileName)}'. Configure a native executable or URL handler instead.",
+            };
+        }
+
+        return spec;
+    }
+
+    private static string? TryResolveCompanionExe(string? cmdPath, string exeFileName)
+    {
+        if (string.IsNullOrWhiteSpace(cmdPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var dir = Path.GetDirectoryName(cmdPath);
+            if (string.IsNullOrEmpty(dir))
+            {
+                return null;
+            }
+
+            // Typical layouts:
+            // - VS Code: <root>\bin\code.cmd -> <root>\Code.exe
+            // - Cursor:  <root>\resources\app\bin\cursor.cmd -> <root>\Cursor.exe
+            string[] relativeCandidates =
+            [
+                Path.Combine(dir, exeFileName),
+                Path.GetFullPath(Path.Combine(dir, "..", exeFileName)),
+                Path.GetFullPath(Path.Combine(dir, "..", "..", "..", exeFileName)),
+            ];
+
+            foreach (var candidate in relativeCandidates)
+            {
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+        }
+        catch
+        {
+            // Best-effort discovery only.
+        }
+
+        return null;
+    }
+
+    internal static IReadOnlyList<string> BuildCustomArgumentList(
+        string template,
+        string file,
+        string lineText,
+        string columnText)
+    {
+        var tokens = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var inQuotes = false;
+        var hasTokenContent = false;
+
+        for (var i = 0; i < template.Length; i++)
+        {
+            var ch = template[i];
+            if (ch == '\\' && i + 1 < template.Length && template[i + 1] == '"')
+            {
+                current.Append('"');
+                hasTokenContent = true;
+                i++;
+            }
+            else if (ch == '"')
+            {
+                inQuotes = !inQuotes;
+                hasTokenContent = true;
+            }
+            else if (char.IsWhiteSpace(ch) && !inQuotes)
+            {
+                if (hasTokenContent)
+                {
+                    tokens.Add(SubstitutePlaceholders(current.ToString(), file, lineText, columnText));
+                    current.Clear();
+                    hasTokenContent = false;
+                }
+            }
+            else
+            {
+                current.Append(ch);
+                hasTokenContent = true;
+            }
+        }
+
+        if (hasTokenContent)
+        {
+            tokens.Add(SubstitutePlaceholders(current.ToString(), file, lineText, columnText));
+        }
+
+        return tokens;
+    }
+
+    private static string SubstitutePlaceholders(string token, string file, string lineText, string columnText)
+    {
+        return token
+            .Replace("{file}", file, StringComparison.OrdinalIgnoreCase)
+            .Replace("{line}", lineText, StringComparison.OrdinalIgnoreCase)
+            .Replace("{column}", columnText, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static bool ContainsControlCharacters(string value)
     {
         foreach (var ch in value)
         {
-            if (ch is '\r' or '\n' or '\0')
+            if (char.IsControl(ch))
             {
                 return true;
             }
@@ -445,7 +825,7 @@ internal sealed class SourceNavigationService : ISourceNavigationService
         return null;
     }
 
-    private static string? FindKnownRiderExecutable()
+    private static string? FindKnownRiderExecutable(bool preferNativeOnly)
     {
         try
         {
@@ -460,13 +840,16 @@ internal sealed class SourceNavigationService : ISourceNavigationService
                         return direct;
                     }
 
-                    var toolboxDir = Path.Combine(localAppData, "JetBrains", "Toolbox", "scripts");
-                    if (Directory.Exists(toolboxDir))
+                    if (!preferNativeOnly)
                     {
-                        var riderCmd = Path.Combine(toolboxDir, "rider.cmd");
-                        if (File.Exists(riderCmd))
+                        var toolboxDir = Path.Combine(localAppData, "JetBrains", "Toolbox", "scripts");
+                        if (Directory.Exists(toolboxDir))
                         {
-                            return riderCmd;
+                            var riderCmd = Path.Combine(toolboxDir, "rider.cmd");
+                            if (File.Exists(riderCmd))
+                            {
+                                return riderCmd;
+                            }
                         }
                     }
                 }

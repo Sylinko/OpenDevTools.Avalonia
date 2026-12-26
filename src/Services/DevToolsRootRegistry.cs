@@ -13,6 +13,7 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
     private readonly Application _application;
     private readonly List<TopLevel> _hostTopLevels = [];
     private readonly HashSet<Window> _trackedWindows = [];
+    private Control? _watchedSingleViewMainView;
     private bool _isDisposed;
 
     public DevToolsRootRegistry(Application application)
@@ -21,6 +22,7 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
 
         EnsureWindowHandlersRegistered();
         ActiveRegistries.Add(this);
+        SyncSingleViewWatcher();
         RefreshHostTopLevels();
     }
 
@@ -37,6 +39,7 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
             return;
         }
 
+        SyncSingleViewWatcher();
         var updated = CollectHostTopLevels();
         if (AreSameTopLevelSequence(_hostTopLevels, updated))
         {
@@ -87,9 +90,46 @@ internal sealed class DevToolsRootRegistry : ObservableObject, IDisposable
         }
 
         _isDisposed = true;
+        DetachSingleViewWatcher();
         ActiveRegistries.Remove(this);
         _trackedWindows.Clear();
         _hostTopLevels.Clear();
+    }
+
+    private void SyncSingleViewWatcher()
+    {
+        var currentMainView = _application.ApplicationLifetime is ISingleViewApplicationLifetime singleView
+            ? singleView.MainView
+            : null;
+        if (ReferenceEquals(_watchedSingleViewMainView, currentMainView))
+        {
+            return;
+        }
+
+        DetachSingleViewWatcher();
+        if (currentMainView is not null)
+        {
+            _watchedSingleViewMainView = currentMainView;
+            currentMainView.AttachedToVisualTree += OnSingleViewAttachmentChanged;
+            currentMainView.DetachedFromVisualTree += OnSingleViewAttachmentChanged;
+        }
+    }
+
+    private void DetachSingleViewWatcher()
+    {
+        if (_watchedSingleViewMainView is null)
+        {
+            return;
+        }
+
+        _watchedSingleViewMainView.AttachedToVisualTree -= OnSingleViewAttachmentChanged;
+        _watchedSingleViewMainView.DetachedFromVisualTree -= OnSingleViewAttachmentChanged;
+        _watchedSingleViewMainView = null;
+    }
+
+    private void OnSingleViewAttachmentChanged(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        RefreshHostTopLevels();
     }
 
     private List<TopLevel> CollectHostTopLevels()

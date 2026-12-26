@@ -44,6 +44,15 @@ internal static class ElementTreeCollector
             section.Items.Add(new AiMarkdownItem(
                 $"- **Text**: {MarkdownFence.InlineCode(MarkdownFence.TruncateWithMarker(redacted, budget.MaxValueCharacters))}"));
         }
+        else if (target is TextPresenter presenter && !string.IsNullOrEmpty(presenter.Text))
+        {
+            var isPassword = SensitiveDataRedactor.IsSensitiveControl(presenter);
+            var redacted = isPassword
+                ? redactor.RedactValue("password", presenter.Text, isUserText: true)
+                : redactor.RedactValue(nameof(TextPresenter.Text), presenter.Text, isUserText: true);
+            section.Items.Add(new AiMarkdownItem(
+                $"- **Text**: {MarkdownFence.InlineCode(MarkdownFence.TruncateWithMarker(redacted, budget.MaxValueCharacters))}"));
+        }
 
         var location = sourceLocator.Locate(target);
         if (location is not null)
@@ -393,12 +402,16 @@ internal static class ElementTreeCollector
 
     private static string? GetCompactPreview(object node, SensitiveDataRedactor redactor, int maxLen)
     {
+        var isSensitiveText = SensitiveDataRedactor.IsSensitiveControl(node);
         var raw = node switch
         {
             TextBlock tb => tb.Text,
-            TextBox textBox => SensitiveDataRedactor.IsSensitiveControl(textBox)
+            TextBox textBox => isSensitiveText
                 ? redactor.RedactValue("password", textBox.Text, isUserText: true)
                 : textBox.Text,
+            TextPresenter presenter => isSensitiveText
+                ? redactor.RedactValue("password", presenter.Text, isUserText: true)
+                : presenter.Text,
             ContentControl { Content: string s } => s,
             _ => null,
         };
@@ -408,7 +421,7 @@ internal static class ElementTreeCollector
             return null;
         }
 
-        var redacted = node is TextBox { PasswordChar: not '\0' } ? raw : redactor.RedactUserText(raw);
+        var redacted = isSensitiveText && node is TextBox or TextPresenter ? raw : redactor.RedactUserText(raw);
         return MarkdownFence.TruncateWithMarker(redacted.ReplaceLineEndings(" ↵ "), maxLen);
     }
 

@@ -247,7 +247,7 @@ internal static partial class AvaloniaInternals
             return false;
         }
 
-        if (obj is IDevToolsRoot || IsDevToolsAssemblyType(obj.GetType()))
+        if (obj is IDevToolsRoot || IsDevToolsInternalType(obj.GetType()))
         {
             isDevTools = true;
             return true;
@@ -278,7 +278,8 @@ internal static partial class AvaloniaInternals
         return TryResolveOwnership(obj, out isDevTools) && isDevTools;
     }
 
-    private static bool IsDevToolsAssemblyType(Type type) => type.Assembly == typeof(AvaloniaInternals).Assembly;
+    private static bool IsDevToolsInternalType(Type type) =>
+        type.Assembly == typeof(AvaloniaInternals).Assembly && !type.IsPublic && !type.IsNestedPublic;
 
     private static bool TryResolveOwnership(object obj, out bool isDevTools)
     {
@@ -308,7 +309,7 @@ internal static partial class AvaloniaInternals
                 return true;
             }
 
-            if (current is StyledElement { DataContext: { } dc } && IsDevToolsAssemblyType(dc.GetType()))
+            if (current is StyledElement { DataContext: { } dc } && IsDevToolsInternalType(dc.GetType()))
             {
                 ObjectOwnershipCache.TryAdd(obj, DevToolsMarker);
                 isDevTools = true;

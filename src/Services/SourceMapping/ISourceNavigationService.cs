@@ -10,7 +10,8 @@ internal sealed record ExternalEditorLaunchSpec(
     string Arguments,
     bool UseShellExecute,
     string DisplayName,
-    IReadOnlyList<string>? ArgumentList = null);
+    IReadOnlyList<string>? ArgumentList = null,
+    string? ValidationError = null);
 
 internal interface ISourceNavigationService
 {

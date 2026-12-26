@@ -344,7 +344,8 @@ internal static partial class AvaloniaInternals
                 minPriority: effectivePriority,
                 exactPriority: null,
                 immediateOnly: false,
-                expressionsOnly: false);
+                expressionsOnly: false,
+                skipUnsetEntries: true);
             if (IsExpressionOrObservableEntry(winningFrameEntry))
             {
                 return (winningFrameEntry, false);
@@ -364,10 +365,13 @@ internal static partial class AvaloniaInternals
         BindingPriority? minPriority,
         BindingPriority? exactPriority,
         bool immediateOnly,
-        bool expressionsOnly)
+        bool expressionsOnly,
+        bool skipUnsetEntries = false)
     {
         IValueEntry? best = null;
         var bestPriority = BindingPriority.Unset;
+        IValueEntry? unsetFallback = null;
+        var unsetFallbackPriority = BindingPriority.Unset;
         var frames = store.Frames;
 
         for (var i = frames.Count - 1; i >= 0; i--)
@@ -410,11 +414,23 @@ internal static partial class AvaloniaInternals
                 continue;
             }
 
+            if (skipUnsetEntries &&
+                (!TryGetFrameEntryValue(entry, out var entryVal) || ReferenceEquals(entryVal, AvaloniaProperty.UnsetValue)))
+            {
+                if (unsetFallback is null || frame.Priority < unsetFallbackPriority)
+                {
+                    unsetFallback = entry;
+                    unsetFallbackPriority = frame.Priority;
+                }
+
+                continue;
+            }
+
             best = entry;
             bestPriority = frame.Priority;
         }
 
-        return best;
+        return best ?? unsetFallback;
     }
 
     private static bool TryGetFrameEntry(ValueFrame frame, AvaloniaProperty property, out IValueEntry? entry)

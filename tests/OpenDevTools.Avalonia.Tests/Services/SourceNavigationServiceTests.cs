@@ -101,14 +101,18 @@ public class SourceNavigationServiceTests
         Assert.That(riderSpec.Arguments, Is.EqualTo($"--line 42 --column 7 \"{_tempAxamlFile}\""));
         Assert.That(riderSpec.UseShellExecute, Is.False);
 
+        var vscodeNativeName = OperatingSystem.IsWindows() ? "Code.exe" : "code";
+        var vscodeNativePath = OperatingSystem.IsWindows() ? @"C:\Tools\Code.exe" : "/usr/bin/code";
         var vscodeCliSpec = SourceNavigationService.ResolveLaunchSpec(
             ExternalEditorKind.VisualStudioCode,
             ExternalEditorKind.SystemDefault,
             null,
             null,
             location,
-            name => name == "code.cmd" ? @"C:\Tools\code.cmd" : null);
+            name => name == vscodeNativeName ? vscodeNativePath : null);
+        Assert.That(vscodeCliSpec.FileName, Is.EqualTo(vscodeNativePath));
         Assert.That(vscodeCliSpec.Arguments, Is.EqualTo($"-g \"{_tempAxamlFile}:42:7\""));
+        Assert.That(vscodeCliSpec.ArgumentList, Is.EqualTo(new[] { "-g", $"{_tempAxamlFile}:42:7" }));
 
         var vscodeUriSpec = SourceNavigationService.ResolveLaunchSpec(
             ExternalEditorKind.VisualStudioCode,
@@ -300,5 +304,129 @@ public class SourceNavigationServiceTests
         });
         Assert.That(second.ExternalEditor, Is.EqualTo(ExternalEditorKind.CustomUrl));
         Assert.That(second.CustomEditorUrlTemplate, Is.EqualTo("windsurf://file/{file}:{line}:{column}"));
+    }
+
+    [Test]
+    public void SecurityHardening_BlocksBatchInjectionDangerousSchemesAndExecutables()
+    {
+        var unsafePath = Path.Combine(_tempDir, "a&calc.axaml");
+        File.WriteAllText(unsafePath, "<UserControl />");
+        var unsafeLocation = new SourceLocation(unsafePath, new Uri(unsafePath), 12, 4, SourceOriginKind.Xaml);
+        var pipeLocation = new SourceLocation(Path.Combine(_tempDir, "a|whoami.axaml"), null, 12, 4, SourceOriginKind.Xaml);
+
+        // Windows VS Code / Cursor must prefer URI over .cmd wrapper when native .exe is absent.
+        if (OperatingSystem.IsWindows())
+        {
+            var codeCmdOnly = SourceNavigationService.ResolveLaunchSpec(
+                ExternalEditorKind.VisualStudioCode,
+                ExternalEditorKind.SystemDefault,
+                null,
+                null,
+                unsafeLocation,
+                name => name == "code.cmd" ? @"C:\Missing\code.cmd" : null);
+            Assert.That(codeCmdOnly.UseShellExecute, Is.True);
+            Assert.That(codeCmdOnly.FileName, Does.StartWith("vscode://file/"));
+            Assert.That(codeCmdOnly.ValidationError, Is.Null);
+        }
+
+        // Batch launchers (e.g., rider.cmd or custom .bat) must reject shell metacharacters (& and |).
+        var riderCmdSpec = SourceNavigationService.ResolveLaunchSpec(
+            ExternalEditorKind.Rider,
+            ExternalEditorKind.SystemDefault,
+            null,
+            null,
+            unsafeLocation,
+            name => name == "rider.cmd" ? @"C:\Tools\rider.cmd" : null);
+        Assert.That(riderCmdSpec.ValidationError, Is.Not.Null.And.Not.Empty);
+
+        var riderPipeSpec = SourceNavigationService.ResolveLaunchSpec(
+            ExternalEditorKind.Rider,
+            ExternalEditorKind.SystemDefault,
+            null,
+            null,
+            pipeLocation,
+            name => name == "rider.cmd" ? @"C:\Tools\rider.cmd" : null);
+        Assert.That(riderPipeSpec.ValidationError, Is.Not.Null.And.Not.Empty);
+
+        var customBatSpec = SourceNavigationService.ResolveLaunchSpec(
+            ExternalEditorKind.Custom,
+            ExternalEditorKind.SystemDefault,
+            @"C:\Tools\launch.bat",
+            "\"{file}\" --line={line}",
+            unsafeLocation,
+            _ => null);
+        Assert.That(customBatSpec.ValidationError, Is.Not.Null.And.Not.Empty);
+
+        // Custom native command must tokenize into ArgumentList so spaces/quotes cannot inject flags.
+        var customNativeSpec = SourceNavigationService.ResolveLaunchSpec(
+            ExternalEditorKind.Custom,
+            ExternalEditorKind.SystemDefault,
+            @"C:\Tools\editor.exe",
+            "--goto \"{file}:{line}:{column}\" --reuse-window",
+            unsafeLocation,
+            _ => null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(customNativeSpec.ValidationError, Is.Null);
+            Assert.That(customNativeSpec.ArgumentList, Is.EqualTo(new[] { "--goto", $"{unsafePath}:12:4", "--reuse-window" }));
+        }
+
+        // CustomUrl must reject dangerous URI schemes and unsafe {fileRaw} characters.
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SourceNavigationService.IsValidUrlTemplate("file://{file}"), Is.False);
+            Assert.That(SourceNavigationService.IsValidUrlTemplate("javascript://open?{file}"), Is.False);
+            Assert.That(SourceNavigationService.IsValidUrlTemplate("ms-msdt://id?file={file}"), Is.False);
+            Assert.That(SourceNavigationService.IsValidUrlTemplate("search-ms://query={file}"), Is.False);
+            Assert.That(SourceNavigationService.IsValidUrlTemplate("cmd://open/{file}"), Is.False);
+            Assert.That(SourceNavigationService.IsValidUrlTemplate("data://text/plain,{file}"), Is.False);
+            Assert.That(SourceNavigationService.FormatCustomUrl("custom://open?path={fileRaw}", unsafeLocation), Is.Null);
+        }
+
+        var blockedSchemeSpec = SourceNavigationService.ResolveLaunchSpec(
+            ExternalEditorKind.CustomUrl,
+            ExternalEditorKind.SystemDefault,
+            null,
+            null,
+            unsafeLocation,
+            _ => null,
+            "ms-msdt://id/{file}");
+        Assert.That(blockedSchemeSpec.ValidationError, Is.Not.Null.And.Not.Empty);
+
+        // SystemDefault must refuse launching executable/script extensions via UseShellExecute.
+        var exeFile = Path.Combine(_tempDir, "payload.exe");
+        File.WriteAllText(exeFile, "stub");
+        var exeLocation = new SourceLocation(exeFile, new Uri(exeFile), 1, 1, SourceOriginKind.External);
+        var defaultExeSpec = SourceNavigationService.ResolveLaunchSpec(
+            ExternalEditorKind.SystemDefault,
+            ExternalEditorKind.SystemDefault,
+            null,
+            null,
+            exeLocation,
+            _ => null);
+        Assert.That(defaultExeSpec.ValidationError, Is.Not.Null.And.Not.Empty);
+
+        // Open() must surface ValidationError without invoking processStarter.
+        var starterCalled = false;
+        var options = new DevToolsOptions { PersistSettings = false };
+        using var settings = new DevToolsSettingsService(options);
+        settings.ExternalEditor = ExternalEditorKind.SystemDefault;
+        var nav = new SourceNavigationService(
+            options,
+            settings,
+            processStarter: _ =>
+            {
+                starterCalled = true;
+                return true;
+            },
+            executableResolver: _ => null,
+            detectedEditorOverride: ExternalEditorKind.SystemDefault);
+        var openResult = nav.Open(exeLocation);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(openResult.Success, Is.False);
+            Assert.That(openResult.ErrorMessage, Is.Not.Null.And.Not.Empty);
+            Assert.That(starterCalled, Is.False);
+        }
     }
 }

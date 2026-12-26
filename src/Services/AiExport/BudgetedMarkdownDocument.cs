@@ -103,7 +103,8 @@ internal sealed class BudgetedMarkdownDocument
                 continue;
             }
 
-            var rendered = RenderSection(sec, sectionHeadings[i], Math.Max(allocated, sectionHeadings[i].Length + 24), budget, out var omittedInSection, out var sectionTrimmed);
+            var effectiveBudget = sec.IsRequired ? Math.Max(allocated, sectionHeadings[i].Length + 24) : allocated;
+            var rendered = RenderSection(sec, sectionHeadings[i], effectiveBudget, budget, out var omittedInSection, out var sectionTrimmed);
             sectionBodies.Add(rendered);
             totalOmitted += omittedInSection;
             wasTruncated |= sectionTrimmed || omittedInSection > 0;
@@ -320,39 +321,57 @@ internal sealed class BudgetedMarkdownDocument
         omittedCount += droppedByMaxItems;
         wasTrimmed |= droppedByMaxItems > 0;
 
-        var footerReserve = omittedCount > 0 ? 80 : 0;
-        var itemBudget = Math.Max(64, charBudget - heading.Length - 2 - footerReserve);
         var demands = new int[selectedIndices.Count];
+        var totalItemDemand = 0;
         for (var i = 0; i < selectedIndices.Count; i++)
         {
-            demands[i] = section.Items[selectedIndices[i]].Text.Length + 1;
+            var demand = section.Items[selectedIndices[i]].Text.Length + 1;
+            demands[i] = demand;
+            totalItemDemand += demand;
         }
 
+        var availableBeforeFooter = Math.Max(0, charBudget - heading.Length - 2);
+        var mayOmitMore = omittedCount > 0 || totalItemDemand > availableBeforeFooter;
+        var footerReserve = mayOmitMore ? 80 : 0;
+        var itemBudget = Math.Max(0, availableBeforeFooter - footerReserve);
         var shares = AllocateShares(demands, itemBudget);
+        var remainingChars = itemBudget;
         var insertedOmissionGap = false;
         var previousIndex = -1;
 
         for (var i = 0; i < selectedIndices.Count; i++)
         {
             var idx = selectedIndices[i];
-            if (section.KeepHeadAndTailWhenTrimming && previousIndex >= 0 && idx > previousIndex + 1 && !insertedOmissionGap)
+            var item = section.Items[idx];
+            var text = item.Text;
+
+            if (item.CanTruncate)
+            {
+                if (remainingChars < 16)
+                {
+                    omittedCount++;
+                    wasTrimmed = true;
+                    continue;
+                }
+
+                var targetLen = Math.Min(remainingChars - 1, Math.Max(16, shares[i] - 1));
+                if (text.Length > targetLen)
+                {
+                    text = TruncatePreservingCodeFences(text, targetLen);
+                    wasTrimmed = true;
+                }
+            }
+
+            if (section.KeepHeadAndTailWhenTrimming && previousIndex >= 0 && idx > previousIndex + 1 && !insertedOmissionGap && omittedCount > 0)
             {
                 sb.Append('\n');
                 sb.Append(BuildOmittedFooter(omittedCount, budget));
                 insertedOmissionGap = true;
             }
 
-            var item = section.Items[idx];
-            var targetLen = Math.Max(24, shares[i] - 1);
-            var text = item.Text;
-            if (item.CanTruncate && text.Length > targetLen)
-            {
-                text = MarkdownFence.TruncateWithMarker(text, targetLen);
-                wasTrimmed = true;
-            }
-
             sb.Append('\n');
             sb.Append(text);
+            remainingChars = Math.Max(0, remainingChars - (text.Length + 1));
             previousIndex = idx;
         }
 
@@ -363,6 +382,120 @@ internal sealed class BudgetedMarkdownDocument
         }
 
         return sb.ToString();
+    }
+
+    internal static string TruncatePreservingCodeFences(string text, int maxCharacters)
+    {
+        if (maxCharacters <= 0)
+        {
+            return string.Empty;
+        }
+
+        if (text.Length <= maxCharacters)
+        {
+            return text;
+        }
+
+        if (!text.Contains("```", StringComparison.Ordinal))
+        {
+            return MarkdownFence.TruncateWithMarker(text, maxCharacters);
+        }
+
+        var truncated = MarkdownFence.TruncateWithMarker(text, maxCharacters);
+        if (!TryFindOpenCodeFence(truncated, out var openIndent, out var openFenceLength))
+        {
+            return truncated;
+        }
+
+        var closingFence = $"\n{openIndent}{new string('`', openFenceLength)}";
+        var bodyBudget = maxCharacters - closingFence.Length;
+        if (bodyBudget < 12)
+        {
+            var firstFence = text.IndexOf("```", StringComparison.Ordinal);
+            return firstFence > 0
+                ? MarkdownFence.TruncateWithMarker(text[..firstFence].TrimEnd(), maxCharacters)
+                : MarkdownFence.TruncateWithMarker("code omitted", maxCharacters);
+        }
+
+        var body = MarkdownFence.TruncateWithMarker(text, bodyBudget);
+        if (TryFindOpenCodeFence(body, out var bodyIndent, out var bodyFenceLength))
+        {
+            var matchedClosing = $"\n{bodyIndent}{new string('`', bodyFenceLength)}";
+            if (body.Length + matchedClosing.Length <= maxCharacters)
+            {
+                return string.Concat(body, matchedClosing);
+            }
+
+            body = MarkdownFence.TruncateWithMarker(text, Math.Max(1, maxCharacters - matchedClosing.Length));
+            return TryFindOpenCodeFence(body, out _, out _)
+                ? string.Concat(body, matchedClosing)
+                : body;
+        }
+
+        return body;
+    }
+
+    private static bool TryFindOpenCodeFence(string markdown, out string openIndent, out int openFenceLength)
+    {
+        openIndent = string.Empty;
+        openFenceLength = 0;
+
+        var isOpen = false;
+        var span = markdown.AsSpan();
+        var lineStart = 0;
+
+        while (lineStart <= span.Length)
+        {
+            var relativeEnd = span[lineStart..].IndexOf('\n');
+            var lineEnd = relativeEnd >= 0 ? lineStart + relativeEnd : span.Length;
+            var line = span[lineStart..lineEnd];
+            if (line.Length > 0 && line[^1] == '\r')
+            {
+                line = line[..^1];
+            }
+
+            var indentEnd = 0;
+            while (indentEnd < line.Length && line[indentEnd] is ' ' or '\t')
+            {
+                indentEnd++;
+            }
+
+            var content = line[indentEnd..];
+            var tickCount = 0;
+            while (tickCount < content.Length && content[tickCount] == '`')
+            {
+                tickCount++;
+            }
+
+            if (tickCount >= 3)
+            {
+                var rest = content[tickCount..];
+                if (!isOpen)
+                {
+                    if (!rest.Contains('`'))
+                    {
+                        isOpen = true;
+                        openIndent = line[..indentEnd].ToString();
+                        openFenceLength = tickCount;
+                    }
+                }
+                else if (tickCount >= openFenceLength && rest.Trim().IsEmpty)
+                {
+                    isOpen = false;
+                    openIndent = string.Empty;
+                    openFenceLength = 0;
+                }
+            }
+
+            if (relativeEnd < 0)
+            {
+                break;
+            }
+
+            lineStart = lineEnd + 1;
+        }
+
+        return isOpen;
     }
 
     private static List<int> SelectItemIndices(AiMarkdownSection section, out int omitted)

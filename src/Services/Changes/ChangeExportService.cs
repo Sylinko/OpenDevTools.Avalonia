@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text;
 using OpenDevTools.Avalonia.Inspection.Properties;
+using OpenDevTools.Avalonia.Services.AiExport;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 
 namespace OpenDevTools.Avalonia.Services.Changes;
@@ -357,7 +358,10 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
         return builder.ToString().TrimEnd();
     }
 
-    public string ExportAiPrompt(IReadOnlyList<ChangeEntry> entries, ChangePromptOptions? options = null)
+    public string ExportAiPrompt(
+        IReadOnlyList<ChangeEntry> entries,
+        ChangePromptOptions? options = null,
+        SensitiveDataRedactor? redactor = null)
     {
         if (entries.Count == 0)
         {
@@ -465,12 +469,20 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
                     ? GetRelativePropertyKey(entry)
                     : GetEffectivePropertyName(entry);
 
+                var isSensitiveChange = IsSensitiveChangeEntry(entry, redactor, out var sensitiveCategory);
+                var oldSummary = isSensitiveChange && redactor is not null
+                    ? redactor.RedactValue(sensitiveCategory, entry.OldValueSummary, isUserText: true)
+                    : entry.OldValueSummary;
+                var newSummary = isSensitiveChange && redactor is not null && !entry.IsCleared
+                    ? redactor.RedactValue(sensitiveCategory, entry.NewValueSummary, isUserText: true)
+                    : entry.NewValueSummary;
+
                 builder.Append("  - `");
                 builder.Append(displayProp);
                 builder.Append("`: `");
-                builder.Append(entry.OldValueSummary);
+                builder.Append(oldSummary);
                 builder.Append("` -> `");
-                builder.Append(entry.NewValueSummary);
+                builder.Append(newSummary);
                 builder.Append('`');
 
                 if (opts.IncludeOriginDetails)
@@ -530,27 +542,38 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
 
                 if (!entry.IsCleared)
                 {
-                    var serialized = SerializeEntry(entry);
-                    if (serialized.IsSupported)
+                    if (isSensitiveChange && redactor is not null)
                     {
-                        if (serialized.Kind == XamlSerializedKind.PropertyElement)
-                        {
-                            builder.AppendLine("    ```xml");
-                            AppendIndentedBlock(builder, serialized.Text, "    ");
-                            builder.AppendLine("    ```");
-                        }
-                        else
-                        {
-                            builder.Append("    - XAML: `");
-                            builder.Append(serialized.Text);
-                            builder.AppendLine("`");
-                        }
+                        builder.Append("    - XAML: `");
+                        builder.Append(GetEffectivePropertyName(entry));
+                        builder.Append("=\"");
+                        builder.Append(newSummary);
+                        builder.AppendLine("\"`");
                     }
-                    else if (!string.IsNullOrEmpty(serialized.Reason))
+                    else
                     {
-                        builder.Append("    - *(");
-                        builder.Append(serialized.Reason);
-                        builder.AppendLine(")*");
+                        var serialized = SerializeEntry(entry);
+                        if (serialized.IsSupported)
+                        {
+                            if (serialized.Kind == XamlSerializedKind.PropertyElement)
+                            {
+                                builder.AppendLine("    ```xml");
+                                AppendIndentedBlock(builder, serialized.Text, "    ");
+                                builder.AppendLine("    ```");
+                            }
+                            else
+                            {
+                                builder.Append("    - XAML: `");
+                                builder.Append(serialized.Text);
+                                builder.AppendLine("`");
+                            }
+                        }
+                        else if (!string.IsNullOrEmpty(serialized.Reason))
+                        {
+                            builder.Append("    - *(");
+                            builder.Append(serialized.Reason);
+                            builder.AppendLine(")*");
+                        }
                     }
                 }
             }
@@ -597,16 +620,61 @@ internal sealed class ChangeExportService(IXamlValueSerializer serializer, Sourc
                         builder.Append("`)");
                     }
 
+                    var conflictSensitive = IsSensitiveChangeEntry(entry, redactor, out var conflictCategory);
+                    var conflictOld = conflictSensitive && redactor is not null
+                        ? redactor.RedactValue(conflictCategory, entry.OldValueSummary, isUserText: true)
+                        : entry.OldValueSummary;
+                    var conflictNew = conflictSensitive && redactor is not null && !entry.IsCleared
+                        ? redactor.RedactValue(conflictCategory, entry.NewValueSummary, isUserText: true)
+                        : entry.NewValueSummary;
+
                     builder.Append(": `");
-                    builder.Append(entry.OldValueSummary);
+                    builder.Append(conflictOld);
                     builder.Append("` -> `");
-                    builder.Append(entry.NewValueSummary);
+                    builder.Append(conflictNew);
                     builder.AppendLine("`");
                 }
             }
         }
 
         return builder.ToString().TrimEnd();
+    }
+
+    private static bool IsSensitiveChangeEntry(
+        ChangeEntry entry,
+        SensitiveDataRedactor? redactor,
+        out string sensitiveCategory)
+    {
+        sensitiveCategory = "secret";
+        if (redactor is null || redactor.Mode == AiRedactionMode.Off || entry.IsStyleClassChange)
+        {
+            return false;
+        }
+
+        if (entry.TargetRef.TryGetTarget(out var target))
+        {
+            if (SensitiveDataRedactor.IsSensitiveControlTextProperty(target, entry.AvaloniaProperty, entry.PropertyName))
+            {
+                sensitiveCategory = "password";
+                return true;
+            }
+
+            var member = (MemberInfo?)entry.ClrProperty ?? entry.ClrField;
+            if (SensitiveDataRedactor.IsSensitiveMember(member, entry.CurrentValue) ||
+                SensitiveDataRedactor.IsSensitiveMember(member, entry.OriginalValue))
+            {
+                sensitiveCategory = "password";
+                return true;
+            }
+        }
+
+        if (redactor.IsSensitiveKey(entry.PropertyName))
+        {
+            sensitiveCategory = entry.PropertyName.Contains("pass", StringComparison.OrdinalIgnoreCase) ? "password" : "secret";
+            return true;
+        }
+
+        return false;
     }
 
     private static void AppendClassesSnippet(StringBuilder builder, IReadOnlyList<ChangeEntry> entries)

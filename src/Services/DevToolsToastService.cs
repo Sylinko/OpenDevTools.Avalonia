@@ -74,7 +74,9 @@ internal sealed class DevToolsToastService : IDisposable
     private static readonly TimeSpan DefaultActionDuration = TimeSpan.FromSeconds(5);
 
     private readonly Dictionary<DevToolsToastItem, DispatcherTimer> _timers = [];
-    private bool _isDisposed;
+    private int _isDisposed;
+
+    private bool IsDisposed => Volatile.Read(ref _isDisposed) != 0;
 
     public ObservableCollection<DevToolsToastItem> Toasts { get; } = [];
 
@@ -85,7 +87,7 @@ internal sealed class DevToolsToastService : IDisposable
         string? actionLabel = null,
         Action? action = null)
     {
-        if (_isDisposed || string.IsNullOrWhiteSpace(message))
+        if (IsDisposed || string.IsNullOrWhiteSpace(message))
         {
             return null;
         }
@@ -101,7 +103,7 @@ internal sealed class DevToolsToastService : IDisposable
 
     public void Dismiss(DevToolsToastItem item)
     {
-        if (_isDisposed)
+        if (IsDisposed)
         {
             return;
         }
@@ -128,23 +130,27 @@ internal sealed class DevToolsToastService : IDisposable
             return;
         }
 
-        foreach (var timer in _timers.Values)
-        {
-            timer.Stop();
-        }
-
-        _timers.Clear();
-        Toasts.Clear();
+        ClearTimersAndItemsOnUiThread();
     }
 
     public void Dispose()
     {
-        if (_isDisposed)
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0)
         {
             return;
         }
 
-        _isDisposed = true;
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(ClearTimersAndItemsOnUiThread);
+            return;
+        }
+
+        ClearTimersAndItemsOnUiThread();
+    }
+
+    private void ClearTimersAndItemsOnUiThread()
+    {
         foreach (var timer in _timers.Values)
         {
             timer.Stop();

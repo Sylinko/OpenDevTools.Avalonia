@@ -92,27 +92,34 @@ internal sealed class UnobservedTaskExceptionLogSource : IDevToolsLogSource
             return;
         }
 
-        var aggregate = e.Exception;
-        var flattened = aggregate.Flatten();
-        var primary = flattened.InnerExceptions.Count == 1 ? flattened.InnerExceptions[0] : aggregate;
-
-        var properties = new KeyValuePair<string, object?>[]
+        try
         {
-            new("ExceptionType", primary.GetType().FullName ?? primary.GetType().Name),
-            new("InnerCount", flattened.InnerExceptions.Count),
-        };
+            var aggregate = e.Exception;
+            var flattened = aggregate.Flatten();
+            var primary = flattened.InnerExceptions.Count == 1 ? flattened.InnerExceptions[0] : aggregate;
 
-        collector.Write(
-            new DevToolsLogRecord
+            var properties = new KeyValuePair<string, object?>[]
             {
-                Timestamp = DateTimeOffset.UtcNow,
-                Level = DevToolsLogLevel.Error,
-                Source = SourceName,
-                Category = "UnobservedTaskException",
-                Message = primary.Message,
-                Exception = aggregate,
-                Properties = properties,
-                ThreadId = Environment.CurrentManagedThreadId,
-            });
+                new("ExceptionType", primary.GetType().FullName ?? primary.GetType().Name),
+                new("InnerCount", flattened.InnerExceptions.Count),
+            };
+
+            collector.Write(
+                new DevToolsLogRecord
+                {
+                    Timestamp = DateTimeOffset.UtcNow,
+                    Level = DevToolsLogLevel.Error,
+                    Source = SourceName,
+                    Category = "UnobservedTaskException",
+                    Message = primary.Message,
+                    Exception = aggregate,
+                    Properties = properties,
+                    ThreadId = Environment.CurrentManagedThreadId,
+                });
+        }
+        catch
+        {
+            // Never allow diagnostic capture errors to crash the GC finalizer thread.
+        }
     }
 }

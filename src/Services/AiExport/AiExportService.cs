@@ -89,7 +89,8 @@ internal sealed class AiExportService(DevToolsSession session)
         {
             var changesPrompt = _session.ChangeExportService.ExportAiPrompt(
                 _session.ChangeLedger.Entries,
-                new ChangePromptOptions(IncludeTreePath: true, IncludeSourceSnippet: includeSource, IncludeOriginDetails: true));
+                new ChangePromptOptions(IncludeTreePath: true, IncludeSourceSnippet: includeSource, IncludeOriginDetails: true),
+                redactor);
             var changeSection = new AiMarkdownSection("Pending Runtime Changes", AiMarkdownPriority.P1HighSignal);
             changeSection.Items.Add(new AiMarkdownItem(
                 redactor.RedactFreeText(changesPrompt)));
@@ -453,7 +454,7 @@ internal sealed class AiExportService(DevToolsSession session)
 
         if (entries.Count > 0)
         {
-            var raw = _session.ChangeExportService.ExportAiPrompt(entries, effectiveOptions);
+            var raw = _session.ChangeExportService.ExportAiPrompt(entries, effectiveOptions, redactor);
             var safe = redactor.RedactFreeText(raw);
             section.Items.Add(new AiMarkdownItem(safe));
         }
@@ -475,7 +476,7 @@ internal sealed class AiExportService(DevToolsSession session)
     {
         var (_, redactor, _) = ResolveConfig(overrides);
         return useFilePicker
-            ? DiagnosticFileExporter.SaveEventsWithPickerAsync(entries, _session.SourceLocator, redactor, format)
+            ? DiagnosticFileExporter.SaveEventsWithPickerAsync(entries, _session.SourceLocator, redactor, format, ownerTopLevel: _session.ActiveWindow)
             : WrapNonNull(DiagnosticFileExporter.ExportEventsToTempFileAsync(entries, _session.SourceLocator, redactor, format));
     }
 
@@ -487,7 +488,7 @@ internal sealed class AiExportService(DevToolsSession session)
     {
         var (_, redactor, _) = ResolveConfig(overrides);
         return useFilePicker
-            ? DiagnosticFileExporter.SaveConsoleWithPickerAsync(records, redactor, format)
+            ? DiagnosticFileExporter.SaveConsoleWithPickerAsync(records, redactor, format, ownerTopLevel: _session.ActiveWindow)
             : WrapNonNull(DiagnosticFileExporter.ExportConsoleToTempFileAsync(records, redactor, format));
     }
 
@@ -498,8 +499,9 @@ internal sealed class AiExportService(DevToolsSession session)
         var preset = overrides?.Preset ?? _session.Settings.AiExportPreset;
         var redactionMode = overrides?.RedactionMode ?? _session.Settings.AiExportRedactionMode;
         var includeSource = overrides?.IncludeSourceContext ?? _session.Settings.AiExportIncludeSourceContext;
-        var budget = AiExportBudget.ForPreset(preset, _session.Options.AiExport.CustomMaxCharacters);
-        var redactor = new SensitiveDataRedactor(redactionMode, _session.Options.AiExport.ExtraSensitiveKeys);
+        var aiExportOptions = _session.Options.AiExport;
+        var budget = AiExportBudget.ForPreset(preset, aiExportOptions?.CustomMaxCharacters);
+        var redactor = new SensitiveDataRedactor(redactionMode, aiExportOptions?.ExtraSensitiveKeys);
         return (budget, redactor, includeSource);
     }
 

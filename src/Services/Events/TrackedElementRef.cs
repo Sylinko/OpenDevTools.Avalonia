@@ -11,7 +11,7 @@ internal sealed class TrackedElementRef
     private static readonly ConditionalWeakTable<object, TrackedElementRef> Pool = new();
 
     private readonly WeakReference<object> _weakTarget;
-    private bool _hasAttemptedSourceLookup;
+    private int _hasAttemptedSourceLookup;
     private SourceLocation? _lastKnownSourceLocation;
 
     private TrackedElementRef(object target)
@@ -33,7 +33,7 @@ internal sealed class TrackedElementRef
 
     public bool IsAlive => _weakTarget.TryGetTarget(out _);
 
-    public SourceLocation? LastKnownSourceLocation => _lastKnownSourceLocation;
+    public SourceLocation? LastKnownSourceLocation => Volatile.Read(ref _lastKnownSourceLocation);
 
     public string DisplayNameWithLiveness => IsAlive ? LastKnownDescription : $"{LastKnownDescription} (detached)";
 
@@ -62,27 +62,33 @@ internal sealed class TrackedElementRef
 
     public SourceLocation? ResolveSourceLocation(ISourceLocator? sourceLocator)
     {
-        if (sourceLocator is null || _hasAttemptedSourceLookup)
+        if (sourceLocator is null || Volatile.Read(ref _hasAttemptedSourceLookup) != 0)
         {
-            return _lastKnownSourceLocation;
+            return Volatile.Read(ref _lastKnownSourceLocation);
         }
 
         if (!_weakTarget.TryGetTarget(out var target))
         {
-            return _lastKnownSourceLocation;
+            return Volatile.Read(ref _lastKnownSourceLocation);
         }
 
-        _hasAttemptedSourceLookup = true;
+        if (Interlocked.Exchange(ref _hasAttemptedSourceLookup, 1) != 0)
+        {
+            return Volatile.Read(ref _lastKnownSourceLocation);
+        }
+
+        SourceLocation? resolved;
         try
         {
-            _lastKnownSourceLocation = sourceLocator.Locate(target);
+            resolved = sourceLocator.Locate(target);
         }
         catch
         {
-            _lastKnownSourceLocation = null;
+            resolved = null;
         }
 
-        return _lastKnownSourceLocation;
+        Volatile.Write(ref _lastKnownSourceLocation, resolved);
+        return resolved;
     }
 
     public override string ToString()

@@ -42,13 +42,17 @@ internal sealed class DevToolsSession : IDisposable
             Settings.PropertyChanged += OnSettingsPropertyChangedForLogGuard;
             _disposables.Add(Disposable.Create(() => Settings.PropertyChanged -= OnSettingsPropertyChangedForLogGuard));
 
+            var eventRecorderOptions = Options.EventRecorder ?? new EventRecorderOptions();
+            var consoleOptions = Options.Console ?? new ConsoleOptions();
+            var hotKeys = Options.HotKeys ?? new HotKeyConfiguration();
+
             RootRegistry = new DevToolsRootRegistry(Application);
             _disposables.Add(RootRegistry);
 
-            EventRecorder = new EventFlightRecorderService(Settings, Options.EventRecorder, RootRegistry);
+            EventRecorder = new EventFlightRecorderService(Settings, eventRecorderOptions, RootRegistry);
             _disposables.Add(EventRecorder);
 
-            LogCollector = new ConsoleLogCollectorService(Settings, Options.Console);
+            LogCollector = new ConsoleLogCollectorService(Settings, consoleOptions);
             _disposables.Add(LogCollector);
 
             PopupFreezeService = new PopupFreezeService(RootRegistry);
@@ -70,7 +74,7 @@ internal sealed class DevToolsSession : IDisposable
             DetachedInspectors = new DetachableInspectorManager();
             _disposables.Add(DetachedInspectors);
 
-            PickerService = new ElementPickerService(RootRegistry, ClockService, PopupFreezeService, SourceLocator, Options.HotKeys);
+            PickerService = new ElementPickerService(RootRegistry, ClockService, PopupFreezeService, SourceLocator, hotKeys);
             _disposables.Add(PickerService);
 
             if (AvaloniaInternals.GetInputManager() is { } inputManager)
@@ -147,9 +151,11 @@ internal sealed class DevToolsSession : IDisposable
             return false;
         }
 
+        RootRegistry.RefreshHostTopLevels();
+
         if (_window is { } existingWindow)
         {
-            if (initialView is { } view)
+            if (initialView is { } view && Enum.IsDefined(view))
             {
                 existingWindow.ViewModel.SelectView(view);
             }
@@ -158,6 +164,11 @@ internal sealed class DevToolsSession : IDisposable
             LogCollector.SetDevToolsWindowOpen(true);
             PickerService.IsHotKeysActive = true;
             PickerService.RefreshFocusedElement();
+            if (existingWindow.WindowState == WindowState.Minimized)
+            {
+                existingWindow.WindowState = WindowState.Normal;
+            }
+
             existingWindow.Activate();
             PickerService.SelectInitialFocusIfEmpty();
             return true;
@@ -174,7 +185,7 @@ internal sealed class DevToolsSession : IDisposable
 
         try
         {
-            if (initialView is { } launchView)
+            if (initialView is { } launchView && Enum.IsDefined(launchView))
             {
                 window.ViewModel.SelectView(launchView);
             }
@@ -259,6 +270,7 @@ internal sealed class DevToolsSession : IDisposable
                 _window = null;
                 RefreshHold.SetHeld(false);
                 DetachedInspectors.CloseAll();
+                ToastService.Clear();
                 PopupFreezeService.IsFrozen = false;
                 ClockService.Reset();
                 EventRecorder.SetDevToolsWindowOpen(false);
@@ -285,9 +297,9 @@ internal sealed class DevToolsSession : IDisposable
 
     private void OnScreenshotRequested()
     {
-        if (PickerService.SelectedVisual is Control control)
+        if (PickerService.SelectedVisual is Control control && Options.ScreenshotHandler is { } screenshotHandler)
         {
-            Options.ScreenshotHandler.Take(control).Detach("Failed to capture control screenshot.");
+            screenshotHandler.Take(control).Detach("Failed to capture control screenshot.");
         }
     }
 }

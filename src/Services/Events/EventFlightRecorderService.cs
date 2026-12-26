@@ -32,6 +32,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
     private volatile bool _isDevToolsWindowOpen;
     private volatile CaptureFilter _captureFilter;
     private int _deferredSyncScheduled;
+    private int _telemetryNotifyScheduled;
     private RoutedEventArgs? _lastIgnoredArgs;
 
     public EventFlightRecorderService(
@@ -743,7 +744,7 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
             _totalRecordedCount++;
         }
 
-        RaiseTelemetryChanged();
+        ScheduleTelemetryChanged();
         RecordingChanged?.Invoke(changeKind, emittedEntry);
     }
 
@@ -910,6 +911,32 @@ internal sealed class EventFlightRecorderService : ObservableObject, IDisposable
             {
                 _inFlight.RemoveAt(i);
             }
+        }
+    }
+
+    private void ScheduleTelemetryChanged()
+    {
+        if (_isDisposed || Interlocked.Exchange(ref _telemetryNotifyScheduled, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    Volatile.Write(ref _telemetryNotifyScheduled, 0);
+                    if (!_isDisposed)
+                    {
+                        RaiseTelemetryChanged();
+                    }
+                },
+                DispatcherPriority.Background);
+        }
+        catch
+        {
+            Volatile.Write(ref _telemetryNotifyScheduled, 0);
         }
     }
 

@@ -57,7 +57,11 @@ internal static class StylesAndResourcesCollector
                     : !claimedByStyle.Add(prop)
                         ? " [overridden]"
                         : string.Empty;
-                var valSummary = redactor.RedactValue(prop.Name, PropertyEntry.FormatValueSummary(rawVal));
+                var isSensitiveProp = SensitiveDataRedactor.IsSensitiveControlTextProperty(styledElement, prop, prop.Name);
+                var rawFormatted = PropertyEntry.FormatValueSummary(rawVal);
+                var valSummary = isSensitiveProp
+                    ? redactor.RedactValue("password", rawFormatted, isUserText: true)
+                    : redactor.RedactValue(prop.Name, rawFormatted);
                 valSummary = MarkdownFence.TruncateWithMarker(valSummary, Math.Min(80, budget.MaxValueCharacters));
                 setterParts.Add($"{MarkdownFence.InlineCode($"{prop.Name}={valSummary}")}{overriddenTag}");
             }

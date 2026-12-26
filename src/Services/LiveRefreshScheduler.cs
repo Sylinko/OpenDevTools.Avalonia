@@ -19,7 +19,7 @@ internal sealed class LiveRefreshScheduler : IDisposable
     private long _lastExecutedTimestamp;
     private bool _isPending;
     private bool _isPostQueued;
-    private bool _isDisposed;
+    private volatile bool _isDisposed;
 
     public LiveRefreshScheduler(
         Action refreshAction,

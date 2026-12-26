@@ -267,10 +267,15 @@ internal static class DiagnosticFileExporter
         DiagnosticExportFormat format,
         string prefix = "events")
     {
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(sourceLocator);
+        ArgumentNullException.ThrowIfNull(redactor);
+
         var filePath = BuildTempFilePath(prefix, format);
-        var bytes = SerializeEvents(entries, sourceLocator, redactor, format);
-        await File.WriteAllBytesAsync(filePath, bytes);
-        return new DiagnosticFileExportResult(filePath, format, entries.Count, redactor.RedactedCount, bytes.LongLength);
+        RecordedEventEntry[] snapshot = entries.Count == 0 ? [] : [.. entries];
+        var bytes = await Task.Run(() => SerializeEvents(snapshot, sourceLocator, redactor, format)).ConfigureAwait(false);
+        await File.WriteAllBytesAsync(filePath, bytes).ConfigureAwait(false);
+        return new DiagnosticFileExportResult(filePath, format, snapshot.Length, redactor.RedactedCount, bytes.LongLength);
     }
 
     public static async Task<DiagnosticFileExportResult> ExportConsoleToTempFileAsync(
@@ -279,10 +284,14 @@ internal static class DiagnosticFileExporter
         DiagnosticExportFormat format,
         string prefix = "console")
     {
+        ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(redactor);
+
         var filePath = BuildTempFilePath(prefix, format);
-        var bytes = SerializeConsole(records, redactor, format);
-        await File.WriteAllBytesAsync(filePath, bytes);
-        return new DiagnosticFileExportResult(filePath, format, records.Count, redactor.RedactedCount, bytes.LongLength);
+        DevToolsLogRecord[] snapshot = records.Count == 0 ? [] : [.. records];
+        var bytes = await Task.Run(() => SerializeConsole(snapshot, redactor, format)).ConfigureAwait(false);
+        await File.WriteAllBytesAsync(filePath, bytes).ConfigureAwait(false);
+        return new DiagnosticFileExportResult(filePath, format, snapshot.Length, redactor.RedactedCount, bytes.LongLength);
     }
 
     public static async Task<DiagnosticFileExportResult?> SaveEventsWithPickerAsync(
@@ -290,9 +299,14 @@ internal static class DiagnosticFileExporter
         ISourceLocator sourceLocator,
         SensitiveDataRedactor redactor,
         DiagnosticExportFormat defaultFormat,
-        string prefix = "events")
+        string prefix = "events",
+        TopLevel? ownerTopLevel = null)
     {
-        var topLevel = ResolvePickerTopLevel();
+        ArgumentNullException.ThrowIfNull(entries);
+        ArgumentNullException.ThrowIfNull(sourceLocator);
+        ArgumentNullException.ThrowIfNull(redactor);
+
+        var topLevel = ResolvePickerTopLevel(ownerTopLevel);
         if (topLevel is null)
         {
             return null;
@@ -306,22 +320,27 @@ internal static class DiagnosticFileExporter
 
         var path = file.TryGetLocalPath() ?? file.Name;
         var resolvedFormat = ResolveFormatFromPath(path, defaultFormat);
-        var bytes = SerializeEvents(entries, sourceLocator, redactor, resolvedFormat);
+        RecordedEventEntry[] snapshot = entries.Count == 0 ? [] : [.. entries];
+        var bytes = await Task.Run(() => SerializeEvents(snapshot, sourceLocator, redactor, resolvedFormat));
         await using (var stream = await file.OpenWriteAsync())
         {
             await stream.WriteAsync(bytes);
         }
 
-        return new DiagnosticFileExportResult(path, resolvedFormat, entries.Count, redactor.RedactedCount, bytes.LongLength);
+        return new DiagnosticFileExportResult(path, resolvedFormat, snapshot.Length, redactor.RedactedCount, bytes.LongLength);
     }
 
     public static async Task<DiagnosticFileExportResult?> SaveConsoleWithPickerAsync(
         IReadOnlyList<DevToolsLogRecord> records,
         SensitiveDataRedactor redactor,
         DiagnosticExportFormat defaultFormat,
-        string prefix = "console")
+        string prefix = "console",
+        TopLevel? ownerTopLevel = null)
     {
-        var topLevel = ResolvePickerTopLevel();
+        ArgumentNullException.ThrowIfNull(records);
+        ArgumentNullException.ThrowIfNull(redactor);
+
+        var topLevel = ResolvePickerTopLevel(ownerTopLevel);
         if (topLevel is null)
         {
             return null;
@@ -335,13 +354,14 @@ internal static class DiagnosticFileExporter
 
         var path = file.TryGetLocalPath() ?? file.Name;
         var resolvedFormat = ResolveFormatFromPath(path, defaultFormat);
-        var bytes = SerializeConsole(records, redactor, resolvedFormat);
+        DevToolsLogRecord[] snapshot = records.Count == 0 ? [] : [.. records];
+        var bytes = await Task.Run(() => SerializeConsole(snapshot, redactor, resolvedFormat));
         await using (var stream = await file.OpenWriteAsync())
         {
             await stream.WriteAsync(bytes);
         }
 
-        return new DiagnosticFileExportResult(path, resolvedFormat, records.Count, redactor.RedactedCount, bytes.LongLength);
+        return new DiagnosticFileExportResult(path, resolvedFormat, snapshot.Length, redactor.RedactedCount, bytes.LongLength);
     }
 
     private static byte[] SerializeEvents(
@@ -389,9 +409,10 @@ internal static class DiagnosticFileExporter
     {
         var dir = Path.Combine(Path.GetTempPath(), "OpenDevTools.Avalonia");
         Directory.CreateDirectory(dir);
-        var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
+        var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture);
+        var uniqueSuffix = Guid.NewGuid().ToString("N")[..6];
         var ext = format == DiagnosticExportFormat.Tsv ? ".tsv" : ".jsonl";
-        return Path.Combine(dir, $"{prefix}_{timestamp}{ext}");
+        return Path.Combine(dir, $"{prefix}_{timestamp}_{uniqueSuffix}{ext}");
     }
 
     private static Task<IStorageFile?> OpenSavePickerAsync(
@@ -415,15 +436,22 @@ internal static class DiagnosticFileExporter
         });
     }
 
-    private static TopLevel? ResolvePickerTopLevel()
+    internal static TopLevel? ResolvePickerTopLevel(TopLevel? ownerTopLevel = null)
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (ownerTopLevel is not null)
         {
-            return desktop.Windows.FirstOrDefault(static window => window is IDevToolsRoot)
-                ?? desktop.Windows.FirstOrDefault();
+            return ownerTopLevel;
         }
 
-        return null;
+        return Application.Current?.ApplicationLifetime switch
+        {
+            IClassicDesktopStyleApplicationLifetime desktop =>
+                desktop.Windows.FirstOrDefault(static window => window is IDevToolsRoot)
+                ?? desktop.Windows.FirstOrDefault(),
+            ISingleViewApplicationLifetime singleView =>
+                AvaloniaInternals.GetSingleViewTopLevel(singleView),
+            _ => null,
+        };
     }
 
     private static DiagnosticExportFormat ResolveFormatFromPath(string path, DiagnosticExportFormat fallback)

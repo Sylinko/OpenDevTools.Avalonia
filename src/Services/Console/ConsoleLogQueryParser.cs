@@ -140,8 +140,12 @@ internal sealed class ConsoleLogQuery
         return clause.Kind switch
         {
             QueryClauseKind.Text => MatchesAnyField(record, clause.Value, comparison, wholeWord),
-            QueryClauseKind.Source => Contains(record.Source, clause.Value, comparison, wholeWord),
-            QueryClauseKind.Category => Contains(record.Category, clause.Value, comparison, wholeWord),
+            QueryClauseKind.Source => clause.IsExactChip
+                ? string.Equals(record.Source, clause.Value, StringComparison.OrdinalIgnoreCase)
+                : Contains(record.Source, clause.Value, comparison, wholeWord),
+            QueryClauseKind.Category => clause.IsExactChip
+                ? string.Equals(record.Category, clause.Value, StringComparison.OrdinalIgnoreCase)
+                : Contains(record.Category, clause.Value, comparison, wholeWord),
             QueryClauseKind.Property => MatchesProperty(record, clause.Key, clause.Value, comparison, clause.IsExactChip),
             QueryClauseKind.Has => clause.Value.ToLowerInvariant() switch
             {

@@ -9,6 +9,8 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
     public const double MaxSpeedScale = 10.0;
 
     private readonly List<IObserver<TimeSpan>> _observers = [];
+    private IObserver<TimeSpan>[] _observersSnapshot = [];
+    private int _observersVersion;
     private readonly RealClockObserver _realObserver;
     private readonly bool _isRegisteredAsGlobal;
     private IDisposable? _realSubscription;
@@ -119,14 +121,20 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
         }
 
         _observers.Add(observer);
+        _observersSnapshot = _observers.ToArray();
+        _observersVersion++;
         EnsureSubscribedToRealClock();
 
         return Disposable.Create(() =>
         {
-            _observers.Remove(observer);
-            if (_observers.Count == 0)
+            if (_observers.Remove(observer))
             {
-                DetachFromRealClock();
+                _observersSnapshot = _observers.Count == 0 ? [] : _observers.ToArray();
+                _observersVersion++;
+                if (_observers.Count == 0)
+                {
+                    DetachFromRealClock();
+                }
             }
         });
     }
@@ -139,9 +147,11 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
         }
 
         _isDisposed = true;
-        var observersSnapshot = _observers.ToArray();
+        var observersSnapshot = _observersSnapshot;
         DetachFromRealClock();
         _observers.Clear();
+        _observersSnapshot = [];
+        _observersVersion++;
 
         if (_isRegisteredAsGlobal && ReferenceEquals(AvaloniaInternals.GetGlobalClock(), this))
         {
@@ -232,15 +242,17 @@ internal sealed class ControllableClockService : ObservableObject, IGlobalClock,
 
     private void PublishVirtualTime()
     {
-        if (_observers.Count == 0)
+        var snapshot = _observersSnapshot;
+        if (snapshot.Length == 0)
         {
             return;
         }
 
-        var snapshot = _observers.ToArray();
-        foreach (var observer in snapshot)
+        var versionAtStart = _observersVersion;
+        for (var i = 0; i < snapshot.Length; i++)
         {
-            if (!_observers.Contains(observer))
+            var observer = snapshot[i];
+            if (_observersVersion != versionAtStart && !_observers.Contains(observer))
             {
                 continue;
             }

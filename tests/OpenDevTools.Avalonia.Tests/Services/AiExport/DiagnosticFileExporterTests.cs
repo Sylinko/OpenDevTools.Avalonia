@@ -263,4 +263,69 @@ public class DiagnosticFileExporterTests
             }
         });
     }
+
+    [Test]
+    public void ExportTempFiles_ConcurrentCallsWithinSameSecond_ProduceDistinctPathsWithoutCollision()
+    {
+        var paths = new List<string>();
+        try
+        {
+            var tasks = Enumerable.Range(0, 6)
+                .Select(i => DiagnosticFileExporter.ExportConsoleToTempFileAsync(
+                    [
+                        new DevToolsLogRecord
+                        {
+                            SequenceId = i + 1,
+                            Timestamp = DateTimeOffset.UtcNow,
+                            Level = DevToolsLogLevel.Information,
+                            Source = "App",
+                            Message = $"entry-{i}",
+                        },
+                    ],
+                    new SensitiveDataRedactor(AiRedactionMode.Secrets),
+                    DiagnosticExportFormat.Jsonl,
+                    prefix: "concurrent_console"))
+                .ToArray();
+
+            var results = Task.WhenAll(tasks).GetAwaiter().GetResult();
+            foreach (var result in results)
+            {
+                paths.Add(result.FilePath);
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(paths.Distinct(StringComparer.OrdinalIgnoreCase).Count(), Is.EqualTo(6));
+                Assert.That(paths.All(File.Exists), Is.True);
+            }
+        }
+        finally
+        {
+            foreach (var path in paths)
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void ResolvePickerTopLevel_PrefersExplicitOwnerTopLevel()
+    {
+        AvaloniaTestFixture.RunOnUIThread(() =>
+        {
+            var owner = new Window();
+            try
+            {
+                var resolved = DiagnosticFileExporter.ResolvePickerTopLevel(owner);
+                Assert.That(resolved, Is.SameAs(owner));
+            }
+            finally
+            {
+                owner.Close();
+            }
+        });
+    }
 }

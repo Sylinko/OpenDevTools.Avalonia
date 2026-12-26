@@ -10,7 +10,9 @@ internal sealed class PopupFreezeService : ObservableObject, IDisposable
     private static bool s_isPopupHandlerRegistered;
 
     private readonly DevToolsRootRegistry _rootRegistry;
-    private readonly HashSet<Popup> _frozenPopups = [];
+    private readonly Dictionary<Popup, TopLevel?> _frozenPopups = [];
+    private readonly Dictionary<TopLevel, int> _ownerSubscriptions = [];
+    private readonly HashSet<TopLevel> _trackedRegistryOwners = [];
     private bool _isFrozen;
     private bool _isDisposed;
 
@@ -20,6 +22,7 @@ internal sealed class PopupFreezeService : ObservableObject, IDisposable
 
         EnsurePopupHandlerRegistered();
         ActiveServices.Add(this);
+        _rootRegistry.RootsChanged += OnRootsChanged;
     }
 
     public bool IsFrozen
@@ -64,6 +67,7 @@ internal sealed class PopupFreezeService : ObservableObject, IDisposable
         }
 
         _isDisposed = true;
+        _rootRegistry.RootsChanged -= OnRootsChanged;
         ActiveServices.Remove(this);
         if (ActiveServices.Count == 0)
         {
@@ -97,17 +101,25 @@ internal sealed class PopupFreezeService : ObservableObject, IDisposable
 
     private void UnfreezeAllPopups()
     {
-        if (_frozenPopups.Count == 0)
+        if (_frozenPopups.Count == 0 && _ownerSubscriptions.Count == 0)
         {
             return;
         }
 
-        foreach (var popup in _frozenPopups)
+        foreach (var popup in _frozenPopups.Keys)
         {
             AvaloniaInternals.DetachPopupClosing(popup, HandlePopupClosing);
+            popup.DetachedFromVisualTree -= OnPopupDetachedFromVisualTree;
+        }
+
+        foreach (var owner in _ownerSubscriptions.Keys)
+        {
+            owner.Closed -= OnOwnerTopLevelClosed;
         }
 
         _frozenPopups.Clear();
+        _ownerSubscriptions.Clear();
+        _trackedRegistryOwners.Clear();
         RaisePropertyChanged(nameof(FrozenPopupCount));
         RaisePropertyChanged(nameof(StatusLabel));
     }
@@ -119,30 +131,166 @@ internal sealed class PopupFreezeService : ObservableObject, IDisposable
             return;
         }
 
-        if (_frozenPopups.Add(popup))
+        if (_frozenPopups.ContainsKey(popup))
         {
-            AvaloniaInternals.AttachPopupClosing(popup, HandlePopupClosing);
-            RaisePropertyChanged(nameof(FrozenPopupCount));
-            RaisePropertyChanged(nameof(StatusLabel));
+            return;
         }
+
+        var owner = ResolvePopupOwnerTopLevel(popup);
+        _frozenPopups[popup] = owner;
+        AvaloniaInternals.AttachPopupClosing(popup, HandlePopupClosing);
+        popup.DetachedFromVisualTree += OnPopupDetachedFromVisualTree;
+
+        if (owner is not null)
+        {
+            if (_ownerSubscriptions.TryGetValue(owner, out var count))
+            {
+                _ownerSubscriptions[owner] = count + 1;
+            }
+            else
+            {
+                _ownerSubscriptions[owner] = 1;
+                owner.Closed += OnOwnerTopLevelClosed;
+            }
+
+            if (_rootRegistry.HostTopLevels.Contains(owner))
+            {
+                _trackedRegistryOwners.Add(owner);
+            }
+        }
+
+        RaisePropertyChanged(nameof(FrozenPopupCount));
+        RaisePropertyChanged(nameof(StatusLabel));
     }
 
     private void UntrackPopup(Popup popup)
     {
-        if (_frozenPopups.Remove(popup))
+        if (!_frozenPopups.Remove(popup, out var owner))
         {
-            AvaloniaInternals.DetachPopupClosing(popup, HandlePopupClosing);
-            RaisePropertyChanged(nameof(FrozenPopupCount));
-            RaisePropertyChanged(nameof(StatusLabel));
+            return;
         }
+
+        AvaloniaInternals.DetachPopupClosing(popup, HandlePopupClosing);
+        popup.DetachedFromVisualTree -= OnPopupDetachedFromVisualTree;
+
+        if (owner is not null && _ownerSubscriptions.TryGetValue(owner, out var count))
+        {
+            if (count <= 1)
+            {
+                _ownerSubscriptions.Remove(owner);
+                _trackedRegistryOwners.Remove(owner);
+                owner.Closed -= OnOwnerTopLevelClosed;
+            }
+            else
+            {
+                _ownerSubscriptions[owner] = count - 1;
+            }
+        }
+
+        RaisePropertyChanged(nameof(FrozenPopupCount));
+        RaisePropertyChanged(nameof(StatusLabel));
     }
 
     private void HandlePopupClosing(object? sender, CancelEventArgs e)
     {
-        if (IsFrozen)
+        if (!IsFrozen || _isDisposed || sender is not Popup popup)
         {
-            e.Cancel = true;
+            return;
         }
+
+        if (!_frozenPopups.TryGetValue(popup, out var owner))
+        {
+            return;
+        }
+
+        if (owner is not null &&
+            (owner.PlatformImpl is null ||
+             (_trackedRegistryOwners.Contains(owner) && !_rootRegistry.HostTopLevels.Contains(owner))))
+        {
+            UntrackPopup(popup);
+            return;
+        }
+
+        e.Cancel = true;
+    }
+
+    private void OnRootsChanged(object? sender, EventArgs e)
+    {
+        if (_isDisposed || _frozenPopups.Count == 0)
+        {
+            return;
+        }
+
+        List<Popup>? stalePopups = null;
+        foreach (var (popup, owner) in _frozenPopups)
+        {
+            if (!popup.IsOpen ||
+                (owner is not null &&
+                 (owner.PlatformImpl is null ||
+                  (_trackedRegistryOwners.Contains(owner) && !_rootRegistry.HostTopLevels.Contains(owner)))))
+            {
+                stalePopups ??= [];
+                stalePopups.Add(popup);
+            }
+        }
+
+        if (stalePopups is null)
+        {
+            return;
+        }
+
+        foreach (var popup in stalePopups)
+        {
+            UntrackPopup(popup);
+        }
+    }
+
+    private void OnOwnerTopLevelClosed(object? sender, EventArgs e)
+    {
+        if (_isDisposed || sender is not TopLevel closedOwner || _frozenPopups.Count == 0)
+        {
+            return;
+        }
+
+        List<Popup>? ownedPopups = null;
+        foreach (var (popup, owner) in _frozenPopups)
+        {
+            if (ReferenceEquals(owner, closedOwner))
+            {
+                ownedPopups ??= [];
+                ownedPopups.Add(popup);
+            }
+        }
+
+        if (ownedPopups is null)
+        {
+            return;
+        }
+
+        foreach (var popup in ownedPopups)
+        {
+            UntrackPopup(popup);
+        }
+    }
+
+    private void OnPopupDetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Popup popup)
+        {
+            UntrackPopup(popup);
+        }
+    }
+
+    private static TopLevel? ResolvePopupOwnerTopLevel(Popup popup)
+    {
+        if (TopLevel.GetTopLevel(popup) is { } topLevel)
+        {
+            return topLevel;
+        }
+
+        return AvaloniaInternals.GetPopupHost(popup) is PopupRoot popupRoot
+            ? AvaloniaInternals.GetPopupParentTopLevel(popupRoot)
+            : null;
     }
 
     private static void EnsurePopupHandlerRegistered()
