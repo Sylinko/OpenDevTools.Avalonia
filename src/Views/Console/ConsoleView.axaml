@@ -514,10 +514,21 @@
                 </Grid>
               </Border>
 
-              <!--  Lazily Materialized Inline Expanded Detail Card  -->
-              <ContentControl
-                Content="{Binding DetailContent}"
+              <!--  Lazily Materialized Inline Expanded Detail Drawer  -->
+              <Grid
+                ColumnDefinitions="3,*"
                 IsVisible="{Binding IsExpanded}">
+                <Border
+                  Classes="dev-console-sev-bar" Grid.Column="0"
+                  Classes.dbg="{Binding IsDebug}"
+                  Classes.err="{Binding IsError}"
+                  Classes.ftl="{Binding IsFatal}"
+                  Classes.inf="{Binding IsInformation}"
+                  Classes.vrb="{Binding IsVerbose}"
+                  Classes.wrn="{Binding IsWarning}"/>
+                <ContentControl
+                  Grid.Column="1"
+                  Content="{Binding DetailContent}">
                 <ContentControl.ContentTemplate>
                   <DataTemplate x:DataType="console:ConsoleLogDetailViewModel">
                     <Border Classes="dev-console-detail-card">
@@ -594,7 +605,7 @@
                           HorizontalScrollBarVisibility="Disabled" IsScrollChainingEnabled="True"
                           VerticalScrollBarVisibility="Auto">
                           <StackPanel
-                            Margin="10,8" Spacing="8">
+                            Margin="18,8,10,10" Spacing="8">
                             <!--  Full Message  -->
                             <SelectableTextBlock
                               Classes="dev-console-mono" FontSize="11.5"
@@ -694,7 +705,8 @@
                     </Border>
                   </DataTemplate>
                 </ContentControl.ContentTemplate>
-              </ContentControl>
+                </ContentControl>
+              </Grid>
             </StackPanel>
           </DataTemplate>
         </ListBox.ItemTemplate>

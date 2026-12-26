@@ -1480,16 +1480,22 @@
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Padding" Value="0"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
-  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-console-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="ListBox.dev-event-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.dev-resource-list > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-console-list > ListBoxItem:pointerover Border.dev-console-row:not(.find-match):not(.find-current)">
+    <Setter Property="Background" Value="{DynamicResource DevHoverBrush}"/>
+  </Style>
+  <Style Selector="ListBox.dev-console-list > ListBoxItem:selected Border.dev-console-row, ListBox.dev-console-list > ListBoxItem:selected:focus Border.dev-console-row, ListBox.dev-console-list > ListBoxItem:selected:pointerover Border.dev-console-row">
     <Setter Property="Background" Value="{DynamicResource DevSelectionBrush}"/>
   </Style>
   <Style Selector="TextBlock.shadowed">
@@ -2037,25 +2043,25 @@
   </Style>
 
   <Style Selector="Border.dev-console-detail-card">
-    <Setter Property="Margin" Value="21,2,8,6"/>
+    <Setter Property="Margin" Value="0"/>
     <Setter Property="Background" Value="{DynamicResource DevInputBgBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="BorderThickness" Value="0,1,0,1"/>
+    <Setter Property="CornerRadius" Value="0"/>
   </Style>
   <Style Selector="Border.dev-console-detail-header">
-    <Setter Property="Padding" Value="8,5"/>
-    <Setter Property="Background" Value="{DynamicResource DevHeaderBrush}"/>
+    <Setter Property="Padding" Value="18,5,10,5"/>
+    <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
     <Setter Property="BorderThickness" Value="0,0,0,1"/>
-    <Setter Property="CornerRadius" Value="4,4,0,0"/>
+    <Setter Property="CornerRadius" Value="0"/>
   </Style>
   <Style Selector="Border.dev-console-section-box">
-    <Setter Property="Padding" Value="6,5"/>
-    <Setter Property="Background" Value="{DynamicResource DevSurfaceBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource DevBorderBrush}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="0"/>
   </Style>
   <Style Selector="Border.dev-console-exception-box">
     <Setter Property="Padding" Value="8,6"/>
