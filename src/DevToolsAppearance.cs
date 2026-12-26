@@ -3,7 +3,7 @@ namespace OpenDevTools.Avalonia;
 /// <summary>
 /// Specifies the layout density used across DevTools views.
 /// </summary>
-public enum DevToolsDensity
+internal enum DevToolsDensity
 {
     /// <summary>
     /// High-density layout matching browser DevTools defaults.
@@ -24,7 +24,7 @@ public enum DevToolsDensity
 /// <summary>
 /// Specifies the preferred color theme for DevTools.
 /// </summary>
-public enum DevToolsThemePreference
+internal enum DevToolsThemePreference
 {
     /// <summary>
     /// Follows the host application or operating system theme.

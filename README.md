@@ -11,7 +11,7 @@
   <a href="https://dotnet.microsoft.com/"><img src="https://img.shields.io/badge/.NET-8.0%20%7C%2010.0%20%7C%2011.0-512BD4.svg?style=flat-square" alt=".NET 8, .NET 10, and .NET 11"></a>
   <a href="https://avaloniaui.net/"><img src="https://img.shields.io/badge/Avalonia-12-blue.svg?style=flat-square" alt="Avalonia 12"></a>
   <a href="https://github.com/Sylinko/OpenDevTools.Avalonia/issues"><img src="https://img.shields.io/github/issues/Sylinko/OpenDevTools.Avalonia.svg?style=flat-square" alt="GitHub issues"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License"></a>
+  <a href="https://github.com/Sylinko/OpenDevTools.Avalonia/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="License"></a>
 </p>
 
 <br/>
@@ -36,7 +36,7 @@ While Accelerate represents the official flagship tooling, many developers and o
 
 - **Element Inspector & Live Picker**
   - Inspect hierarchies seamlessly across **Hybrid**, **Visual**, and **Logical** trees with fast search and live selection sync
-  - Hold `Ctrl+Shift` to pick elements directly in the host window (scroll wheel cycles overlapping layers), paired with a live **Box Model** adorner
+  - Interactive **Pick Mode** with a live **Box Model** adorner (scroll wheel cycles overlapping layers, hold `Alt` to include `IsHitTestVisible=false` visuals, `Esc`/right-click cancels), plus a quick `Ctrl+Shift` shortcut to inspect the control under the pointer
   - Inspect applied styles, classes, pseudo-classes, and Value Frames with style `Go to Source` and cross-tab `Reveal in Resources`
   - Inspect and live-edit scoped **Resources** (`Local` / `Ancestors` / `App`) with effective `ThemeVariant` resolution, shadowing indicators, one-click `Override locally`, and reversible resource dictionary change tracking/export
 - **Property Explorer & Rich Editors**
@@ -64,8 +64,8 @@ While Accelerate represents the official flagship tooling, many developers and o
 
 This project is fully open-source and free. Your support will improve this project a lot. I sincerely thank all my sponsors!
 
-<a href="https://afdian.com/a/DearVa"><img width="200" src="https://pic1.afdiancdn.com/static/img/welcome/button-sponsorme.png" alt="爱发电"></a>
-<a href="https://github.com/sponsors/Sylinko"><img width="180" src="https://github.com/Sylinko/.github/blob/main/images/github-sponsor.svg" alt="Sponsor on GitHub"></a>
+<a href="https://afdian.com/a/DearVa"><img src="https://img.shields.io/badge/Sponsor-Afdian-946CE6?style=flat-square" alt="Sponsor on Afdian"></a>
+<a href="https://github.com/sponsors/Sylinko"><img width="180" src="https://raw.githubusercontent.com/Sylinko/.github/main/images/github-sponsor.svg" alt="Sponsor on GitHub"></a>
 
 ## ✈️ Roadmap
 
@@ -133,9 +133,11 @@ public partial class App : Application
 }
 ```
 
+> **Trimming & NativeAOT:** `OpenDevTools.Avalonia` relies on reflection and internal Avalonia APIs for live inspection. Always guard `AttachDevTools()` with `#if DEBUG` (and optionally condition the `PackageReference` on `Debug`) when publishing trimmed or NativeAOT applications.
+
 ### 3. Configure options
 
-Pass a `DevToolsOptions` instance to customize startup behavior, settings isolation, source navigation, the event recorder, and the log console:
+Pass a `DevToolsOptions` instance to customize startup behavior, settings isolation, source navigation, the event recorder, the log console, and AI exports:
 
 ```csharp
 using Avalonia.Input;
@@ -169,6 +171,13 @@ this.AttachDevTools(new DevToolsOptions
         GroupConsecutiveDuplicates = true,
         CaptureFilter = "-Avalonia/Visual",
     },
+    AiExport = new AiExportOptions
+    {
+        DefaultPreset = AiExportPreset.Standard,
+        RedactionMode = AiRedactionMode.Secrets,
+        IncludeSourceContext = false,
+        ExtraSensitiveKeys = { "ApiKey", "SessionToken" },
+    },
 });
 #endif
 ```
@@ -178,10 +187,11 @@ this.AttachDevTools(new DevToolsOptions
 Write structured logs directly from anywhere in your app, plug in custom `IDevToolsLogSource` implementations (for example, Serilog, NLog, OpenTelemetry, or `ILogger`), or open a specific view programmatically:
 
 ```csharp
+using Avalonia;
 using OpenDevTools.Avalonia;
 
 // Emit a structured log entry linked to a control (safe from any thread).
-this.GetDevToolsLogCollector()?.Log(
+Application.Current?.GetDevToolsLogCollector()?.Log(
     DevToolsLogLevel.Information,
     "Loaded document",
     source: "App",
@@ -190,10 +200,10 @@ this.GetDevToolsLogCollector()?.Log(
     visualSource: this);
 
 // Register a custom IDevToolsLogSource dynamically (or add to options.Console.Sources).
-using var sourceHandle = this.GetDevToolsLogCollector()?.RegisterSource(myCustomLogSource);
+using var sourceHandle = Application.Current?.GetDevToolsLogCollector()?.RegisterSource(myCustomLogSource);
 
 // Open or activate DevTools directly on the Console tab.
-this.OpenDevTools(DevToolsViewKind.Console);
+Application.Current?.OpenDevTools(DevToolsViewKind.Console);
 ```
 
 ### 5. Keyboard shortcuts
@@ -214,8 +224,9 @@ In-window shortcuts & interactions:
 
 | Action | Shortcut |
 | --- | --- |
+| Include Hit-Test-Off Visuals (Pick Mode) | Hold `Alt` |
 | Pause Live Refresh (Task Manager–style) | Hold `Ctrl` |
-| Open Find Bar (Console) | `Ctrl+F` |
+| Search / Filter / Find (Elements, Styles, Resources, Changes, Events, Console) | `Ctrl+F` |
 | Clear Logs (Console) | `Ctrl+L` |
 | Solo Level Filter (Console) | `Alt+Click` level pill |
 | Close Find Bar / Clear Timeline Selection or Zoom | `Esc` |
@@ -228,4 +239,4 @@ UI icons are adapted from [Tabler Icons](https://tabler.io/icons) (MIT License).
 
 ## 📄 License
 
-This project is licensed under the [MIT License](LICENSE). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for third-party attributions.
+This project is licensed under the [MIT License](https://github.com/Sylinko/OpenDevTools.Avalonia/blob/main/LICENSE). See [THIRD-PARTY-NOTICES.md](https://github.com/Sylinko/OpenDevTools.Avalonia/blob/main/THIRD-PARTY-NOTICES.md) for third-party attributions.

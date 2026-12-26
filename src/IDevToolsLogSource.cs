@@ -2,6 +2,9 @@ namespace OpenDevTools.Avalonia;
 
 /// <summary>
 /// Represents a pluggable log source that feeds records into an <see cref="IDevToolsLogCollector"/>.
+/// For custom sources registered via <see cref="ConsoleOptions.Sources"/> or
+/// <see cref="IDevToolsLogCollector.RegisterSource"/>, the collector calls <see cref="Stop"/> on unregister
+/// or session teardown and leaves calling <see cref="IDisposable.Dispose"/> to the caller.
 /// </summary>
 public interface IDevToolsLogSource : IDisposable
 {

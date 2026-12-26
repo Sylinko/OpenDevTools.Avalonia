@@ -56,13 +56,16 @@ public interface IDevToolsLogCollector
 
     /// <summary>
     /// Registers a pluggable log source and returns a handle that unregisters it when disposed.
+    /// Unregistering a custom source or disposing the DevTools session calls <see cref="IDevToolsLogSource.Stop"/>
+    /// only; the caller retains ownership of disposing the custom source instance.
     /// </summary>
     /// <param name="source">The log source to register.</param>
     /// <returns>An <see cref="IDisposable"/> handle that removes the source when disposed.</returns>
     IDisposable RegisterSource(IDevToolsLogSource source);
 
     /// <summary>
-    /// Stops and removes a previously registered log source.
+    /// Stops and removes a previously registered log source without calling <see cref="IDisposable.Dispose"/>
+    /// on the custom source instance.
     /// </summary>
     /// <param name="source">The log source to remove.</param>
     /// <returns><see langword="true"/> if the source was found and removed; otherwise <see langword="false"/>.</returns>

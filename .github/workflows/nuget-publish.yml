@@ -52,15 +52,22 @@ jobs:
 
           $year = (Get-Date).Year
           if ($year -eq 2026) {
-            $copyright = "Copyright (c) 2026 Sylinko"
+            $copyright = "Copyright (c) 2026 Sylinko; Copyright (c) AvaloniaUI OÜ"
           } else {
-            $copyright = "Copyright (c) 2026-$year Sylinko"
+            $copyright = "Copyright (c) 2026-$year Sylinko; Copyright (c) AvaloniaUI OÜ"
           }
 
           $assemblyVersion = $versionParts -join '.'
           "PACKAGE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "ASSEMBLY_VERSION=$assemblyVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "PACKAGE_COPYRIGHT=$copyright" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Test
+        shell: pwsh
+        run: |
+          foreach ($tfm in @('net8.0', 'net10.0', 'net11.0')) {
+            dotnet test tests/OpenDevTools.Avalonia.Tests/OpenDevTools.Avalonia.Tests.csproj --configuration $env:CONFIGURATION --framework $tfm
+          }
 
       - name: Restore dependencies
         shell: pwsh
@@ -77,6 +84,7 @@ jobs:
             "-p:FileVersion=$env:ASSEMBLY_VERSION"
             "-p:InformationalVersion=$env:PACKAGE_VERSION"
             "-p:IncludeSourceRevisionInInformationalVersion=false"
+            "-p:ContinuousIntegrationBuild=true"
             "-p:Copyright=$env:PACKAGE_COPYRIGHT"
           )
 
@@ -92,6 +100,7 @@ jobs:
             "-p:FileVersion=$env:ASSEMBLY_VERSION"
             "-p:InformationalVersion=$env:PACKAGE_VERSION"
             "-p:IncludeSourceRevisionInInformationalVersion=false"
+            "-p:ContinuousIntegrationBuild=true"
           )
 
           $release = (Get-Content -LiteralPath $env:GITHUB_EVENT_PATH -Raw -Encoding utf8 | ConvertFrom-Json).release
@@ -121,7 +130,7 @@ jobs:
       - name: Publish to NuGet
         shell: pwsh
         run: |
-          $packages = @(Get-ChildItem -Path $env:OUTPUT_DIR -Filter "*.*nupkg")
+          $packages = @(Get-ChildItem -Path $env:OUTPUT_DIR -Filter "*.nupkg")
           if ($packages.Count -eq 0) { throw 'No nupkg files found!' }
           foreach ($pkg in $packages) {
             dotnet nuget push $pkg.FullName --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate

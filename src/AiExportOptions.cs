@@ -60,7 +60,7 @@ public sealed class AiExportOptions
     public bool IncludeSourceContext { get; set; }
 
     /// <summary>
-    /// Gets or sets extra key/property name tokens that should always be treated as sensitive during redaction.
+    /// Gets the collection of extra key/property name tokens that should always be treated as sensitive during redaction.
     /// </summary>
-    public string[] ExtraSensitiveKeys { get; set; } = [];
+    public IList<string> ExtraSensitiveKeys { get; } = new List<string>();
 }

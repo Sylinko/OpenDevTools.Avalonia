@@ -13,7 +13,9 @@ public class DevToolsOptions
     public KeyGesture Gesture { get; set; } = new(Key.F12);
 
     /// <summary>
-    /// Gets or sets the initial size of the DevTools window. The default value is 1280x720.
+    /// Gets or sets the initial size of the DevTools window when no persisted window size exists.
+    /// When <see cref="PersistSettings"/> is <see langword="true"/>, previously saved window dimensions take precedence.
+    /// The default value is 1280x720.
     /// </summary>
     public Size Size { get; set; } = new(1280, 720);
 
@@ -23,7 +25,9 @@ public class DevToolsOptions
     public int? StartupScreenIndex { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether DevTools should display implemented interfaces on element details.
+    /// Gets or sets a value indicating whether DevTools should display implemented interfaces on element details
+    /// when no persisted user preference exists. When <see cref="PersistSettings"/> is <see langword="true"/>,
+    /// previously saved settings take precedence.
     /// </summary>
     public bool ShowImplementedInterfaces { get; set; } = true;
 
@@ -58,7 +62,10 @@ public class DevToolsOptions
     public Func<string, int, int, bool>? OpenSourceHandler { get; set; }
 
     /// <summary>
-    /// Gets or sets the initial theme variant for the DevTools window.
+    /// Gets or sets the initial theme variant for the DevTools window when no persisted user preference exists.
+    /// <see cref="global::Avalonia.Styling.ThemeVariant.Light"/> and <see cref="global::Avalonia.Styling.ThemeVariant.Dark"/> select
+    /// the corresponding theme; <see langword="null"/> or any other variant follows the host/system theme.
+    /// When <see cref="PersistSettings"/> is <see langword="true"/>, previously saved settings take precedence.
     /// </summary>
     public ThemeVariant? ThemeVariant { get; set; }
 

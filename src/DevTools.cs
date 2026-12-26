@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using OpenDevTools.Avalonia.Services;
 
@@ -17,6 +18,7 @@ public static class DevTools
     /// <param name="application">The Avalonia application instance.</param>
     /// <param name="options">Optional DevTools configuration.</param>
     /// <returns>An <see cref="IDisposable"/> handle that detaches DevTools when disposed.</returns>
+    [RequiresUnreferencedCode("OpenDevTools.Avalonia relies on reflection and internal Avalonia APIs for live inspection. Guard AttachDevTools with #if DEBUG when publishing trimmed or NativeAOT applications.")]
     public static IDisposable AttachDevTools(this Application application, DevToolsOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(application);

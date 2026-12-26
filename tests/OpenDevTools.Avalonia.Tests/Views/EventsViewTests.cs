@@ -24,8 +24,10 @@ namespace OpenDevTools.Avalonia.Tests.Views;
 [TestFixture]
 public class EventsViewTests
 {
-    private const string ScreenshotDir =
-        @"C:\Users\DearVa\.gemini\antigravity\brain\360035c5-e398-4e6d-be08-ab3a010e41aa\scratch";
+    private static string ScreenshotDir =>
+        Environment.GetEnvironmentVariable("OPENDEVTOOLS_TEST_SCREENSHOT_DIR") is { Length: > 0 } configured
+            ? configured
+            : Path.Combine(Path.GetTempPath(), "OpenDevTools.Avalonia.Tests", "screenshots");
 
     private static readonly RoutedEvent<RoutedEventArgs> TestTunnelBubbleEvent =
         RoutedEvent.Register<EventsViewTests, RoutedEventArgs>(

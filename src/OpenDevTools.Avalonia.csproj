@@ -3,8 +3,13 @@
   <PropertyGroup>
     <Description>Modern, open-source local F12 DevTools for Avalonia 12+ with live property editors, change tracking, source navigation, an always-on event flight recorder, and a structured log console.</Description>
     <Authors>Sylinko;The Avalonia Project</Authors>
+    <Copyright>Copyright (c) 2026 Sylinko; Copyright (c) AvaloniaUI OÜ</Copyright>
     <PackageProjectUrl>https://github.com/Sylinko/OpenDevTools.Avalonia</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Sylinko/OpenDevTools.Avalonia</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>

@@ -3,7 +3,7 @@ namespace OpenDevTools.Avalonia;
 /// <summary>
 /// Identifies the external editor used by DevTools when navigating to a source file location.
 /// </summary>
-public enum ExternalEditorKind
+internal enum ExternalEditorKind
 {
     /// <summary>
     /// Automatically detects the hosting IDE from environment variables and ancestor processes.

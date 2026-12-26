@@ -3,7 +3,7 @@ namespace OpenDevTools.Avalonia;
 /// <summary>
 /// Controls how mouse wheel gestures interact with the DevTools timeline strip.
 /// </summary>
-public enum TimelineWheelMode
+internal enum TimelineWheelMode
 {
     /// <summary>
     /// Scrolling the wheel zooms around the pointer; Shift+wheel or middle-drag pans.
