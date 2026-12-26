@@ -81,6 +81,7 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
+          $escapedCopyright = $env:PACKAGE_COPYRIGHT.Replace(';', '%3B')
           $versionProperties = @(
             "-p:Version=$env:PACKAGE_VERSION"
             "-p:PackageVersion=$env:PACKAGE_VERSION"
@@ -89,7 +90,7 @@ jobs:
             "-p:InformationalVersion=$env:PACKAGE_VERSION"
             "-p:IncludeSourceRevisionInInformationalVersion=false"
             "-p:ContinuousIntegrationBuild=true"
-            "-p:Copyright=$env:PACKAGE_COPYRIGHT"
+            "-p:Copyright=$escapedCopyright"
           )
 
           dotnet build $env:PROJECT --configuration $env:CONFIGURATION --no-restore @versionProperties
@@ -117,8 +118,9 @@ jobs:
           # Preserve literal percent escapes (such as %20), property expressions ($(...)), and item expressions (@(Item)).
           $env:PackageReleaseNotes = $releaseNotes.Replace('%', '%25').Replace('$', '%24').Replace('@', '%40')
 
+          $escapedCopyright = $env:PACKAGE_COPYRIGHT.Replace(';', '%3B')
           $packProperties = $versionProperties + @(
-            "-p:Copyright=$env:PACKAGE_COPYRIGHT"
+            "-p:Copyright=$escapedCopyright"
             "-p:IncludeSymbols=true"
             "-p:SymbolPackageFormat=snupkg"
           )
