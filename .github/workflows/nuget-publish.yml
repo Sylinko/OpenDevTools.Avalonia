@@ -28,7 +28,10 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 11.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
+            11.0.x
 
       - name: Prepare release metadata
         shell: pwsh
@@ -67,6 +70,7 @@ jobs:
         run: |
           foreach ($tfm in @('net8.0', 'net10.0', 'net11.0')) {
             dotnet test tests/OpenDevTools.Avalonia.Tests/OpenDevTools.Avalonia.Tests.csproj --configuration $env:CONFIGURATION --framework $tfm
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
       - name: Restore dependencies
@@ -134,4 +138,5 @@ jobs:
           if ($packages.Count -eq 0) { throw 'No nupkg files found!' }
           foreach ($pkg in $packages) {
             dotnet nuget push $pkg.FullName --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
