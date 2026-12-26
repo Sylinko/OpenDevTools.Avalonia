@@ -12,6 +12,7 @@ using OpenDevTools.Avalonia.Inspection.Styles;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.Events;
 using OpenDevTools.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Services;
 
@@ -118,7 +119,7 @@ public class Wave1RegressionTests
                 Assert.That(target.Tag, Is.EqualTo("SECOND"));
 
                 var locator = new XamlSourceInfoLocator();
-                using var stylesVm = new ElementStylesViewModel(target, locator, clipboard: null, _ => { });
+                using var stylesVm = new ElementStylesViewModel(target, locator, clipboardProvider: null, _ => { });
                 var matchingFrames = stylesVm.AppliedFrames
                     .Where(f => f.Setters.Any(s => s.Property == Control.TagProperty))
                     .ToList();
@@ -209,7 +210,7 @@ public class Wave1RegressionTests
         var model = new BackgroundNotifier { Title = "Initial" };
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            var registry = PropertyEditorRegistry.CreateDefault();
+            var registry = DefaultPropertyEditorRegistry.Create();
             using var explorer = new PropertiesExplorerViewModel(
                 model,
                 "BackgroundNotifier",

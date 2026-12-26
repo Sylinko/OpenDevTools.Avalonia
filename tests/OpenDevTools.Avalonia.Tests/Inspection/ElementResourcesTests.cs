@@ -13,6 +13,7 @@ using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views.Elements;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Inspection;
 
@@ -317,7 +318,7 @@ public class ElementResourcesTests
             using var explorer = new PropertiesExplorerViewModel(
                 border,
                 "Border",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 new NoOpMutationRecorder(),
                 [],
                 static () => false);
@@ -397,7 +398,7 @@ public class ElementResourcesTests
             using var explorer = new PropertiesExplorerViewModel(
                 target,
                 "TextBlock",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 new NoOpMutationRecorder(),
                 [],
                 static () => false);
@@ -609,7 +610,7 @@ public class ElementResourcesTests
             using var explorer = new PropertiesExplorerViewModel(
                 dict,
                 "ResourceDictionary",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 ledger,
                 [],
                 static () => false);

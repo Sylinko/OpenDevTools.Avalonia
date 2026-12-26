@@ -22,7 +22,7 @@ public class ElementStylesAndLayoutTests
             using var vm = new ElementStylesViewModel(
                 button,
                 new XamlSourceInfoLocator(),
-                clipboard: null,
+                clipboardProvider: null,
                 _ => { });
 
             vm.NewClassName = "primary";
@@ -46,7 +46,7 @@ public class ElementStylesAndLayoutTests
             using var vm = new ElementStylesViewModel(
                 button,
                 new XamlSourceInfoLocator(),
-                clipboard: null,
+                clipboardProvider: null,
                 _ => { });
 
             var pointerOver = vm.PseudoClasses.FirstOrDefault(p => p.Name == ":pointerover");
@@ -95,7 +95,7 @@ public class ElementStylesAndLayoutTests
             using var vm = new ElementStylesViewModel(
                 button,
                 new XamlSourceInfoLocator(),
-                clipboard: null,
+                clipboardProvider: null,
                 _ => { });
 
             vm.AddClass();

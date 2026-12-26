@@ -9,6 +9,7 @@ using OpenDevTools.Avalonia.Inspection.Trees;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Views;
 using OpenDevTools.Avalonia.Views.Events;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Services;
 
@@ -192,7 +193,7 @@ public class DevToolsSettingsServiceTests
             using var explorer = new PropertiesExplorerViewModel(
                 button,
                 "Button",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => true);

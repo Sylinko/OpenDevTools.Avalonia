@@ -555,11 +555,10 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
         if (node?.Target is AvaloniaObject avaloniaObject)
         {
-            var clipboard = GetClipboard(avaloniaObject);
             CurrentStyles = new ElementStylesViewModel(
                 avaloniaObject,
                 _session.SourceLocator,
-                clipboard,
+                () => GetClipboard(avaloniaObject),
                 NavigateToProperty,
                 _session.MutationRecorder,
                 _session.SourceNavigationService,

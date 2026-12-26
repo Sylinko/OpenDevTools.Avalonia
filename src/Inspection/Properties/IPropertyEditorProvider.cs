@@ -1,5 +1,4 @@
 using Avalonia.Input.Platform;
-using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Inspection.Properties;
 
@@ -14,6 +13,8 @@ internal interface IPropertyEditorProvider
 {
     int Priority { get; }
 
+    bool SupportsEmbeddedInlineEdit => true;
+
     bool CanEdit(PropertyEntry entry);
 
     Control CreateInlineEditor(PropertyEditorContext context);
@@ -21,31 +22,10 @@ internal interface IPropertyEditorProvider
     Control? CreateFlyoutEditor(PropertyEditorContext context) => null;
 }
 
-internal sealed class PropertyEditorRegistry(IPropertyEditorProvider? fallback = null)
+internal sealed class PropertyEditorRegistry(IPropertyEditorProvider fallback)
 {
     private readonly List<IPropertyEditorProvider> _providers = [];
-    private readonly IPropertyEditorProvider _fallback = fallback ?? new DefaultObjectSummaryEditorProvider();
-
-    public static PropertyEditorRegistry CreateDefault()
-    {
-        var registry = new PropertyEditorRegistry(new DefaultObjectSummaryEditorProvider());
-        registry.Register(new BoolPropertyEditorProvider());
-        registry.Register(new FlagsEnumPropertyEditorProvider());
-        registry.Register(new BrushEditorProvider());
-        registry.Register(new EnumPropertyEditorProvider());
-        registry.Register(new TransformEditorProvider());
-        registry.Register(new EasingEditorProvider());
-        registry.Register(new NumericPropertyEditorProvider());
-        registry.Register(new BoxShadowsEditorProvider());
-        registry.Register(new EffectEditorProvider());
-        registry.Register(new StringAndUriPropertyEditorProvider());
-        registry.Register(new GeometryEditorProvider());
-        registry.Register(new StructVectorPropertyEditorProvider());
-        registry.Register(new FontFamilyPropertyEditorProvider());
-        registry.Register(new CursorPropertyEditorProvider());
-        registry.Register(new PolymorphicTypeSwitcherEditorProvider());
-        return registry;
-    }
+    private readonly IPropertyEditorProvider _fallback = fallback ?? throw new ArgumentNullException(nameof(fallback));
 
     public void Register(IPropertyEditorProvider provider)
     {

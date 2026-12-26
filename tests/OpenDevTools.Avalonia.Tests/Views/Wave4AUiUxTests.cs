@@ -136,7 +136,7 @@ public class Wave4AUiUxTests
             using var stylesVm = new ElementStylesViewModel(
                 button,
                 session.SourceLocator,
-                clipboard: null,
+                clipboardProvider: null,
                 navigateToProperty: static _ => { },
                 revealResource: static (_, _) => { });
             var stylesView = new StylesView { DataContext = stylesVm };
@@ -158,7 +158,7 @@ public class Wave4AUiUxTests
                     "AccentFg",
                     Brushes.CornflowerBlue,
                     isDynamic: false,
-                    clipboard: null,
+                    clipboardProvider: null,
                     navigateToProperty: static _ => { });
                 Assert.That(staticResItem.BadgeText, Is.EqualTo("StaticRes"));
                 Assert.That(staticResItem.IsDynamicResource, Is.False);
@@ -428,7 +428,7 @@ public class Wave4AUiUxTests
             using (var stylesVm = new ElementStylesViewModel(
                        button,
                        session.SourceLocator,
-                       clipboard: null,
+                       clipboardProvider: null,
                        navigateToProperty: static _ => { },
                        revealResource: static (_, _) => { }))
             {

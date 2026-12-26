@@ -76,20 +76,20 @@ internal sealed class PseudoClassItem : ObservableObject
 
 internal class SetterItem : ObservableObject
 {
-    private readonly IClipboard? _clipboard;
+    private readonly Func<IClipboard?>? _clipboardProvider;
     private bool _isActive = true;
 
     public SetterItem(
         AvaloniaProperty property,
         object? value,
-        IClipboard? clipboard,
+        Func<IClipboard?>? clipboardProvider,
         Action<AvaloniaProperty> navigateToProperty)
     {
         Property = property;
         Name = property.Name;
         RawValue = value;
         ValueText = value?.ToString() ?? "(null)";
-        _clipboard = clipboard;
+        _clipboardProvider = clipboardProvider;
 
         CopyNameCommand = new RelayCommand(() => CopyText(Name));
         CopyValueCommand = new RelayCommand(CopyValue);
@@ -141,9 +141,9 @@ internal class SetterItem : ObservableObject
 
     protected void CopyText(string text)
     {
-        if (_clipboard is not null && !string.IsNullOrEmpty(text))
+        if (_clipboardProvider?.Invoke() is { } clipboard && !string.IsNullOrEmpty(text))
         {
-            _clipboard.SetTextAsync(text).Detach($"Failed to copy '{text}' to clipboard.");
+            clipboard.SetTextAsync(text).Detach($"Failed to copy '{text}' to clipboard.");
         }
     }
 }
@@ -153,9 +153,9 @@ internal sealed class BindingSetterItem : SetterItem
     public BindingSetterItem(
         AvaloniaProperty property,
         object? value,
-        IClipboard? clipboard,
+        Func<IClipboard?>? clipboardProvider,
         Action<AvaloniaProperty> navigateToProperty)
-        : base(property, value, clipboard, navigateToProperty)
+        : base(property, value, clipboardProvider, navigateToProperty)
     {
         switch (value)
         {
@@ -224,10 +224,10 @@ internal sealed class ResourceSetterItem : SetterItem
         object resourceKey,
         object? resolvedValue,
         bool isDynamic,
-        IClipboard? clipboard,
+        Func<IClipboard?>? clipboardProvider,
         Action<AvaloniaProperty> navigateToProperty,
         Action<object>? revealResource = null)
-        : base(property, resolvedValue, clipboard, navigateToProperty)
+        : base(property, resolvedValue, clipboardProvider, navigateToProperty)
     {
         ResourceKey = resourceKey;
         ResourceKeyText = resourceKey.ToString() ?? "(key)";
@@ -268,7 +268,7 @@ internal sealed class ValueFrameItem : ObservableObject
     public ValueFrameItem(
         StyledElement element,
         IValueFrameDiagnostic frame,
-        IClipboard? clipboard,
+        Func<IClipboard?>? clipboardProvider,
         Action<AvaloniaProperty> navigateToProperty,
         ISourceLocator? sourceLocator = null,
         ISourceNavigationService? sourceNavigator = null,
@@ -302,15 +302,15 @@ internal sealed class ValueFrameItem : ObservableObject
             if (TryGetResourceInfo(value, out var key, out var isDynamic))
             {
                 var resolved = element.FindResource(key);
-                setters.Add(new ResourceSetterItem(property, key, resolved, isDynamic, clipboard, navigateToProperty, revealResource));
+                setters.Add(new ResourceSetterItem(property, key, resolved, isDynamic, clipboardProvider, navigateToProperty, revealResource));
             }
             else if (value is BindingBase)
             {
-                setters.Add(new BindingSetterItem(property, value, clipboard, navigateToProperty));
+                setters.Add(new BindingSetterItem(property, value, clipboardProvider, navigateToProperty));
             }
             else
             {
-                setters.Add(new SetterItem(property, value, clipboard, navigateToProperty));
+                setters.Add(new SetterItem(property, value, clipboardProvider, navigateToProperty));
             }
         }
 

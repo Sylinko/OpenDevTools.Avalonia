@@ -5,7 +5,6 @@ using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Internals;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.SourceMapping;
-using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Inspection.Resources;
 
@@ -794,7 +793,7 @@ internal sealed class ElementResourcesViewModel : ActivatableViewModel
             resourceThemeVariant: selected.Definition.MatchedThemeVariant);
 
         var provider = _session.EditorRegistry.Resolve(entry);
-        if (provider is DefaultObjectSummaryEditorProvider or PolymorphicTypeSwitcherEditorProvider)
+        if (!provider.SupportsEmbeddedInlineEdit)
         {
             SetEditorState(null, null, null, null, null, "Inspect value to edit complex resource");
             return;

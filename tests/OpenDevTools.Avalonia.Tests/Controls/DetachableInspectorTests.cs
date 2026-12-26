@@ -13,6 +13,7 @@ using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Views;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
 using OpenDevTools.Avalonia.Views.Elements.Properties.Editors.Flyouts;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Controls;
 
@@ -276,7 +277,7 @@ public class DetachableInspectorTests
             using var explorer = new PropertiesExplorerViewModel(
                 target,
                 "TextBlock",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 static () => false);
@@ -435,7 +436,7 @@ public class DetachableInspectorTests
             using var explorer = new PropertiesExplorerViewModel(
                 target,
                 "EditorTarget",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 static () => false);
@@ -529,7 +530,7 @@ public class DetachableInspectorTests
             using var explorer = new PropertiesExplorerViewModel(
                 target,
                 "EditorTarget",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 static () => false);
@@ -638,7 +639,7 @@ public class DetachableInspectorTests
             using var explorer = new PropertiesExplorerViewModel(
                 target,
                 "EditorTarget",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 static () => false);

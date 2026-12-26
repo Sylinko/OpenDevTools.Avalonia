@@ -5,6 +5,7 @@ using System.Collections.Specialized;
 using Avalonia.Collections;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Properties.Collections;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Inspection;
 
@@ -16,7 +17,7 @@ public class CollectionAdapterTests
         return new PropertiesExplorerViewModel(
             target,
             label,
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             NullPropertyMutationRecorder.Instance,
             [],
             () => false);

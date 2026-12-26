@@ -10,6 +10,7 @@ using OpenDevTools.Avalonia.Controls;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Views.Elements;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Inspection;
 
@@ -64,7 +65,7 @@ public class PropertyPaneValueSourceTests
         return new PropertiesExplorerViewModel(
             target,
             target.GetType().Name,
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             recorder ?? new InMemoryPropertyMutationRecorder(),
             [],
             static () => false,

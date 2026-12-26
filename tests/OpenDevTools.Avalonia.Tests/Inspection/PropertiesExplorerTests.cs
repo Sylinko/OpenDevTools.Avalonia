@@ -89,7 +89,7 @@ public class PropertiesExplorerTests
             using var explorer = new PropertiesExplorerViewModel(
                 sample,
                 "SampleObject",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => showInterfaces);
@@ -106,7 +106,7 @@ public class PropertiesExplorerTests
             using var btnExplorer = new PropertiesExplorerViewModel(
                 button,
                 "Button",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => showInterfaces);
@@ -250,7 +250,7 @@ public class PropertiesExplorerTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            var registry = PropertyEditorRegistry.CreateDefault();
+            var registry = DefaultPropertyEditorRegistry.Create();
             var sample = new SampleObject();
             using var explorer = new PropertiesExplorerViewModel(
                 sample,
@@ -477,7 +477,7 @@ public class PropertiesExplorerTests
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
             var container = new CollectionContainer();
-            var registry = PropertyEditorRegistry.CreateDefault();
+            var registry = DefaultPropertyEditorRegistry.Create();
             using var explorer = new PropertiesExplorerViewModel(
                 container,
                 "Container",
@@ -965,7 +965,7 @@ public class PropertiesExplorerTests
         return new PropertiesExplorerViewModel(
             target,
             label,
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             recorder ?? NullPropertyMutationRecorder.Instance,
             [],
             () => false);

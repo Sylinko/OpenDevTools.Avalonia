@@ -15,6 +15,7 @@ using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views;
 using OpenDevTools.Avalonia.Views.Elements;
 using OpenDevTools.Avalonia.Views.Events;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Services;
 
@@ -223,7 +224,7 @@ public class LiveRefreshHoldServiceTests
             using var explorer = new PropertiesExplorerViewModel(
                 border,
                 "Border",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => false,
@@ -261,7 +262,7 @@ public class LiveRefreshHoldServiceTests
             using var listExplorer = new PropertiesExplorerViewModel(
                 items,
                 "Items",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => false,

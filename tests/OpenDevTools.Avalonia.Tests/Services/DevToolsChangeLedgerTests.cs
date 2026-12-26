@@ -16,6 +16,7 @@ using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views;
 using OpenDevTools.Avalonia.Views.Elements;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Services;
 
@@ -32,7 +33,7 @@ public class DevToolsChangeLedgerTests
         var explorer = new PropertiesExplorerViewModel(
             border,
             "Border#Card",
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             ledger,
             [],
             () => false);
@@ -75,7 +76,7 @@ public class DevToolsChangeLedgerTests
         var explorer = new PropertiesExplorerViewModel(
             border,
             "Border",
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             ledger,
             [],
             () => false);
@@ -112,7 +113,7 @@ public class DevToolsChangeLedgerTests
         var explorer = new PropertiesExplorerViewModel(
             border,
             "Border",
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             ledger,
             [],
             () => false);
@@ -141,7 +142,7 @@ public class DevToolsChangeLedgerTests
         var explorer = new PropertiesExplorerViewModel(
             model,
             "SampleClrModel",
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             ledger,
             [],
             () => false);
@@ -172,7 +173,7 @@ public class DevToolsChangeLedgerTests
         var explorer = new PropertiesExplorerViewModel(
             border,
             "Border#Host",
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             ledger,
             [],
             () => false);
@@ -213,7 +214,7 @@ public class DevToolsChangeLedgerTests
         using var stylesVm = new ElementStylesViewModel(
             button,
             new FakeSourceLocator(_ => null),
-            clipboard: null,
+            clipboardProvider: null,
             navigateToProperty: _ => { },
             mutationRecorder: ledger);
 

@@ -61,7 +61,7 @@ public class FontFamilyPickerTests
             using var explorer = new PropertiesExplorerViewModel(
                 textBlock,
                 "TextBlock",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => false);
@@ -191,7 +191,7 @@ public class FontFamilyPickerTests
             using var explorer = new PropertiesExplorerViewModel(
                 textBlock,
                 "TextBlock",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => false);

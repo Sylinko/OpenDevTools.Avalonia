@@ -15,6 +15,7 @@ using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Inspection.Properties.ValueSource;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views.Elements.Properties;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Inspection;
 
@@ -114,7 +115,7 @@ public class PropertyValueSourcePopoverTests
         return new PropertiesExplorerViewModel(
             target,
             target.GetType().Name,
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             recorder ?? new InMemoryPropertyMutationRecorder(),
             [],
             static () => false,

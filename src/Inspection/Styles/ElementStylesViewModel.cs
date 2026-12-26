@@ -24,7 +24,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
     private readonly ISourceLocator _sourceLocator;
     private readonly ISourceNavigationService? _sourceNavigator;
     private readonly Action<object, object>? _revealResource;
-    private readonly IClipboard? _clipboard;
+    private readonly Func<IClipboard?>? _clipboardProvider;
     private readonly LiveRefreshScheduler _frameRefreshScheduler;
     private readonly LiveRefreshScheduler _classesRefreshScheduler;
     private readonly CompositeDisposable _subscriptions = new();
@@ -35,7 +35,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
     public ElementStylesViewModel(
         AvaloniaObject target,
         ISourceLocator sourceLocator,
-        IClipboard? clipboard,
+        Func<IClipboard?>? clipboardProvider,
         Action<AvaloniaProperty> navigateToProperty,
         IPropertyMutationRecorder? mutationRecorder = null,
         ISourceNavigationService? sourceNavigator = null,
@@ -46,7 +46,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         _target = target ?? throw new ArgumentNullException(nameof(target));
         _styledElement = target as StyledElement;
         _sourceLocator = sourceLocator;
-        _clipboard = clipboard;
+        _clipboardProvider = clipboardProvider;
         _mutationRecorder = mutationRecorder ?? NullPropertyMutationRecorder.Instance;
         _sourceNavigator = sourceNavigator;
         _revealResource = revealResource;
@@ -100,7 +100,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
             _subscriptions.Add(AvaloniaInternals.SubscribeClassesChanged(_styledElement.Classes, OnClassesChanged));
             RefreshClasses();
             DiscoverPseudoClasses();
-            BuildValueFrames(clipboard, navigateToProperty);
+            BuildValueFrames(clipboardProvider, navigateToProperty);
             RefreshFramesState();
         }
 
@@ -322,7 +322,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
 
     private void CopySourcePath()
     {
-        if (SourceLocation is not { } location || _clipboard is null)
+        if (SourceLocation is not { } location || _clipboardProvider?.Invoke() is not { } clipboard)
         {
             return;
         }
@@ -330,7 +330,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         var text = !string.IsNullOrEmpty(location.FilePath)
             ? (location.LineNumber > 0 ? $"{location.FilePath}:{location.LineNumber}" : location.FilePath)
             : location.DisplayText;
-        _clipboard.SetTextAsync(text).Detach("Failed to copy source path to clipboard.");
+        clipboard.SetTextAsync(text).Detach("Failed to copy source path to clipboard.");
     }
 
     public void AddPseudoClass()
@@ -468,7 +468,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
         return item;
     }
 
-    private void BuildValueFrames(IClipboard? clipboard, Action<AvaloniaProperty> navigateToProperty)
+    private void BuildValueFrames(Func<IClipboard?>? clipboardProvider, Action<AvaloniaProperty> navigateToProperty)
     {
         if (_styledElement is null)
         {
@@ -486,7 +486,7 @@ internal sealed class ElementStylesViewModel : ObservableObject, IDisposable
             AppliedFrames.Add(new ValueFrameItem(
                 _styledElement,
                 frame,
-                clipboard,
+                clipboardProvider,
                 navigateToProperty,
                 _sourceLocator,
                 _sourceNavigator,

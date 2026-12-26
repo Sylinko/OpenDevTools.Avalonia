@@ -9,6 +9,8 @@ internal sealed class PolymorphicTypeSwitcherEditorProvider : IPropertyEditorPro
 {
     public int Priority => -1000;
 
+    public bool SupportsEmbeddedInlineEdit => false;
+
     public bool CanEdit(PropertyEntry entry)
     {
         if (entry.IsReadOnly || entry.Kind == PropertyEntryKind.InterfaceInfo)

@@ -76,6 +76,8 @@ internal sealed class DefaultObjectSummaryEditorProvider : IPropertyEditorProvid
 {
     public int Priority => int.MinValue;
 
+    public bool SupportsEmbeddedInlineEdit => false;
+
     public bool CanEdit(PropertyEntry entry) => true;
 
     public Control CreateInlineEditor(PropertyEditorContext context)

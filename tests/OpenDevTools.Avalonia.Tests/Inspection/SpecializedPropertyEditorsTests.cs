@@ -38,7 +38,7 @@ public class SpecializedPropertyEditorsTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            var registry = PropertyEditorRegistry.CreateDefault();
+            var registry = DefaultPropertyEditorRegistry.Create();
             var target = new RichTarget();
             using var explorer = new PropertiesExplorerViewModel(
                 target,
@@ -109,7 +109,7 @@ public class SpecializedPropertyEditorsTests
     {
         AvaloniaTestFixture.RunOnUIThread(() =>
         {
-            var registry = PropertyEditorRegistry.CreateDefault();
+            var registry = DefaultPropertyEditorRegistry.Create();
             var border = new Border
             {
                 Background = new SolidColorBrush(Colors.Blue),

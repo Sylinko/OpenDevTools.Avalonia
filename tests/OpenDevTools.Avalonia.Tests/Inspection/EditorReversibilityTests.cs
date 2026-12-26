@@ -128,7 +128,7 @@ public class EditorReversibilityTests
         var explorer = new PropertiesExplorerViewModel(
             target,
             target.GetType().Name,
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             NullPropertyMutationRecorder.Instance,
             [],
             () => false);
@@ -150,7 +150,7 @@ public class EditorReversibilityTests
             using var explorer = new PropertiesExplorerViewModel(
                 border,
                 "Border",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => false);
@@ -298,7 +298,7 @@ public class EditorReversibilityTests
             };
 
             using var brushExplorer = new PropertiesExplorerViewModel(
-                target, "Target", PropertyEditorRegistry.CreateDefault(), NullPropertyMutationRecorder.Instance, [], () => false);
+                target, "Target", DefaultPropertyEditorRegistry.Create(), NullPropertyMutationRecorder.Instance, [], () => false);
             var entries = brushExplorer.NavigationFrames[0].VisibleEntries;
 
             PropertyEditorContext Ctx(string name)
@@ -418,7 +418,7 @@ public class EditorReversibilityTests
         {
             var border = new Border { RenderTransform = new RotateTransform(0) };
             using var explorer = new PropertiesExplorerViewModel(
-                border, "Border", PropertyEditorRegistry.CreateDefault(), NullPropertyMutationRecorder.Instance, [], () => false);
+                border, "Border", DefaultPropertyEditorRegistry.Create(), NullPropertyMutationRecorder.Instance, [], () => false);
             var entries = explorer.NavigationFrames[0].VisibleEntries;
 
             PropertyEditorContext Ctx(string name)
@@ -474,7 +474,7 @@ public class EditorReversibilityTests
         {
             var border = new Border();
             using var explorer = new PropertiesExplorerViewModel(
-                border, "Border", PropertyEditorRegistry.CreateDefault(), NullPropertyMutationRecorder.Instance, [], () => false);
+                border, "Border", DefaultPropertyEditorRegistry.Create(), NullPropertyMutationRecorder.Instance, [], () => false);
             var pane = explorer.NavigationFrames[0];
 
             // Column width clamps cleanly between 90 and 360.
@@ -642,7 +642,7 @@ public class EditorReversibilityTests
             var originalSpline = target.Spline;
             var originalX1 = originalSpline.X1;
 
-            var registry = PropertyEditorRegistry.CreateDefault();
+            var registry = DefaultPropertyEditorRegistry.Create();
             using var explorer = new PropertiesExplorerViewModel(
                 target,
                 "EditorTarget",
@@ -694,7 +694,7 @@ public class EditorReversibilityTests
         {
             var target = new FlyoutMountTarget();
             var recorder = new InMemoryPropertyMutationRecorder();
-            var registry = PropertyEditorRegistry.CreateDefault();
+            var registry = DefaultPropertyEditorRegistry.Create();
             using var explorer = new PropertiesExplorerViewModel(
                 target,
                 "FlyoutMountTarget",
@@ -886,7 +886,7 @@ public class EditorReversibilityTests
         var explorer = new PropertiesExplorerViewModel(
             target,
             target.GetType().Name,
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             NullPropertyMutationRecorder.Instance,
             [],
             () => false);
@@ -1292,7 +1292,7 @@ public class EditorReversibilityTests
             using var explorer = new PropertiesExplorerViewModel(
                 items,
                 "Items",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => false);
@@ -1313,7 +1313,7 @@ public class EditorReversibilityTests
             using var borderExplorer = new PropertiesExplorerViewModel(
                 border,
                 "Border",
-                PropertyEditorRegistry.CreateDefault(),
+                DefaultPropertyEditorRegistry.Create(),
                 NullPropertyMutationRecorder.Instance,
                 [],
                 () => false);

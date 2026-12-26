@@ -121,8 +121,14 @@ internal sealed class EffectEditorProvider : IPropertyEditorProvider
 
 internal sealed class GeometryPreviewControl : Control
 {
+    private static readonly IBrush PreviewFillBrush = new SolidColorBrush(Color.FromArgb(60, 91, 164, 252));
+    private static readonly IBrush PreviewStrokeBrush = new SolidColorBrush(Color.FromRgb(91, 164, 252));
+
     public static readonly StyledProperty<Geometry?> GeometryProperty =
         AvaloniaProperty.Register<GeometryPreviewControl, Geometry?>(nameof(Geometry));
+
+    private Pen? _cachedPen;
+    private double _cachedPenThickness;
 
     static GeometryPreviewControl()
     {
@@ -155,11 +161,16 @@ internal sealed class GeometryPreviewControl : Control
         var offsetX = (Bounds.Width - bounds.Width * scale) * 0.5 - bounds.X * scale;
         var offsetY = (Bounds.Height - bounds.Height * scale) * 0.5 - bounds.Y * scale;
 
-        var fill = new SolidColorBrush(Color.FromArgb(60, 91, 164, 252));
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(91, 164, 252)), 1.5 / Math.Max(0.1, scale));
+        var thickness = 1.5 / Math.Max(0.1, scale);
+        if (_cachedPen is null || Math.Abs(_cachedPenThickness - thickness) > 0.0005)
+        {
+            _cachedPen = new Pen(PreviewStrokeBrush, thickness);
+            _cachedPenThickness = thickness;
+        }
+
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offsetX, offsetY)))
         {
-            context.DrawGeometry(fill, pen, geometry);
+            context.DrawGeometry(PreviewFillBrush, _cachedPen, geometry);
         }
     }
 }

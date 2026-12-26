@@ -14,6 +14,7 @@ using OpenDevTools.Avalonia.Services;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views.Elements;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Services;
 
@@ -92,7 +93,7 @@ public class ExpressionChangeLedgerTests
         var explorer = new PropertiesExplorerViewModel(
             target,
             target.GetType().Name,
-            PropertyEditorRegistry.CreateDefault(),
+            DefaultPropertyEditorRegistry.Create(),
             ledger,
             [],
             static () => false);

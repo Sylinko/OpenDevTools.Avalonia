@@ -9,6 +9,7 @@ using OpenDevTools.Avalonia.Services.Console;
 using OpenDevTools.Avalonia.Services.Events;
 using OpenDevTools.Avalonia.Services.SourceMapping;
 using OpenDevTools.Avalonia.Views;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Services;
 
@@ -131,7 +132,7 @@ internal sealed class DevToolsSession : IDisposable
 
     public IPropertyMutationRecorder MutationRecorder => ChangeLedger;
 
-    public PropertyEditorRegistry EditorRegistry { get; } = PropertyEditorRegistry.CreateDefault();
+    public PropertyEditorRegistry EditorRegistry { get; } = DefaultPropertyEditorRegistry.Create();
 
     public HashSet<PropertyEntryKey> PinnedPropertyKeys { get; } = [];
 

@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using OpenDevTools.Avalonia.Inspection.Properties;
 using OpenDevTools.Avalonia.Services.Changes;
 using OpenDevTools.Avalonia.Services.SourceMapping;
+using OpenDevTools.Avalonia.Views.Elements.Properties.Editors;
 
 namespace OpenDevTools.Avalonia.Tests.Services;
 
@@ -117,7 +118,7 @@ public class ChangeExportServiceTests
                 var explorer = new PropertiesExplorerViewModel(
                     border,
                     "Border",
-                    PropertyEditorRegistry.CreateDefault(),
+                    DefaultPropertyEditorRegistry.Create(),
                     ledger,
                     [],
                     () => false);
