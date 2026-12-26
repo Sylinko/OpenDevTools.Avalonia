@@ -301,8 +301,18 @@ internal sealed class ValueFrameItem : ObservableObject
         {
             if (TryGetResourceInfo(value, out var key, out var isDynamic))
             {
-                var resolved = element.FindResource(key);
-                setters.Add(new ResourceSetterItem(property, key, resolved, isDynamic, clipboardProvider, navigateToProperty, revealResource));
+                object? resolved;
+                try
+                {
+                    resolved = element.FindResource(key);
+                }
+                catch
+                {
+                    resolved = AvaloniaProperty.UnsetValue;
+                }
+
+                var displayValue = ReferenceEquals(resolved, AvaloniaProperty.UnsetValue) ? "(unresolved)" : resolved;
+                setters.Add(new ResourceSetterItem(property, key, displayValue, isDynamic, clipboardProvider, navigateToProperty, revealResource));
             }
             else if (value is BindingBase)
             {

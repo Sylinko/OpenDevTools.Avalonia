@@ -16,6 +16,12 @@ internal sealed class PropertyEditSession : ObservableObject
 
     public bool WasLocalValue { get; }
 
+    public bool WasLocalBinding { get; }
+
+    public bool HadActiveExpression { get; }
+
+    public bool WasTemporarilyOverriddenByLocal { get; }
+
     public bool HasEdited
     {
         get;
@@ -39,6 +45,9 @@ internal sealed class PropertyEditSession : ObservableObject
         OriginalValue = context.Entry.Value;
         OriginalPriority = context.Entry.Priority;
         WasLocalValue = context.Entry.Priority == BindingPriority.LocalValue;
+        WasLocalBinding = context.Entry.IsLocalBinding;
+        HadActiveExpression = context.Entry.HasActiveExpression;
+        WasTemporarilyOverriddenByLocal = context.Entry.IsTemporarilyOverriddenByLocal;
         RevertCommand = new RelayCommand(Revert, () => HasEdited);
     }
 
@@ -55,7 +64,18 @@ internal sealed class PropertyEditSession : ObservableObject
 
     public void Revert()
     {
-        if (!WasLocalValue && Entry.CanClearValue)
+        if (WasLocalBinding && !WasTemporarilyOverriddenByLocal)
+        {
+            if (!Entry.TryRestoreBindingTarget())
+            {
+                Entry.ClearLocalValuePreservingExpressions();
+            }
+        }
+        else if (OriginalPriority == BindingPriority.Template || (!WasLocalValue && HadActiveExpression))
+        {
+            Entry.ClearLocalValuePreservingExpressions();
+        }
+        else if (!WasLocalValue && Entry.CanClearValue)
         {
             Entry.ClearValue();
         }

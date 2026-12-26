@@ -19,6 +19,8 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
     private string? _editValidationError;
     private string? _actionErrorMessage;
     private bool _isPinnedWindow;
+    private bool _isExecutingAction;
+    private bool _isRefreshingProvenance;
     private bool _isDisposed;
 
     public PropertyValueSourcePopoverViewModel(PropertyPaneViewModel pane, PropertyEntry entry)
@@ -44,7 +46,7 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
         MultiBindingEditor = new MultiBindingEditorViewModel(_property, ClearValidationError);
         _editors = [DynamicResourceEditor, BindingEditor, TemplateBindingEditor, MultiBindingEditor];
 
-        RefreshCommand = new RelayCommand(() => RefreshProvenance(refreshEntry: true, syncEditors: true));
+        RefreshCommand = new RelayCommand(() => RefreshProvenance(refreshEntry: true, syncEditors: true, invalidateCatalogs: true));
         CloseCommand = new RelayCommand(() => CloseRequested?.Invoke(this, EventArgs.Empty));
         SwitchToSourceTabCommand = new RelayCommand(() => ActiveTab = ValueSourcePopoverTab.Source);
         SwitchToEditTabCommand = new RelayCommand(() => ActiveTab = ValueSourcePopoverTab.Edit, () => CanEdit);
@@ -69,6 +71,9 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
         {
             editor.SyncFromProvenance(_provenance, _lastRecipe, resetInputs: true);
         }
+
+        Entry.PropertyChanged += OnEntryPropertyChanged;
+        _explorer.MutationRecorder.EntriesChanged += OnMutationEntriesChanged;
     }
 
     public event EventHandler? CloseRequested;
@@ -360,6 +365,8 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
         }
 
         _isDisposed = true;
+        Entry.PropertyChanged -= OnEntryPropertyChanged;
+        _explorer.MutationRecorder.EntriesChanged -= OnMutationEntriesChanged;
         CopyXamlFeedback.Dispose();
         CopyProvenanceFeedback.Dispose();
         _provenance = null;
@@ -373,36 +380,82 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
 
     private void ClearValidationError() => EditValidationError = null;
 
-    private void RefreshProvenance(bool refreshEntry, bool syncEditors)
+    private void OnEntryPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (refreshEntry)
+        if (_isDisposed || _isExecutingAction || _isRefreshingProvenance)
         {
-            Entry.RefreshValue();
+            return;
+        }
+
+        if (string.IsNullOrEmpty(e.PropertyName) ||
+            e.PropertyName is nameof(PropertyEntry.Value)
+                or nameof(PropertyEntry.Priority)
+                or nameof(PropertyEntry.ValueSourceSummary)
+                or nameof(PropertyEntry.IsSessionModified)
+                or nameof(PropertyEntry.CanRevertSessionChange)
+                or nameof(PropertyEntry.ErrorMessage))
+        {
+            RefreshProvenance(refreshEntry: false, syncEditors: false);
+        }
+    }
+
+    private void OnMutationEntriesChanged(object? sender, EventArgs e)
+    {
+        if (_isDisposed || _isExecutingAction || _isRefreshingProvenance)
+        {
+            return;
+        }
+
+        RefreshProvenance(refreshEntry: true, syncEditors: false, invalidateCatalogs: false);
+    }
+
+    private void RefreshProvenance(bool refreshEntry, bool syncEditors, bool invalidateCatalogs = false)
+    {
+        if (_isDisposed || _isRefreshingProvenance)
+        {
+            return;
+        }
+
+        _isRefreshingProvenance = true;
+        try
+        {
+            if (refreshEntry)
+            {
+                Entry.RefreshValue();
+            }
+
+            if (invalidateCatalogs)
+            {
+                foreach (var editor in _editors)
+                {
+                    editor.InvalidateCatalog();
+                }
+            }
+
+            ActionErrorMessage = null;
+            _provenance = _target is not null && _property is not null
+                ? AvaloniaInternals.GetPropertyValueProvenance(_target, _property, _explorer.SourceLocator, _explorer.SnippetReader)
+                : null;
+            _lastRecipe = _target is not null && _property is not null
+                ? AvaloniaInternals.CaptureLocalExpressionRecipe(_target, _property)
+                : null;
+
+            RebuildSourceCollections();
+            RaiseProvenanceChanged();
+
             foreach (var editor in _editors)
             {
-                editor.InvalidateCatalog();
+                editor.SyncFromProvenance(_provenance, _lastRecipe, resetInputs: syncEditors);
+            }
+
+            if (invalidateCatalogs && _activeTab == ValueSourcePopoverTab.Edit)
+            {
+                ActiveEditor.EnsureCatalogLoaded();
             }
         }
-
-        ActionErrorMessage = null;
-        _provenance = _target is not null && _property is not null
-            ? AvaloniaInternals.GetPropertyValueProvenance(_target, _property, _explorer.SourceLocator, _explorer.SnippetReader)
-            : null;
-        _lastRecipe = _target is not null && _property is not null
-            ? AvaloniaInternals.CaptureLocalExpressionRecipe(_target, _property)
-            : null;
-
-        RebuildSourceCollections();
-        RaiseProvenanceChanged();
-
-        foreach (var editor in _editors)
+        finally
         {
-            editor.SyncFromProvenance(_provenance, _lastRecipe, resetInputs: syncEditors);
-        }
-
-        if (refreshEntry && _activeTab == ValueSourcePopoverTab.Edit)
-        {
-            ActiveEditor.EnsureCatalogLoaded();
+            _isRefreshingProvenance = false;
         }
     }
 
@@ -679,27 +732,43 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
 
     private void ApplyRecipe(PropertyExpressionRecipe recipe)
     {
-        if (!Entry.TryApplyExpression(recipe, out var applyError))
+        _isExecutingAction = true;
+        try
         {
-            EditValidationError = applyError ?? "Failed to apply expression.";
-            return;
-        }
+            if (!Entry.TryApplyExpression(recipe, out var applyError))
+            {
+                EditValidationError = applyError ?? "Failed to apply expression.";
+                return;
+            }
 
-        EditValidationError = null;
-        _pane.NotifyEntryValueSourceMutated();
-        RefreshProvenance(refreshEntry: false, syncEditors: true);
+            EditValidationError = null;
+            _pane.NotifyEntryValueSourceMutated();
+            RefreshProvenance(refreshEntry: false, syncEditors: true);
+        }
+        finally
+        {
+            _isExecutingAction = false;
+        }
     }
 
     private void ClearLocalOverride()
     {
-        if (!Entry.TryRestoreBindingTarget())
+        _isExecutingAction = true;
+        try
         {
-            ActionErrorMessage = Entry.ErrorMessage;
-            return;
-        }
+            if (!Entry.TryRestoreBindingTarget())
+            {
+                ActionErrorMessage = Entry.ErrorMessage;
+                return;
+            }
 
-        _pane.NotifyEntryValueSourceMutated();
-        RefreshProvenance(refreshEntry: false, syncEditors: false);
+            _pane.NotifyEntryValueSourceMutated();
+            RefreshProvenance(refreshEntry: false, syncEditors: false);
+        }
+        finally
+        {
+            _isExecutingAction = false;
+        }
     }
 
     private void UpdateBindingTarget()
@@ -719,8 +788,16 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
             return;
         }
 
-        Entry.DetachBinding(keepCurrentValue: true);
-        CompleteEntryAction(syncEditors: true);
+        _isExecutingAction = true;
+        try
+        {
+            Entry.DetachBinding(keepCurrentValue: true);
+            CompleteEntryAction(syncEditors: true);
+        }
+        finally
+        {
+            _isExecutingAction = false;
+        }
     }
 
     private void ClearPropertyValue()
@@ -730,8 +807,16 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
             return;
         }
 
-        Entry.ClearValue();
-        CompleteEntryAction(syncEditors: true);
+        _isExecutingAction = true;
+        try
+        {
+            Entry.ClearValue();
+            CompleteEntryAction(syncEditors: true);
+        }
+        finally
+        {
+            _isExecutingAction = false;
+        }
     }
 
     private void ExecuteEntryAction(RelayCommand command, bool syncEditors)
@@ -741,8 +826,16 @@ internal sealed class PropertyValueSourcePopoverViewModel : ObservableObject, ID
             return;
         }
 
-        command.Execute(null);
-        CompleteEntryAction(syncEditors);
+        _isExecutingAction = true;
+        try
+        {
+            command.Execute(null);
+            CompleteEntryAction(syncEditors);
+        }
+        finally
+        {
+            _isExecutingAction = false;
+        }
     }
 
     private void CompleteEntryAction(bool syncEditors)

@@ -212,7 +212,7 @@ internal sealed class PropertyEntry : ObservableObject
 
     public bool CanDetachBinding =>
         _owner is AvaloniaObject &&
-        AvaloniaProperty is not null &&
+        AvaloniaProperty is { IsReadOnly: false } &&
         IsLocalBinding &&
         HasActiveExpression;
 
@@ -780,6 +780,7 @@ internal sealed class PropertyEntry : ObservableObject
                 oldExpression: oldExpression,
                 newExpression: null);
             SyncSessionModifiedState();
+            _callbacks.OnValueSourceMutated?.Invoke();
             return true;
         }
         catch (Exception ex)
@@ -946,6 +947,7 @@ internal sealed class PropertyEntry : ObservableObject
                 oldExpression: oldExpression,
                 newExpression: newExpression);
             SyncSessionModifiedState();
+            _callbacks.OnValueSourceMutated?.Invoke();
             return true;
         }
         catch (Exception ex)
@@ -989,6 +991,41 @@ internal sealed class PropertyEntry : ObservableObject
                 SyncSessionModifiedState();
             }
 
+            _callbacks.OnValueSourceMutated?.Invoke();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = (ex.InnerException ?? ex).Message;
+            return false;
+        }
+    }
+
+    internal bool ClearLocalValuePreservingExpressions()
+    {
+        if (AvaloniaProperty is not { IsReadOnly: false, IsDirect: false } ap || _owner is not AvaloniaObject ao)
+        {
+            return false;
+        }
+
+        var oldValue = _value;
+        var oldPriority = _priority;
+        var hadLocalValue = _priority == BindingPriority.LocalValue;
+        try
+        {
+            ao.ClearValue(ap);
+            ErrorMessage = null;
+            RefreshValue();
+            var restoredExpression = AvaloniaInternals.CaptureLocalExpressionSnapshot(ao, ap, includeOverridden: false);
+            RecordMutation(
+                oldValue,
+                oldPriority,
+                hadLocalValue,
+                restoredExpression is not null ? PropertyMutationKind.SetExpression : PropertyMutationKind.ClearValue,
+                ap,
+                newExpression: restoredExpression);
+            SyncSessionModifiedState();
+            _callbacks.OnValueSourceMutated?.Invoke();
             return true;
         }
         catch (Exception ex)

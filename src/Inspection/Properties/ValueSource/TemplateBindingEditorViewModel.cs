@@ -165,11 +165,19 @@ internal sealed class TemplateBindingEditorViewModel : ObservableObject, IExpres
             var hasCurrentValue = false;
             if (parent is not null)
             {
-                var diag = parent.GetDiagnostic(candidate);
-                if (diag.Priority != BindingPriority.Unset && !ReferenceEquals(diag.Value, AvaloniaProperty.UnsetValue))
+                try
                 {
-                    currentValueSummary = PropertyEntry.FormatValueSummary(diag.Value);
-                    hasCurrentValue = true;
+                    var diag = parent.GetDiagnostic(candidate);
+                    if (diag.Priority != BindingPriority.Unset && !ReferenceEquals(diag.Value, AvaloniaProperty.UnsetValue))
+                    {
+                        currentValueSummary = PropertyEntry.FormatValueSummary(diag.Value);
+                        hasCurrentValue = true;
+                    }
+                }
+                catch
+                {
+                    currentValueSummary = string.Empty;
+                    hasCurrentValue = false;
                 }
             }
 

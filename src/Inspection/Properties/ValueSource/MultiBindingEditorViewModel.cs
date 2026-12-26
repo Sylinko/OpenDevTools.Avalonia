@@ -74,6 +74,8 @@ internal sealed class MultiBindingEditorViewModel : ObservableObject, IExpressio
     private string _stringFormatInput = string.Empty;
     private string _fallbackInput = string.Empty;
     private string _targetNullInput = string.Empty;
+    private BindingMode _preservedMode = BindingMode.Default;
+    private RelativeSource? _preservedRelativeSource;
 
     public MultiBindingEditorViewModel(AvaloniaProperty? property, Action clearValidationError)
     {
@@ -135,6 +137,8 @@ internal sealed class MultiBindingEditorViewModel : ObservableObject, IExpressio
         if (lastRecipe is MultiBindingRecipe multiRecipe)
         {
             PreservedConverter.Sync(multiRecipe.Converter, multiRecipe.ConverterParameter, multiRecipe.ConverterCulture);
+            _preservedMode = multiRecipe.Mode;
+            _preservedRelativeSource = multiRecipe.RelativeSource;
             if (!resetInputs)
             {
                 return;
@@ -152,6 +156,8 @@ internal sealed class MultiBindingEditorViewModel : ObservableObject, IExpressio
         else if (provenance?.MultiBinding is { } multiDetails)
         {
             PreservedConverter.Sync(multiDetails.Converter, multiDetails.ConverterParameter, multiDetails.ConverterCulture);
+            _preservedMode = BindingMode.Default;
+            _preservedRelativeSource = null;
             if (!resetInputs)
             {
                 return;
@@ -178,6 +184,8 @@ internal sealed class MultiBindingEditorViewModel : ObservableObject, IExpressio
         else
         {
             PreservedConverter.Clear();
+            _preservedMode = BindingMode.Default;
+            _preservedRelativeSource = null;
             if (!resetInputs)
             {
                 return;
@@ -249,12 +257,16 @@ internal sealed class MultiBindingEditorViewModel : ObservableObject, IExpressio
             PreservedConverter.KeepPreserved ? PreservedConverter.Parameter : null,
             PreservedConverter.KeepPreserved ? PreservedConverter.Culture : null,
             fallbackValue,
-            targetNullValue);
+            targetNullValue,
+            _preservedMode,
+            _preservedRelativeSource);
     }
 
     public void ClearReferences()
     {
         PreservedConverter.Clear();
+        _preservedMode = BindingMode.Default;
+        _preservedRelativeSource = null;
         Children.Clear();
     }
 

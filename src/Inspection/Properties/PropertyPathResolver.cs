@@ -500,10 +500,19 @@ internal static class PropertyPathResolver
         PropertyInfo? property = null;
         for (var walk = type; walk is not null; walk = walk.BaseType)
         {
-            var candidate = walk.GetProperty(memberName, DeclaredFlags);
-            if (candidate is not null && candidate.GetIndexParameters().Length == 0)
+            foreach (var candidate in walk.GetProperties(DeclaredFlags))
             {
-                property = candidate;
+                if (string.Equals(candidate.Name, memberName, StringComparison.Ordinal) &&
+                    candidate.GetIndexParameters().Length == 0 &&
+                    candidate.GetMethod is not null)
+                {
+                    property = candidate;
+                    break;
+                }
+            }
+
+            if (property is not null)
+            {
                 break;
             }
         }
@@ -580,8 +589,16 @@ internal static class PropertyPathResolver
                  string.Equals(prop.OwnerType.FullName, ownerName, StringComparison.Ordinal)))
             {
                 attachedProperty = prop;
-                nextValue = avaloniaObject.GetValue(prop);
-                return true;
+                try
+                {
+                    nextValue = avaloniaObject.GetValue(prop);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    error = $"Failed to read attached property '[{qualifiedName}]': {(ex.InnerException ?? ex).Message}";
+                    return false;
+                }
             }
         }
 
@@ -663,15 +680,23 @@ internal static class PropertyPathResolver
         if (current is IEnumerable enumerable and not string)
         {
             var i = 0;
-            foreach (var item in enumerable)
+            try
             {
-                if (i == index)
+                foreach (var item in enumerable)
                 {
-                    nextValue = item;
-                    return true;
-                }
+                    if (i == index)
+                    {
+                        nextValue = item;
+                        return true;
+                    }
 
-                i++;
+                    i++;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = $"Failed to enumerate {current.GetType().Name}: {(ex.InnerException ?? ex).Message}";
+                return false;
             }
 
             error = $"Index [{index}] is out of range (count: {i}).";

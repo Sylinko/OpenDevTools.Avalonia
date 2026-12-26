@@ -57,6 +57,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     private bool _hasPendingCollectionRebuild;
     private bool _hasDeferredStructuralRebuild;
+    private bool _isApplyingContainerMutation;
     private bool _isDisposed;
     private PropertyEntry? _selectedEntry;
     private bool _showUnsetProperties = true;
@@ -123,7 +124,17 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
                 : PropertyPaneKind.Collection;
             ElementType = CollectionAdapter.ValueType;
             KeyType = CollectionAdapter.KeyType;
-            var caps = CollectionAdapter.Capabilities;
+            CollectionCapabilities caps;
+            try
+            {
+                caps = CollectionAdapter.Capabilities;
+            }
+            catch (Exception ex)
+            {
+                caps = CollectionCapabilities.None;
+                _mutationError = (ex.InnerException ?? ex).Message;
+            }
+
             IsReadOnlyCollection = !caps.HasFlag(CollectionCapabilities.CanAdd) &&
                 !caps.HasFlag(CollectionCapabilities.CanReplace) &&
                 !caps.HasFlag(CollectionCapabilities.CanRemove);
@@ -136,7 +147,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             IsReadOnlyCollection = true;
         }
 
-        AddableTypes = CollectionAdapter is not null && CollectionAdapter.Capabilities.HasFlag(CollectionCapabilities.CanAdd)
+        AddableTypes = CollectionAdapter is not null && !IsReadOnlyCollection && SafeHasCapability(CollectionAdapter, CollectionCapabilities.CanAdd)
             ? TypeInstantiationCatalog.GetOptionsFor(ElementType)
             : [];
         _selectedAddType = AddableTypes.Count > 0 ? AddableTypes[0] : null;
@@ -202,11 +213,11 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     public bool IsSingleColumnElements => IsShowingContainerElements && CollectionAdapter?.Kind == CollectionKind.Set;
 
-    public bool CanAddItem => CollectionAdapter?.Capabilities.HasFlag(CollectionCapabilities.CanAdd) == true;
+    public bool CanAddItem => SafeHasCapability(CollectionAdapter, CollectionCapabilities.CanAdd);
 
     public bool ShowAddItemButton => IsShowingContainerElements && CanAddItem;
 
-    public bool CanReorderCollection => IsShowingContainerElements && CollectionAdapter?.Capabilities.HasFlag(CollectionCapabilities.CanReorder) == true;
+    public bool CanReorderCollection => IsShowingContainerElements && SafeHasCapability(CollectionAdapter, CollectionCapabilities.CanReorder);
 
     public bool CanAddCollectionItem => PaneKind == PropertyPaneKind.Collection && CanAddItem;
 
@@ -218,8 +229,8 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
     public bool ShowFixedSizeBadge =>
         CollectionAdapter is { Kind: CollectionKind.Indexed } adapter &&
-        adapter.Capabilities.HasFlag(CollectionCapabilities.CanReplace) &&
-        !adapter.Capabilities.HasFlag(CollectionCapabilities.CanAdd);
+        SafeHasCapability(adapter, CollectionCapabilities.CanReplace) &&
+        !SafeHasCapability(adapter, CollectionCapabilities.CanAdd);
 
     public bool ShowDeferredBadge => CollectionAdapter?.Kind == CollectionKind.Deferred;
 
@@ -343,6 +354,11 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
     {
         get
         {
+            if (HasMutationError)
+            {
+                return $"Failed to enumerate items: {_mutationError}";
+            }
+
             if (Filter.HasActiveFilter)
             {
                 return "No matching items.";
@@ -818,7 +834,16 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
-        adapter.Evaluate(_itemLoadLimit);
+        MutationError = null;
+        try
+        {
+            adapter.Evaluate(_itemLoadLimit);
+        }
+        catch (Exception ex)
+        {
+            MutationError = (ex.InnerException ?? ex).Message;
+        }
+
         RebuildAllEntries();
     }
 
@@ -831,9 +856,17 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
         var step = CollectionAdapter.Kind == CollectionKind.Deferred ? DeferredPageSize : DefaultPageSize;
         _itemLoadLimit += step;
+        MutationError = null;
         if (CollectionAdapter.Kind == CollectionKind.Deferred && CollectionAdapter.IsEvaluated)
         {
-            CollectionAdapter.Evaluate(_itemLoadLimit);
+            try
+            {
+                CollectionAdapter.Evaluate(_itemLoadLimit);
+            }
+            catch (Exception ex)
+            {
+                MutationError = (ex.InnerException ?? ex).Message;
+            }
         }
 
         RebuildAllEntries();
@@ -858,8 +891,17 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
 
         _itemLoadLimit = DeferredPageSize;
+        MutationError = null;
         adapter.ResetEvaluation();
-        adapter.Evaluate(_itemLoadLimit);
+        try
+        {
+            adapter.Evaluate(_itemLoadLimit);
+        }
+        catch (Exception ex)
+        {
+            MutationError = (ex.InnerException ?? ex).Message;
+        }
+
         RebuildAllEntries();
     }
 
@@ -931,7 +973,14 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
         if (!_showUnsetProperties || _showOnlyExpressions || _showOnlyBindingErrors)
         {
-            RebuildVisibleEntries();
+            if (_editingEntries.Count > 0)
+            {
+                _hasDeferredStructuralRebuild = true;
+            }
+            else
+            {
+                RebuildVisibleEntries();
+            }
         }
     }
 
@@ -1621,12 +1670,26 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var page = adapter.ReadPage(_itemLoadLimit);
+        CollectionPageResult page;
+        CollectionCapabilities caps;
+        try
+        {
+            page = adapter.ReadPage(_itemLoadLimit);
+            caps = adapter.Capabilities;
+        }
+        catch (Exception ex)
+        {
+            _loadedElementCount = 0;
+            _totalCollectionCount = null;
+            HasMoreItems = false;
+            MutationError = (ex.InnerException ?? ex).Message;
+            return;
+        }
+
         _loadedElementCount = page.Items.Count;
         _totalCollectionCount = page.TotalCount;
         HasMoreItems = page.HasMore;
 
-        var caps = adapter.Capabilities;
         var isReadOnlyItem = !caps.HasFlag(CollectionCapabilities.CanReplace);
         var canRemove = caps.HasFlag(CollectionCapabilities.CanRemove);
         var canReorder = caps.HasFlag(CollectionCapabilities.CanReorder);
@@ -1916,31 +1979,52 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
 
         var sign = _sortDirection == ContainerSortDirection.Descending ? -1 : 1;
         var kind = CollectionAdapter?.Kind ?? CollectionKind.Indexed;
-        elements.Sort((a, b) =>
+        try
         {
-            int cmp;
-            if (_sortColumn == ContainerSortColumn.Key)
+            elements.Sort((a, b) =>
             {
-                if (kind is CollectionKind.Indexed or CollectionKind.Deferred)
+                int cmp;
+                if (_sortColumn == ContainerSortColumn.Key)
                 {
-                    cmp = (a.CollectionIndex ?? 0).CompareTo(b.CollectionIndex ?? 0);
-                }
-                else if (kind == CollectionKind.Set)
-                {
-                    cmp = CompareDynamicValues(a.Value, a.SummaryText, b.Value, b.SummaryText);
+                    if (kind is CollectionKind.Indexed or CollectionKind.Deferred)
+                    {
+                        cmp = (a.CollectionIndex ?? 0).CompareTo(b.CollectionIndex ?? 0);
+                    }
+                    else if (kind == CollectionKind.Set)
+                    {
+                        cmp = CompareDynamicValues(a.Value, a.SummaryText, b.Value, b.SummaryText);
+                    }
+                    else
+                    {
+                        cmp = CompareDynamicValues(a.DictionaryKey, a.Name, b.DictionaryKey, b.Name);
+                    }
                 }
                 else
                 {
-                    cmp = CompareDynamicValues(a.DictionaryKey, a.Name, b.DictionaryKey, b.Name);
+                    cmp = CompareDynamicValues(a.Value, a.SummaryText, b.Value, b.SummaryText);
                 }
-            }
-            else
-            {
-                cmp = CompareDynamicValues(a.Value, a.SummaryText, b.Value, b.SummaryText);
-            }
 
-            return cmp * sign;
-        });
+                if (cmp != 0)
+                {
+                    return cmp * sign;
+                }
+
+                return string.Compare(a.Key.Identifier, b.Key.Identifier, StringComparison.Ordinal);
+            });
+        }
+        catch (ArgumentException)
+        {
+            // Fallback for host types whose own IComparable.CompareTo violates strict weak ordering.
+            elements.Sort((a, b) =>
+            {
+                var leftText = _sortColumn == ContainerSortColumn.Key ? a.Name : a.SummaryText;
+                var rightText = _sortColumn == ContainerSortColumn.Key ? b.Name : b.SummaryText;
+                var cmp = string.Compare(leftText, rightText, StringComparison.OrdinalIgnoreCase);
+                return cmp != 0
+                    ? cmp * sign
+                    : string.Compare(a.Key.Identifier, b.Key.Identifier, StringComparison.Ordinal);
+            });
+        }
     }
 
     private static int CompareDynamicValues(object? left, string leftText, object? right, string rightText)
@@ -1960,7 +2044,26 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return 1;
         }
 
-        if (left.GetType() == right.GetType() && left is IComparable comparable)
+        var leftType = left.GetType();
+        var rightType = right.GetType();
+        if (leftType != rightType)
+        {
+            var typeCompare = string.Compare(
+                leftType.FullName ?? leftType.Name,
+                rightType.FullName ?? rightType.Name,
+                StringComparison.Ordinal);
+            if (typeCompare != 0)
+            {
+                return typeCompare;
+            }
+
+            return string.Compare(
+                leftType.AssemblyQualifiedName ?? leftType.Name,
+                rightType.AssemblyQualifiedName ?? rightType.Name,
+                StringComparison.Ordinal);
+        }
+
+        if (left is IComparable comparable)
         {
             try
             {
@@ -1973,6 +2076,23 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         }
 
         return string.Compare(leftText, rightText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool SafeHasCapability(ICollectionAdapter? adapter, CollectionCapabilities capability)
+    {
+        if (adapter is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            return adapter.Capabilities.HasFlag(capability);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static void AppendGroup(List<PropertyEntry> destination, List<PropertyEntry> entries, string header)
@@ -1995,6 +2115,34 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         if (_isDisposed)
         {
             return;
+        }
+
+        if (IsContainerPane &&
+            !_isApplyingContainerMutation &&
+            CollectionAdapter is { Kind: not CollectionKind.Deferred } adapter)
+        {
+            int? currentCount = null;
+            try
+            {
+                currentCount = adapter.Count;
+            }
+            catch
+            {
+                // Ignore exotic collection count errors during external change notifications.
+            }
+
+            if (currentCount != _totalCollectionCount)
+            {
+                if (_editingEntries.Count > 0)
+                {
+                    _hasPendingCollectionRebuild = true;
+                }
+                else
+                {
+                    RebuildAllEntries();
+                    return;
+                }
+            }
         }
 
         var needsRebuild = false;
@@ -2051,6 +2199,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return false;
         }
 
+        _isApplyingContainerMutation = true;
         try
         {
             object? key = null;
@@ -2168,6 +2317,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             MutationError = (ex.InnerException ?? ex).Message;
             return false;
         }
+        finally
+        {
+            _isApplyingContainerMutation = false;
+        }
     }
 
     private void RemoveCollectionItem(PropertyEntry entry)
@@ -2183,6 +2336,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
+        _isApplyingContainerMutation = true;
         try
         {
             if (!adapter.TryRemove(keyOrIndex, out var oldValue, out var removeError))
@@ -2211,6 +2365,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         {
             MutationError = (ex.InnerException ?? ex).Message;
         }
+        finally
+        {
+            _isApplyingContainerMutation = false;
+        }
     }
 
     private void MoveCollectionItem(PropertyEntry entry, int delta)
@@ -2237,6 +2395,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return false;
         }
 
+        _isApplyingContainerMutation = true;
         try
         {
             if (!adapter.TryMove(fromIndex, targetIndex, out var moveError))
@@ -2267,6 +2426,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             MutationError = (ex.InnerException ?? ex).Message;
             return false;
         }
+        finally
+        {
+            _isApplyingContainerMutation = false;
+        }
     }
 
     private void RebuildAllEntries(PropertyEntryKey? selectKey)
@@ -2287,6 +2450,7 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
             return;
         }
 
+        _isApplyingContainerMutation = true;
         try
         {
             if (!adapter.TryRemove(key, out var oldValue, out var removeError))
@@ -2315,6 +2479,10 @@ internal sealed class PropertyPaneViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             MutationError = (ex.InnerException ?? ex).Message;
+        }
+        finally
+        {
+            _isApplyingContainerMutation = false;
         }
     }
 

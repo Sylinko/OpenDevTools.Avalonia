@@ -21,8 +21,10 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     public const double MinValueColumnWidth = DevToolsColumnDefaults.MinPropertyValueWidth;
     public const double MaxValueColumnWidth = DevToolsColumnDefaults.MaxPropertyValueWidth;
 
-    private readonly Stack<NavigationHistoryEntry> _backStack = new();
-    private readonly Stack<NavigationHistoryEntry> _forwardStack = new();
+    internal const int MaxHistoryDepth = 50;
+
+    private readonly List<NavigationHistoryEntry> _backStack = [];
+    private readonly List<NavigationHistoryEntry> _forwardStack = [];
     private readonly HashSet<PropertyEntryKey> _pinnedKeys;
     private readonly Func<bool> _showImplementedInterfacesProvider;
     private readonly Action<object, AvaloniaProperty?>? _navigateToElement;
@@ -227,6 +229,10 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
     public bool CanGoForward => _forwardStack.Count > 0;
 
+    internal int BackHistoryCount => _backStack.Count;
+
+    internal int ForwardHistoryCount => _forwardStack.Count;
+
     public bool CanGoUp => NavigationFrames.Count > 1;
 
     public ICommand SetModeCommand { get; }
@@ -386,12 +392,12 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         }
 
         var currentEntry = CaptureCurrentHistoryEntry();
-        var targetEntry = _backStack.Pop();
+        var targetEntry = PopHistory(_backStack);
         if (TryRestoreHistoryEntry(targetEntry, out var backError))
         {
             if (currentEntry is not null)
             {
-                _forwardStack.Push(currentEntry);
+                PushHistory(_forwardStack, currentEntry);
             }
 
             AddressError = null;
@@ -413,12 +419,12 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
         }
 
         var currentEntry = CaptureCurrentHistoryEntry();
-        var targetEntry = _forwardStack.Pop();
+        var targetEntry = PopHistory(_forwardStack);
         if (TryRestoreHistoryEntry(targetEntry, out var forwardError))
         {
             if (currentEntry is not null)
             {
-                _backStack.Push(currentEntry);
+                PushHistory(_backStack, currentEntry);
             }
 
             AddressError = null;
@@ -449,7 +455,7 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
 
         if (!string.Equals(previousPath, AddressText, StringComparison.Ordinal) && previousEntry is not null)
         {
-            _backStack.Push(previousEntry);
+            PushHistory(_backStack, previousEntry);
             _forwardStack.Clear();
         }
 
@@ -580,8 +586,25 @@ internal sealed class PropertiesExplorerViewModel : ObservableObject, IDisposabl
     {
         if (CaptureCurrentHistoryEntry() is { } entry)
         {
-            _backStack.Push(entry);
+            PushHistory(_backStack, entry);
         }
+    }
+
+    private static void PushHistory(List<NavigationHistoryEntry> stack, NavigationHistoryEntry entry)
+    {
+        stack.Add(entry);
+        if (stack.Count > MaxHistoryDepth)
+        {
+            stack.RemoveAt(0);
+        }
+    }
+
+    private static NavigationHistoryEntry PopHistory(List<NavigationHistoryEntry> stack)
+    {
+        var lastIndex = stack.Count - 1;
+        var entry = stack[lastIndex];
+        stack.RemoveAt(lastIndex);
+        return entry;
     }
 
     private NavigationHistoryEntry? CaptureCurrentHistoryEntry()

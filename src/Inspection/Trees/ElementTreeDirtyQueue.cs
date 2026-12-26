@@ -8,9 +8,12 @@ namespace OpenDevTools.Avalonia.Inspection.Trees;
 /// </summary>
 internal sealed class ElementTreeDirtyQueue : IDisposable
 {
+    private const int MaxFlushPasses = 16;
+
     private readonly HashSet<ElementTreeNode> _dirtyChildren = [];
     private readonly HashSet<ElementTreeNode> _dirtyClasses = [];
     private readonly LiveRefreshScheduler _scheduler;
+    private bool _isFlushing;
     private bool _isDisposed;
 
     public ElementTreeDirtyQueue(LiveRefreshHoldService? refreshHold)
@@ -82,35 +85,57 @@ internal sealed class ElementTreeDirtyQueue : IDisposable
 
     private void FlushAll()
     {
-        if (_isDisposed)
+        if (_isDisposed || _isFlushing)
         {
             return;
         }
 
-        if (_dirtyClasses.Count > 0)
+        _isFlushing = true;
+        try
         {
-            var classesBatch = _dirtyClasses.ToArray();
-            _dirtyClasses.Clear();
-            foreach (var node in classesBatch)
+            var pass = 0;
+            while (!_isDisposed && (_dirtyClasses.Count > 0 || _dirtyChildren.Count > 0) && pass++ < MaxFlushPasses)
             {
-                if (!node.IsDisposed)
+                if (_dirtyClasses.Count > 0)
                 {
-                    node.RefreshClassesNow();
+                    var classesBatch = _dirtyClasses.ToArray();
+                    _dirtyClasses.Clear();
+                    foreach (var node in classesBatch)
+                    {
+                        if (_isDisposed)
+                        {
+                            return;
+                        }
+
+                        if (!node.IsDisposed)
+                        {
+                            node.RefreshClassesNow();
+                        }
+                    }
+                }
+
+                if (!_isDisposed && _dirtyChildren.Count > 0)
+                {
+                    var childrenBatch = _dirtyChildren.ToArray();
+                    _dirtyChildren.Clear();
+                    foreach (var node in childrenBatch)
+                    {
+                        if (_isDisposed)
+                        {
+                            return;
+                        }
+
+                        if (!node.IsDisposed)
+                        {
+                            node.ReconcileChildrenNow();
+                        }
+                    }
                 }
             }
         }
-
-        if (_dirtyChildren.Count > 0)
+        finally
         {
-            var childrenBatch = _dirtyChildren.ToArray();
-            _dirtyChildren.Clear();
-            foreach (var node in childrenBatch)
-            {
-                if (!node.IsDisposed)
-                {
-                    node.ReconcileChildrenNow();
-                }
-            }
+            _isFlushing = false;
         }
     }
 }
