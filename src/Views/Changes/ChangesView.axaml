@@ -549,8 +549,7 @@
                   ShowBudgetSelector="True"/>
 
                 <Button
-                  Classes="dev-primary-btn" Height="22"
-                  MinHeight="22" Padding="8,0"
+                  Classes="dev-primary-btn" Padding="8,0"
                   Command="{Binding CopyXamlCommand}"
                   IsVisible="{Binding IsXamlTab}"
                   ToolTip.Tip="Copy XAML snippets">
@@ -566,8 +565,7 @@
                 </Button>
 
                 <Button
-                  Classes="dev-small-btn" Height="22"
-                  MinHeight="22" Padding="7,0"
+                  Classes="dev-small-btn" Padding="7,0"
                   Command="{Binding OpenActiveSourceCommand}"
                   IsEnabled="{Binding CanOpenActiveSource}"
                   IsVisible="{Binding IsSourceTab}"

@@ -315,7 +315,14 @@
           </Panel>
 
           <Panel IsVisible="{Binding IsLayoutTab}">
-            <elements:LayoutView ViewModel="{Binding CurrentLayout}"/>
+            <elements:LayoutView
+              IsVisible="{Binding HasLayout}"
+              ViewModel="{Binding CurrentLayout}"/>
+            <TextBlock
+              Classes="muted" HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              IsVisible="{Binding !HasLayout}"
+              Text="Layout metrics are only available for Visual elements"/>
           </Panel>
 
           <Panel IsVisible="{Binding IsStylesTab}">

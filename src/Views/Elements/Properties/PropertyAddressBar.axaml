@@ -87,7 +87,8 @@
             <!--  Editable Text Path Input  -->
             <TextBox
               x:Name="AddressTextBox" Classes="dev-inline-input"
-              Height="20" MinHeight="20"
+              Height="NaN" MinHeight="0"
+              Padding="2,0" VerticalAlignment="Stretch"
               Background="Transparent" BorderThickness="0"
               IsVisible="{Binding IsEditingAddress}"
               KeyDown="OnAddressTextBoxKeyDown" LostFocus="OnAddressTextBoxLostFocus"

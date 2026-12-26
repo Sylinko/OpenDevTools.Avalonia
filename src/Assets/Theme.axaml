@@ -884,8 +884,16 @@
   <Style Selector="Window.comfortable Border.dev-topbar">
     <Setter Property="Height" Value="32"/>
   </Style>
+  <Style Selector="Window.comfortable Button.dev-tab">
+    <Setter Property="Height" Value="31"/>
+    <Setter Property="FontSize" Value="12.5"/>
+  </Style>
   <Style Selector="Window.comfortable Border.dev-pane-header">
     <Setter Property="Height" Value="30"/>
+  </Style>
+  <Style Selector="Window.comfortable Button.dev-subtab">
+    <Setter Property="Height" Value="29"/>
+    <Setter Property="FontSize" Value="12"/>
   </Style>
   <Style Selector="Window.comfortable Border.dev-toolbar-header">
     <Setter Property="Height" Value="36"/>
@@ -893,7 +901,7 @@
   <Style Selector="Window.comfortable Border.dev-list-row">
     <Setter Property="MinHeight" Value="26"/>
   </Style>
-  <Style Selector="Window.comfortable Button.dev-small-btn, Window.comfortable ToggleButton.dev-small-btn">
+  <Style Selector="Window.comfortable Button.dev-small-btn">
     <Setter Property="Height" Value="26"/>
     <Setter Property="MinHeight" Value="26"/>
     <Setter Property="FontSize" Value="12"/>
@@ -992,8 +1000,16 @@
   <Style Selector="Window.large Border.dev-topbar">
     <Setter Property="Height" Value="36"/>
   </Style>
+  <Style Selector="Window.large Button.dev-tab">
+    <Setter Property="Height" Value="35"/>
+    <Setter Property="FontSize" Value="13.5"/>
+  </Style>
   <Style Selector="Window.large Border.dev-pane-header">
     <Setter Property="Height" Value="34"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-subtab">
+    <Setter Property="Height" Value="33"/>
+    <Setter Property="FontSize" Value="13"/>
   </Style>
   <Style Selector="Window.large Border.dev-toolbar-header">
     <Setter Property="Height" Value="40"/>
@@ -1001,7 +1017,7 @@
   <Style Selector="Window.large Border.dev-list-row">
     <Setter Property="MinHeight" Value="30"/>
   </Style>
-  <Style Selector="Window.large Button.dev-small-btn, Window.large ToggleButton.dev-small-btn">
+  <Style Selector="Window.large Button.dev-small-btn">
     <Setter Property="Height" Value="30"/>
     <Setter Property="MinHeight" Value="30"/>
     <Setter Property="FontSize" Value="13"/>
@@ -1260,6 +1276,16 @@
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="CornerRadius" Value="3"/>
   </Style>
+  <Style Selector="Window.comfortable Button.dev-primary-btn:not(.compact)">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="Window.large Button.dev-primary-btn:not(.compact)">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
 
   <Style Selector="Border.dev-change-card">
     <Setter Property="Background" Value="{DynamicResource DevSurfaceBrush}"/>
@@ -1359,6 +1385,18 @@
   </Style>
   <Style Selector="ToggleButton.dev-small-btn:checked">
     <Setter Property="Foreground" Value="{DynamicResource DevAccentBrush}"/>
+  </Style>
+  <Style Selector="Window.comfortable ToggleButton.dev-small-btn">
+    <Setter Property="Height" Value="26"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Padding" Value="10,0"/>
+  </Style>
+  <Style Selector="Window.large ToggleButton.dev-small-btn">
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Padding" Value="12,0"/>
   </Style>
 
   <Style Selector="TextBox.dev-code-preview">
@@ -1465,6 +1503,10 @@
     <Setter Property="MinHeight" Value="22"/>
     <Setter Property="Padding" Value="6,2"/>
   </Style>
+  <Style Selector="Border.dev-resource-row">
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="Padding" Value="6,2"/>
+  </Style>
 
   <Style Selector="TextBlock.dev-event-name">
     <Setter Property="FontSize" Value="11.5"/>
@@ -1503,6 +1545,10 @@
     <Setter Property="MinHeight" Value="27"/>
     <Setter Property="Padding" Value="6,4"/>
   </Style>
+  <Style Selector="Window.comfortable Border.dev-resource-row">
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="Padding" Value="6,4"/>
+  </Style>
   <Style Selector="Window.comfortable TextBlock.dev-event-name">
     <Setter Property="FontSize" Value="12.5"/>
   </Style>
@@ -1533,6 +1579,10 @@
   </Style>
   <Style Selector="Window.large Border.dev-event-row">
     <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Padding" Value="6,6"/>
+  </Style>
+  <Style Selector="Window.large Border.dev-resource-row">
+    <Setter Property="MinHeight" Value="30"/>
     <Setter Property="Padding" Value="6,6"/>
   </Style>
   <Style Selector="Window.large TextBlock.dev-event-name">
@@ -1606,6 +1656,9 @@
     <Setter Property="Foreground" Value="{DynamicResource DevDangerBrush}"/>
   </Style>
   <Style Selector="TextBlock.mono">
+    <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>
+  </Style>
+  <Style Selector="TextBox.mono">
     <Setter Property="FontFamily" Value="{x:Static common:DevFonts.Monospace}"/>
   </Style>
 

@@ -6,6 +6,7 @@
   xmlns:events="using:OpenDevTools.Avalonia.Views.Events" xmlns:services="using:OpenDevTools.Avalonia.Services"
   xmlns:settings="using:OpenDevTools.Avalonia.Views.Settings"
   xmlns:views="using:OpenDevTools.Avalonia.Views" Title="OpenDevTools for Avalonia"
+  MinWidth="640" MinHeight="400"
   x:DataType="views:DevToolsShellViewModel" ToolTip.ServiceEnabled="False">
   <Window.Styles>
     <SimpleTheme/>
@@ -247,6 +248,7 @@
           <DataTemplate x:DataType="services:DevToolsToastItem">
             <Border
               Classes="dev-toast"
+              HorizontalAlignment="Right"
               Classes.error="{Binding IsError}"
               Classes.info="{Binding IsInfo}"
               Classes.success="{Binding IsSuccess}"

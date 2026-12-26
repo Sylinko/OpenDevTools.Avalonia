@@ -24,7 +24,7 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
     private readonly DevIcon _pinIcon;
     private readonly Button _closeButton;
     private readonly ContentPresenter _bodyHost;
-    private readonly HashSet<object> _watchedDropdowns = [];
+    private readonly Dictionary<object, Action> _watchedDropdownCleanups = [];
     private MorphingToolTipService? _toolTipService;
     private IDisposable? _pinAccentBinding;
     private bool _isPinned;
@@ -377,6 +377,13 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
     protected override void OnClosed(EventArgs e)
     {
         _isClosing = true;
+        foreach (var cleanup in _watchedDropdownCleanups.Values.ToArray())
+        {
+            cleanup();
+        }
+
+        _watchedDropdownCleanups.Clear();
+        _bodyHost.Content = null;
         _pinAccentBinding?.Dispose();
         _pinAccentBinding = null;
         _toolTipService?.Dispose();
@@ -474,16 +481,6 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
         titlebar.Bind(Border.BorderBrushProperty, this.GetResourceObservable("DevBorderBrush"));
 
         titlebar.PointerPressed += OnTitlebarPointerPressed;
-        titlebar.DoubleTapped += (_, e) =>
-        {
-            if (IsInsideButton(e.Source as Visual))
-            {
-                return;
-            }
-
-            SetPinned(!_isPinned);
-            e.Handled = true;
-        };
 
         return titlebar;
     }
@@ -569,6 +566,13 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
             return;
         }
 
+        if (e.ClickCount >= 2)
+        {
+            SetPinned(!_isPinned);
+            e.Handled = true;
+            return;
+        }
+
         _isUserDragging = true;
         try
         {
@@ -630,7 +634,7 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
 
     private void WatchComboBox(ComboBox comboBox)
     {
-        if (!_watchedDropdowns.Add(comboBox))
+        if (_watchedDropdownCleanups.ContainsKey(comboBox))
         {
             return;
         }
@@ -638,16 +642,17 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
         void OnDropDownClosed(object? _, EventArgs __)
         {
             comboBox.DropDownClosed -= OnDropDownClosed;
-            _watchedDropdowns.Remove(comboBox);
+            _watchedDropdownCleanups.Remove(comboBox);
             ScheduleLightDismissCheck();
         }
 
+        _watchedDropdownCleanups[comboBox] = () => comboBox.DropDownClosed -= OnDropDownClosed;
         comboBox.DropDownClosed += OnDropDownClosed;
     }
 
     private void WatchAutoCompleteBox(AutoCompleteBox autoCompleteBox)
     {
-        if (!_watchedDropdowns.Add(autoCompleteBox))
+        if (_watchedDropdownCleanups.ContainsKey(autoCompleteBox))
         {
             return;
         }
@@ -655,10 +660,11 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
         void OnDropDownClosed(object? _, EventArgs __)
         {
             autoCompleteBox.DropDownClosed -= OnDropDownClosed;
-            _watchedDropdowns.Remove(autoCompleteBox);
+            _watchedDropdownCleanups.Remove(autoCompleteBox);
             ScheduleLightDismissCheck();
         }
 
+        _watchedDropdownCleanups[autoCompleteBox] = () => autoCompleteBox.DropDownClosed -= OnDropDownClosed;
         autoCompleteBox.DropDownClosed += OnDropDownClosed;
     }
 
@@ -685,7 +691,8 @@ internal sealed partial class DetachableInspectorWindow : Window, IDevToolsRoot,
             return;
         }
 
-        if (e.Source is ComboBox { IsDropDownOpen: true } or AutoCompleteBox { IsDropDownOpen: true })
+        if ((e.Source as Visual)?.GetSelfAndVisualAncestors().Any(static v =>
+                v is ComboBox { IsDropDownOpen: true } or AutoCompleteBox { IsDropDownOpen: true }) == true)
         {
             return;
         }

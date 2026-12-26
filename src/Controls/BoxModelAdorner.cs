@@ -86,7 +86,8 @@ internal sealed class BoxModelAdorner : Control, IDevToolsRoot
             ? new Rect(0, 0, _layer.Bounds.Width, _layer.Bounds.Height)
             : new Rect(0, 0, target.Bounds.Width, target.Bounds.Height);
 
-        var visibleBounds = ComputeVisibleBounds(bounds, target);
+        var hasViewportClip = TryGetViewportInTarget(target, out var viewportInTarget);
+        var visibleBounds = ComputeVisibleBounds(bounds, hasViewportClip, viewportInTarget);
         if (visibleBounds.Width <= 0 || visibleBounds.Height <= 0)
         {
             return;
@@ -104,7 +105,17 @@ internal sealed class BoxModelAdorner : Control, IDevToolsRoot
 
         if (margin != default)
         {
-            DrawFrame(context, MarginBrush, marginRect, bounds);
+            if (hasViewportClip)
+            {
+                using (context.PushClip(viewportInTarget))
+                {
+                    DrawFrame(context, MarginBrush, marginRect, bounds);
+                }
+            }
+            else
+            {
+                DrawFrame(context, MarginBrush, marginRect, bounds);
+            }
         }
 
         var (paddingRect, contentRect) = ComputeInnerBoxRects(bounds, borderThickness, padding);
@@ -146,23 +157,45 @@ internal sealed class BoxModelAdorner : Control, IDevToolsRoot
         return (paddingRect, contentRect);
     }
 
-    private Rect ComputeVisibleBounds(Rect bounds, Visual target)
+    internal static Rect IntersectWithViewport(Rect bounds, Rect viewportInTarget)
+    {
+        if (viewportInTarget.Width <= 0 || viewportInTarget.Height <= 0)
+        {
+            return default;
+        }
+
+        var clipped = bounds.Intersect(viewportInTarget);
+        return clipped is { Width: > 0, Height: > 0 } ? clipped : default;
+    }
+
+    private bool TryGetViewportInTarget(Visual target, out Rect viewportInTarget)
     {
         if (_layer is null || _isTargetAncestorOfLayer)
         {
-            return bounds;
+            viewportInTarget = default;
+            return false;
         }
 
         var transform = target.TransformToVisual(_layer);
         if (transform is not { } matrix || !matrix.HasInverse)
         {
-            return bounds;
+            viewportInTarget = default;
+            return false;
         }
 
         var inverse = matrix.Invert();
-        var viewportInTarget = new Rect(0, 0, _layer.Bounds.Width, _layer.Bounds.Height).TransformToAABB(inverse);
-        var clipped = bounds.Intersect(viewportInTarget);
-        return clipped is { Width: > 0, Height: > 0 } ? clipped : bounds;
+        viewportInTarget = new Rect(0, 0, _layer.Bounds.Width, _layer.Bounds.Height).TransformToAABB(inverse);
+        return true;
+    }
+
+    private static Rect ComputeVisibleBounds(Rect bounds, bool hasViewportClip, Rect viewportInTarget)
+    {
+        if (!hasViewportClip)
+        {
+            return bounds;
+        }
+
+        return IntersectWithViewport(bounds, viewportInTarget);
     }
 
     private static bool IsTargetAncestorOfLayer(AdornerLayer layer, Visual target)

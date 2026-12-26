@@ -44,6 +44,8 @@ internal sealed class AiCopySplitButton : TemplatedControl
     private Button? _dropdownButton;
     private CopyFeedbackState? _subscribedFeedback;
 
+    internal WeakReference<Flyout>? LastOpenedFlyoutForTest { get; private set; }
+
     static AiCopySplitButton()
     {
         FeedbackProperty.Changed.AddClassHandler<AiCopySplitButton>((control, _) => control.SyncFeedbackSubscription());
@@ -213,7 +215,7 @@ internal sealed class AiCopySplitButton : TemplatedControl
             {
                 if (action.IsSeparatorBefore && actionList.Children.Count > 0)
                 {
-                    actionList.Children.Add(CreateDivider(new Thickness(0, 2)));
+                    actionList.Children.Add(CreateDivider(new Thickness(0, 2), cleanupActions));
                 }
 
                 var rowGrid = new Grid
@@ -228,7 +230,8 @@ internal sealed class AiCopySplitButton : TemplatedControl
                     Size = 13,
                     VerticalAlignment = VAlign.Center,
                 };
-                icon.Bind(DevIcon.ForegroundProperty, this.GetResourceObservable("DevMutedTextBrush"));
+                var iconForegroundSub = icon.Bind(DevIcon.ForegroundProperty, this.GetResourceObservable("DevMutedTextBrush"));
+                cleanupActions.Add(iconForegroundSub.Dispose);
                 Grid.SetColumn(icon, 0);
                 rowGrid.Children.Add(icon);
 
@@ -249,7 +252,8 @@ internal sealed class AiCopySplitButton : TemplatedControl
                         FontSize = 10,
                         VerticalAlignment = VAlign.Center,
                     };
-                    hint.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("DevMutedTextBrush"));
+                    var hintForegroundSub = hint.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("DevMutedTextBrush"));
+                    cleanupActions.Add(hintForegroundSub.Dispose);
                     Grid.SetColumn(hint, 2);
                     rowGrid.Children.Add(hint);
                 }
@@ -278,7 +282,7 @@ internal sealed class AiCopySplitButton : TemplatedControl
         {
             if (hasActions)
             {
-                root.Children.Add(CreateDivider(new Thickness(0)));
+                root.Children.Add(CreateDivider(new Thickness(0), cleanupActions));
             }
 
             if (ShowBudgetSelector)
@@ -353,13 +357,15 @@ internal sealed class AiCopySplitButton : TemplatedControl
         };
         flyout.Closed += onClosed;
 
+        LastOpenedFlyoutForTest = new WeakReference<Flyout>(flyout);
         flyout.ShowAt(_dropdownButton);
     }
 
-    private Border CreateDivider(Thickness margin)
+    private Border CreateDivider(Thickness margin, List<Action> cleanupActions)
     {
         var divider = new Border { Height = 1, Margin = margin };
-        divider.Bind(Border.BackgroundProperty, this.GetResourceObservable("DevBorderBrush"));
+        var backgroundSub = divider.Bind(Border.BackgroundProperty, this.GetResourceObservable("DevBorderBrush"));
+        cleanupActions.Add(backgroundSub.Dispose);
         return divider;
     }
 

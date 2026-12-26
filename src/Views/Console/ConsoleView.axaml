@@ -267,9 +267,9 @@
       <DockPanel LastChildFill="True">
         <Button
           Classes="dev-small-btn" DockPanel.Dock="Right"
-          Height="20" Padding="6,0"
+          Padding="6,0"
           Command="{Binding ClearChipsCommand}"
-          Content="Clear chips" FontSize="10.5"/>
+          Content="Clear chips"/>
         <ItemsControl ItemsSource="{Binding FilterChips}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -326,8 +326,7 @@
             Kind="Search" Size="12"/>
           <TextBox
             Name="PART_FindTextBox" Classes="dev-inline-input"
-            Width="240" Height="22"
-            MinHeight="22" KeyDown="OnFindTextBoxKeyDown"
+            Width="240" KeyDown="OnFindTextBoxKeyDown"
             PlaceholderText="Find in console..."
             Text="{Binding FindQuery, Mode=TwoWay}"/>
           <ToggleButton
@@ -532,7 +531,6 @@
                               Orientation="Horizontal" Spacing="8">
                               <TextBox
                                 Classes="dev-inline-input" Width="190"
-                                Height="21" MinHeight="21"
                                 IsVisible="{Binding HasProperties}"
                                 PlaceholderText="Search properties..."
                                 Text="{Binding PropertySearchText, Mode=TwoWay}"/>
@@ -546,8 +544,7 @@
                               DockPanel.Dock="Right" VerticalAlignment="Center"
                               Orientation="Horizontal" Spacing="4">
                               <Button
-                                Classes="dev-small-btn" Height="21"
-                                Padding="6,0"
+                                Classes="dev-small-btn" Padding="6,0"
                                 Command="{Binding LocateElementCommand}"
                                 IsVisible="{Binding HasVisualSource}">
                                 <StackPanel
@@ -560,8 +557,7 @@
                                 </StackPanel>
                               </Button>
                               <Button
-                                Classes="dev-small-btn" Height="21"
-                                Padding="6,0"
+                                Classes="dev-small-btn" Padding="6,0"
                                 Command="{Binding CopyJsonCommand}"
                                 ToolTip.Tip="Copy log record as JSON">
                                 <StackPanel
@@ -575,8 +571,7 @@
                                 </StackPanel>
                               </Button>
                               <Button
-                                Classes="dev-small-btn" Height="21"
-                                Padding="6,0"
+                                Classes="dev-small-btn" Padding="6,0"
                                 Command="{Binding CopyTextCommand}"
                                 ToolTip.Tip="Copy formatted log entry">
                                 <StackPanel

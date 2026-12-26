@@ -534,7 +534,7 @@ internal sealed class MorphingToolTipService : IDisposable
                 return window.GetValue(OwnerServiceProperty);
             }
 
-            if (current is not PopupRoot { ParentTopLevel: { } parentTopLevel })
+            if (current is not PopupRoot popupRoot || AvaloniaInternals.GetPopupParentTopLevel(popupRoot) is not { } parentTopLevel)
             {
                 return null;
             }

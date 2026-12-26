@@ -52,23 +52,56 @@ internal static class SplitterPersistence
         ArgumentNullException.ThrowIfNull(readWidth);
         ArgumentNullException.ThrowIfNull(writeWidth);
 
-        var initial = readWidth();
-        if (initial > 0 && double.IsFinite(initial))
+        var targetColumn = grid.ColumnDefinitions[columnIndex];
+        var desiredWidth = readWidth();
+        if (desiredWidth <= 0 || !double.IsFinite(desiredWidth))
         {
-            grid.ColumnDefinitions[columnIndex].Width = new GridLength(initial, GridUnitType.Pixel);
+            desiredWidth = targetColumn.Width.IsAbsolute && targetColumn.Width.Value > 0
+                ? targetColumn.Width.Value
+                : targetColumn.MinWidth;
+        }
+
+        void ApplyClampedWidth(double availableWidth)
+        {
+            if (desiredWidth <= 0 || !double.IsFinite(desiredWidth))
+            {
+                return;
+            }
+
+            var applied = ComputeClampedColumnWidth(grid, columnIndex, desiredWidth, availableWidth);
+            if (!targetColumn.Width.IsAbsolute || Math.Abs(targetColumn.Width.Value - applied) > 0.5)
+            {
+                targetColumn.Width = new GridLength(applied, GridUnitType.Pixel);
+            }
+        }
+
+        ApplyClampedWidth(grid.Bounds.Width);
+
+        void OnGridSizeChanged(object? sender, SizeChangedEventArgs e)
+        {
+            if (e.WidthChanged)
+            {
+                ApplyClampedWidth(e.NewSize.Width);
+            }
         }
 
         void OnDragCompleted(object? sender, VectorEventArgs e)
         {
-            var actual = grid.ColumnDefinitions[columnIndex].ActualWidth;
+            var actual = targetColumn.ActualWidth;
             if (actual > 0 && double.IsFinite(actual))
             {
+                desiredWidth = actual;
                 writeWidth(actual);
             }
         }
 
+        grid.SizeChanged += OnGridSizeChanged;
         splitter.AddHandler(Thumb.DragCompletedEvent, OnDragCompleted);
-        return Disposable.Create(() => splitter.RemoveHandler(Thumb.DragCompletedEvent, OnDragCompleted));
+        return Disposable.Create(() =>
+        {
+            grid.SizeChanged -= OnGridSizeChanged;
+            splitter.RemoveHandler(Thumb.DragCompletedEvent, OnDragCompleted);
+        });
     }
 
     public static IDisposable AttachRowPixelHeight(
@@ -83,23 +116,134 @@ internal static class SplitterPersistence
         ArgumentNullException.ThrowIfNull(readHeight);
         ArgumentNullException.ThrowIfNull(writeHeight);
 
-        var initial = readHeight();
-        if (initial > 0 && double.IsFinite(initial))
+        var targetRow = grid.RowDefinitions[rowIndex];
+        var desiredHeight = readHeight();
+        if (desiredHeight <= 0 || !double.IsFinite(desiredHeight))
         {
-            grid.RowDefinitions[rowIndex].Height = new GridLength(initial, GridUnitType.Pixel);
+            desiredHeight = targetRow.Height.IsAbsolute && targetRow.Height.Value > 0
+                ? targetRow.Height.Value
+                : targetRow.MinHeight;
+        }
+
+        void ApplyClampedHeight(double availableHeight)
+        {
+            if (desiredHeight <= 0 || !double.IsFinite(desiredHeight))
+            {
+                return;
+            }
+
+            var applied = ComputeClampedRowHeight(grid, rowIndex, desiredHeight, availableHeight);
+            if (!targetRow.Height.IsAbsolute || Math.Abs(targetRow.Height.Value - applied) > 0.5)
+            {
+                targetRow.Height = new GridLength(applied, GridUnitType.Pixel);
+            }
+        }
+
+        ApplyClampedHeight(grid.Bounds.Height);
+
+        void OnGridSizeChanged(object? sender, SizeChangedEventArgs e)
+        {
+            if (e.HeightChanged)
+            {
+                ApplyClampedHeight(e.NewSize.Height);
+            }
         }
 
         void OnDragCompleted(object? sender, VectorEventArgs e)
         {
-            var actual = grid.RowDefinitions[rowIndex].ActualHeight;
+            var actual = targetRow.ActualHeight;
             if (actual > 0 && double.IsFinite(actual))
             {
+                desiredHeight = actual;
                 writeHeight(actual);
             }
         }
 
+        grid.SizeChanged += OnGridSizeChanged;
         splitter.AddHandler(Thumb.DragCompletedEvent, OnDragCompleted);
-        return Disposable.Create(() => splitter.RemoveHandler(Thumb.DragCompletedEvent, OnDragCompleted));
+        return Disposable.Create(() =>
+        {
+            grid.SizeChanged -= OnGridSizeChanged;
+            splitter.RemoveHandler(Thumb.DragCompletedEvent, OnDragCompleted);
+        });
+    }
+
+    internal static double ComputeClampedColumnWidth(Grid grid, int columnIndex, double desiredWidth, double availableWidth)
+    {
+        var target = grid.ColumnDefinitions[columnIndex];
+        var minWidth = Math.Max(0.0, target.MinWidth);
+        var maxWidth = double.IsFinite(target.MaxWidth) ? target.MaxWidth : double.PositiveInfinity;
+        var clamped = Math.Clamp(desiredWidth, minWidth, maxWidth);
+
+        if (availableWidth <= 0 || !double.IsFinite(availableWidth))
+        {
+            return clamped;
+        }
+
+        var reservedOtherWidth = 0.0;
+        for (var i = 0; i < grid.ColumnDefinitions.Count; i++)
+        {
+            if (i == columnIndex)
+            {
+                continue;
+            }
+
+            var col = grid.ColumnDefinitions[i];
+            if (col.Width.IsAbsolute)
+            {
+                reservedOtherWidth += Math.Max(col.MinWidth, col.Width.Value);
+            }
+            else if (col.Width.IsAuto)
+            {
+                reservedOtherWidth += Math.Max(col.MinWidth, col.ActualWidth);
+            }
+            else
+            {
+                reservedOtherWidth += col.MinWidth;
+            }
+        }
+
+        var maxAllowed = Math.Max(minWidth, availableWidth - reservedOtherWidth);
+        return Math.Min(clamped, maxAllowed);
+    }
+
+    internal static double ComputeClampedRowHeight(Grid grid, int rowIndex, double desiredHeight, double availableHeight)
+    {
+        var target = grid.RowDefinitions[rowIndex];
+        var minHeight = Math.Max(0.0, target.MinHeight);
+        var maxHeight = double.IsFinite(target.MaxHeight) ? target.MaxHeight : double.PositiveInfinity;
+        var clamped = Math.Clamp(desiredHeight, minHeight, maxHeight);
+
+        if (availableHeight <= 0 || !double.IsFinite(availableHeight))
+        {
+            return clamped;
+        }
+
+        var reservedOtherHeight = 0.0;
+        for (var i = 0; i < grid.RowDefinitions.Count; i++)
+        {
+            if (i == rowIndex)
+            {
+                continue;
+            }
+
+            var row = grid.RowDefinitions[i];
+            if (row.Height.IsAbsolute)
+            {
+                reservedOtherHeight += Math.Max(row.MinHeight, row.Height.Value);
+            }
+            else if (row.Height.IsAuto)
+            {
+                reservedOtherHeight += Math.Max(row.MinHeight, row.ActualHeight);
+            }
+            else
+            {
+                reservedOtherHeight += row.MinHeight;
+            }
+        }
+
+        var maxAllowed = Math.Max(minHeight, availableHeight - reservedOtherHeight);
+        return Math.Min(clamped, maxAllowed);
     }
 
     private static double ClampStarRatio(double ratio) =>

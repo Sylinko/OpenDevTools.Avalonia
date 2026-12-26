@@ -211,7 +211,6 @@
           <DockPanel LastChildFill="True">
             <Button
               Classes="dev-small-btn" DockPanel.Dock="Right"
-              Height="20" MinHeight="20"
               Margin="6,0,0,0" Padding="6,0"
               Command="{Binding ClearLocalOverrideCommand}"
               Content="Restore"/>
@@ -272,14 +271,12 @@
                   DockPanel.Dock="Right" Orientation="Horizontal"
                   Spacing="4">
                   <Button
-                    Classes="dev-small-btn" Height="20"
-                    MinHeight="20" Padding="6,0"
+                    Classes="dev-small-btn" Padding="6,0"
                     Command="{Binding UpdateBindingTargetCommand}"
                     Content="Update target"
                     IsVisible="{Binding Entry.CanUpdateBindingTarget}"/>
                   <Button
-                    Classes="dev-small-btn" Height="20"
-                    MinHeight="20" Padding="6,0"
+                    Classes="dev-small-btn" Padding="6,0"
                     Command="{Binding UpdateBindingSourceCommand}"
                     Content="Update source"
                     IsVisible="{Binding Entry.CanUpdateBindingSource}"/>
@@ -1096,7 +1093,6 @@
                   <DockPanel LastChildFill="True">
                     <Button
                       Classes="dev-small-btn" DockPanel.Dock="Right"
-                      Height="20" MinHeight="20"
                       Padding="6,0"
                       Command="{Binding AddChildCommand}">
                       <StackPanel

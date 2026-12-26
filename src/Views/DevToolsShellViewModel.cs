@@ -24,7 +24,9 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         _session = session ?? throw new ArgumentNullException(nameof(session));
         Window = window ?? throw new ArgumentNullException(nameof(window));
 
-        _selectedViewKind = session.Options.LaunchView;
+        _selectedViewKind = Enum.IsDefined(session.Options.LaunchView)
+            ? session.Options.LaunchView
+            : DevToolsViewKind.Elements;
 
         Elements = new ElementsViewModel(session, OpenTargetInGlobalEvents, () => window.Clipboard);
         Changes = new ChangesViewModel(session, () => window.Clipboard, NavigateToElementAndProperty);
@@ -75,7 +77,7 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
             new SpeedPresetItem(5.0, "5x", SelectSpeed),
         ];
 
-        var hotKeys = session.Options.HotKeys;
+        var hotKeys = session.Options.HotKeys ?? new HotKeyConfiguration();
         _inspectGestureText = FormatKeyGesture(hotKeys.InspectHoveredControl);
         HotKeyItems =
         [
@@ -89,17 +91,17 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
                 "Include Hit-Test-Off Visuals",
                 "Hold Alt in Pick Mode to hit-test visuals with IsHitTestVisible=false."),
             new HotKeyItem(
-                hotKeys.TogglePopupFreeze.ToString(),
+                FormatKeyGesture(hotKeys.TogglePopupFreeze),
                 "Toggle Popup Freeze",
                 "Prevents host popups from closing on light-dismiss or focus loss."),
             new HotKeyItem(
-                hotKeys.ToggleTimeFreeze.ToString(),
+                FormatKeyGesture(hotKeys.ToggleTimeFreeze),
                 "Toggle Animation Clock Freeze",
                 "Freezes or resumes global Avalonia animation and transition clocks."),
-            new HotKeyItem(hotKeys.ValueFramesFreeze.ToString(), "Freeze Value Frames", "Pauses live updates for style value frames."),
-            new HotKeyItem(hotKeys.ValueFramesUnfreeze.ToString(), "Resume Value Frames", "Resumes live updates for style value frames."),
+            new HotKeyItem(FormatKeyGesture(hotKeys.ValueFramesFreeze), "Freeze Value Frames", "Pauses live updates for style value frames."),
+            new HotKeyItem(FormatKeyGesture(hotKeys.ValueFramesUnfreeze), "Resume Value Frames", "Resumes live updates for style value frames."),
             new HotKeyItem(
-                hotKeys.ScreenshotSelectedControl.ToString(),
+                FormatKeyGesture(hotKeys.ScreenshotSelectedControl),
                 "Screenshot Selected Control",
                 "Captures a PNG screenshot of the currently selected control."),
             new HotKeyItem(
@@ -168,8 +170,13 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
         ? "Pick mode: Click to select, Wheel to cycle depth, Hold Alt for hit-test-off, Esc to cancel."
         : $"Press {_inspectGestureText} over a control to inspect.";
 
-    private static string FormatKeyGesture(KeyGesture gesture)
+    private static string FormatKeyGesture(KeyGesture? gesture)
     {
+        if (gesture is null)
+        {
+            return "None";
+        }
+
         if (gesture.Key != Key.None)
         {
             return gesture.ToString();
@@ -318,6 +325,11 @@ internal sealed class DevToolsShellViewModel : ObservableObject, IDisposable
 
     public void SelectView(DevToolsViewKind kind)
     {
+        if (!Enum.IsDefined(kind))
+        {
+            kind = DevToolsViewKind.Elements;
+        }
+
         SelectedViewKind = kind;
         if (kind == DevToolsViewKind.Console)
         {

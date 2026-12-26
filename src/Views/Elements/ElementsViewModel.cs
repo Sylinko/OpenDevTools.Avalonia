@@ -806,7 +806,6 @@ internal sealed class ElementsViewModel : ActivatableViewModel
 
                     break;
                 case nameof(DevToolsSettingsService.ShowImplementedInterfaces):
-                    _session.Options.ShowImplementedInterfaces = _session.Settings.ShowImplementedInterfaces;
                     RefreshImplementedInterfacesVisibility();
                     break;
                 case nameof(DevToolsSettingsService.PropertyNameColumnWidth):

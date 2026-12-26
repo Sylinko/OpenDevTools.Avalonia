@@ -89,7 +89,7 @@
 
     <!--  Compact Column Header Bar  -->
     <Border
-      Grid.Row="1" Height="22"
+      Classes="dev-event-header" Grid.Row="1"
       Padding="6,0"
       Background="{DynamicResource DevHeaderBrush}"
       BorderBrush="{DynamicResource DevBorderBrush}"
@@ -151,8 +151,7 @@
 
               <!--  Aligned Resource Row  -->
               <Border
-                Classes="dev-list-row" MinHeight="22"
-                Padding="6,2"
+                Classes="dev-list-row dev-resource-row"
                 Classes.alt-row="{Binding IsAlternateRow}"
                 Opacity="{Binding RowOpacity}">
                 <Border.ContextMenu>

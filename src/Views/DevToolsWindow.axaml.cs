@@ -12,6 +12,7 @@ namespace OpenDevTools.Avalonia.Views;
 internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 {
     private readonly DevToolsSession _session;
+    private EventHandler? _openedHandler;
     private bool _isWindowOpened;
 
     public DevToolsWindow(DevToolsSession session)
@@ -43,12 +44,15 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
         AddHandler(KeyUpEvent, OnWindowKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerMovedEvent, OnWindowPointerActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnWindowPointerActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
-        Deactivated += (_, _) => _session.RefreshHold.SetHeld(false);
+        Deactivated += OnWindowDeactivated;
 
-        EventHandler? handleOpened = null;
-        handleOpened = (_, _) =>
+        _openedHandler = (_, _) =>
         {
-            Opened -= handleOpened;
+            if (_openedHandler is not null)
+            {
+                Opened -= _openedHandler;
+                _openedHandler = null;
+            }
             if (session.Options.StartupScreenIndex is { } screenIndex)
             {
                 var screens = Screens;
@@ -82,21 +86,28 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
             _isWindowOpened = true;
         };
-        Opened += handleOpened;
+        Opened += _openedHandler;
         Resized += OnWindowResized;
         PropertyChanged += OnWindowPropertyChanged;
     }
 
     internal static PixelPoint ComputeStartupPosition(PixelRect workingArea, Size windowDipSize, double scaling)
     {
-        if (workingArea.Width <= 0 || workingArea.Height <= 0)
+        if (workingArea.Width <= 0 ||
+            workingArea.Height <= 0 ||
+            !double.IsFinite(windowDipSize.Width) ||
+            !double.IsFinite(windowDipSize.Height) ||
+            windowDipSize.Width <= 0 ||
+            windowDipSize.Height <= 0)
         {
             return workingArea.TopLeft;
         }
 
-        var effectiveScaling = scaling > 0 ? scaling : 1.0;
-        var pixelWidth = Math.Min(workingArea.Width, (int)Math.Round(windowDipSize.Width * effectiveScaling));
-        var pixelHeight = Math.Min(workingArea.Height, (int)Math.Round(windowDipSize.Height * effectiveScaling));
+        var effectiveScaling = double.IsFinite(scaling) && scaling > 0 ? scaling : 1.0;
+        var scaledWidth = windowDipSize.Width * effectiveScaling;
+        var scaledHeight = windowDipSize.Height * effectiveScaling;
+        var pixelWidth = scaledWidth >= workingArea.Width ? workingArea.Width : (int)Math.Round(scaledWidth);
+        var pixelHeight = scaledHeight >= workingArea.Height ? workingArea.Height : (int)Math.Round(scaledHeight);
         var x = workingArea.X + Math.Max(0, (workingArea.Width - pixelWidth) / 2);
         var y = workingArea.Y + Math.Max(0, (workingArea.Height - pixelHeight) / 2);
         return new PixelPoint(x, y);
@@ -208,6 +219,13 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
 
     protected override void OnClosed(EventArgs e)
     {
+        if (_openedHandler is not null)
+        {
+            Opened -= _openedHandler;
+            _openedHandler = null;
+        }
+
+        Deactivated -= OnWindowDeactivated;
         Resized -= OnWindowResized;
         PropertyChanged -= OnWindowPropertyChanged;
         _session.RefreshHold.SetHeld(false);
@@ -216,6 +234,11 @@ internal partial class DevToolsWindow : Window, IDevToolsRoot, IStyleHost
         _session.Settings.FlushPendingSave();
         base.OnClosed(e);
         ViewModel.Dispose();
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e)
+    {
+        _session.RefreshHold.SetHeld(false);
     }
 
     private void OnWindowResized(object? sender, WindowResizedEventArgs e)
